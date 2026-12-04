@@ -28,6 +28,11 @@ application layer. The managed access model described here is additional work.
 Use of an existing network or AKS cluster requires separate access and
 connectivity validation.
 
+The onboarding goal is a standard customer-applied bootstrap backed by a reusable
+Braintrust identity integration. Directory trust and Azure resource setup require
+separate administrative authority, even when presented as one guided process.
+See the [identity guide](identity.md#onboarding-and-authorization).
+
 ## Roles and access
 
 The following are proposed access profiles, not published Azure role definitions.
@@ -49,6 +54,8 @@ flowchart TB
         D[Deployment identity]
         O[Standing Observer assignment]
         P[Temporary named Diagnostics assignment]
+        W[Selected Diagnostics workflow]
+        C[Customer approver<br/>optional approval-required mode]
         I[Data plane infrastructure and AKS]
         S[(Deployment state and operation records)]
     end
@@ -57,7 +64,9 @@ flowchart TB
     D -->|scoped access| S
     H -->|individual Entra sessions| O
     H -->|individual Entra sessions| P
-    A -.->|approved access window| P
+    A -.->|request named access window| W
+    C -.->|approval when required| W
+    W -.->|temporary grant| P
     O -->|approved health and metadata| I
     P -->|operations and troubleshooting| I
 ```
@@ -67,6 +76,18 @@ remain distinct from both. The preferred Diagnostics design uses Azure Privilege
 Identity Management (PIM) to expire named assignments; ordinary RBAC with
 Braintrust-managed removal remains an alternative. Observer stays assigned in
 either pattern.
+
+Diagnostics authorization is a separate choice from the grant mechanism:
+
+| Authorization mode | Proposed behavior |
+| --- | --- |
+| Braintrust-managed, default | Braintrust activates named access when deeper troubleshooting is needed, with notification according to the operating agreement. Per-incident customer approval is not the default prerequisite. |
+| Customer approval required, optional | An eligible engineer requests activation and customer-designated approvers approve through PIM. Customer ownership of the approval gate and protection against alternate grants require validation. |
+
+The default access window is two hours. The optional approval mode uses a distinct
+activation flow; ordinary RBAC is an alternative for Braintrust-managed access.
+The [Diagnostics guide](diagnostics.md) describes the proposed flows, licensing,
+expiry limits, and open validation questions.
 
 ## Customer controls and important limits
 
@@ -91,3 +112,4 @@ either pattern.
 | Date | Change | What to review |
 | --- | --- | --- |
 | 2026-11-06 | Initial Azure architecture preview. | Federated deployment identity, group-managed human eligibility, standing Observer, named Diagnostics, and PIM versus ordinary RBAC. Implementation and effective access remain unvalidated. |
+| 2026-12-03 | Clarified Diagnostics authorization, reusable onboarding, and licensing/expiry conditions. | Braintrust-managed activation by default; optional customer-approved PIM activation; group-driven B2B lifecycle; revocation and license-expiry recovery. The proposed flows still require implementation and live validation. |
