@@ -174,3 +174,71 @@ resource "azurerm_key_vault_secret" "brainstore_license_key" {
     ]
   }
 }
+
+#----------------------------------------------------------------------------------------------
+# Sandbox Service (Loop sandboxes)
+#----------------------------------------------------------------------------------------------
+locals {
+  sandbox_managed_vnet        = var.existing_vnet.id == ""
+  sandbox_vnet_name           = local.sandbox_managed_vnet ? module.main_vnet[0].vnet_name : var.existing_vnet.name
+  sandbox_vnet_resource_group = local.sandbox_managed_vnet ? local.resource_group_name : element(split("/", var.existing_vnet.id), 4)
+
+  sandbox_services_subnet_cidr  = local.sandbox_managed_vnet ? module.main_vnet[0].services_subnet_cidr : try(var.sandbox_service_existing_vnet_cidrs.services_subnet_cidr, null)
+  sandbox_private_endpoint_cidr = local.sandbox_managed_vnet ? module.main_vnet[0].private_endpoint_subnet_cidr : try(var.sandbox_service_existing_vnet_cidrs.private_endpoint_subnet_cidr, null)
+
+  # Default layout for the managed VNet (10.175.0.0/20 shown):
+  #   services        10.175.0.0/21   (modules/vnet)
+  #   private-endpt   10.175.8.0/26   (modules/vnet)
+  #   private-link    10.175.8.64/26  (modules/vnet)
+  #   sandbox install 10.175.9.0/27
+  #   sandbox nodes   10.175.12.0/22
+  sandbox_nodes_subnet_cidr = try(coalesce(
+    var.sandbox_service_nodes_subnet_cidr,
+    local.sandbox_managed_vnet ? cidrsubnet(var.vnet_address_space_cidr, 2, 3) : null,
+  ), null)
+  sandbox_installer_subnet_cidr = try(coalesce(
+    var.sandbox_service_installer_subnet_cidr,
+    local.sandbox_managed_vnet ? cidrsubnet(var.vnet_address_space_cidr, 7, 72) : null,
+  ), null)
+  sandbox_loop_egress_gateway_ip = try(coalesce(
+    var.sandbox_service_loop_egress_gateway_ip,
+    local.sandbox_services_subnet_cidr != null ? cidrhost(local.sandbox_services_subnet_cidr, -6) : null,
+  ), null)
+  sandbox_loop_runtime_principal_id = try(coalesce(
+    var.sandbox_loop_runtime_principal_id,
+    var.create_aks_cluster ? module.k8s[0].workload_identity_principal_id : null,
+  ), null)
+}
+
+module "sandbox_service" {
+  source = "./modules/sandbox-service"
+  count  = var.create_sandbox_service ? 1 : 0
+
+  deployment_name     = var.deployment_name
+  version_tag         = var.sandbox_service_version_tag
+  location            = var.location
+  resource_group_name = local.resource_group_name
+  resource_group_id   = local.resource_group_id
+
+  vnet_id                  = local.vnet_id
+  vnet_name                = local.sandbox_vnet_name
+  vnet_resource_group_name = local.sandbox_vnet_resource_group
+  nodes_subnet_cidr        = local.sandbox_nodes_subnet_cidr
+  installer_subnet_cidr    = local.sandbox_installer_subnet_cidr
+  data_plane_subnet_cidrs  = [local.sandbox_services_subnet_cidr]
+
+  private_endpoint_subnet_id   = local.private_endpoint_subnet_id
+  private_endpoint_subnet_cidr = local.sandbox_private_endpoint_cidr
+  blob_private_dns_zone_id     = module.storage.blob_private_dns_zone_id
+  loop_egress_gateway_ip       = local.sandbox_loop_egress_gateway_ip
+
+  worker_vm_size   = var.sandbox_worker_vm_size
+  worker_max_count = var.sandbox_worker_max_count
+
+  key_vault_id                     = local.key_vault_id
+  brainstore_license_key_secret_id = azurerm_key_vault_secret.brainstore_license_key.resource_versionless_id
+  loop_runtime_principal_id        = local.sandbox_loop_runtime_principal_id
+  operator_principal_ids           = var.sandbox_service_operator_principal_ids
+
+  custom_tags = var.custom_tags
+}

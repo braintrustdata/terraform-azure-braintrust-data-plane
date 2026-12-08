@@ -237,3 +237,72 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
   type        = string
   default     = null
 }
+
+## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated private AKS cluster)
+variable "create_sandbox_service" {
+  description = "Create the Sandbox Service: a dedicated private AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM, storage and Container Apps costs."
+  type        = bool
+  default     = false
+}
+
+variable "sandbox_service_version_tag" {
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. Keep it compatible with the Loop Runtime image in the Helm chart."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.sandbox_service_version_tag != null
+    error_message = "Set sandbox_service_version_tag when create_sandbox_service is true."
+  }
+}
+
+variable "sandbox_service_nodes_subnet_cidr" {
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_installer_subnet_cidr" {
+  description = "Dedicated, unused CIDR (at least /27) in the VNet for the Sandbox Service installer. Defaults to a free block of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_loop_egress_gateway_ip" {
+  description = "Static private IP in the services subnet for Loop's internal forward-proxy load balancer (TCP 4002). Defaults to a high address of the managed services subnet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_existing_vnet_cidrs" {
+  description = "With existing_vnet: CIDRs of the services and private endpoint subnets."
+  type = object({
+    services_subnet_cidr         = string
+    private_endpoint_subnet_cidr = string
+  })
+  default = null
+}
+
+variable "sandbox_worker_vm_size" {
+  description = "Sandbox worker VM size. Must support nested virtualization and have a local disk."
+  type        = string
+  default     = "Standard_D16ds_v5"
+}
+
+variable "sandbox_worker_max_count" {
+  description = "Maximum number of Sandbox Service worker nodes."
+  type        = number
+  default     = 400
+}
+
+variable "sandbox_service_operator_principal_ids" {
+  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_loop_runtime_principal_id" {
+  description = "Object ID of the managed identity Loop Runtime uses. Defaults to the Braintrust workload identity created with the AKS cluster."
+  type        = string
+  default     = null
+}

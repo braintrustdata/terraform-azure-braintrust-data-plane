@@ -1,0 +1,5 @@
+{
+  "image": "TODO: pin an image with Python 3, the Azure CLI and kubelogin by digest, e.g. mcr.microsoft.com/azure-cli@sha256:...",
+  "helm_url": "https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz",
+  "helm_sha256": "896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea"
+}

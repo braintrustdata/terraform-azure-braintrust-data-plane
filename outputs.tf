@@ -233,3 +233,17 @@ output "private_link_service_id" {
   value       = var.enable_front_door ? module.front_door[0].private_link_service_id : null
   description = "The ID of the Private Link Service"
 }
+
+output "sandbox_service" {
+  description = "Sandbox Service connection details for Loop Runtime Helm values. Null unless create_sandbox_service is true."
+  value = var.create_sandbox_service ? {
+    endpoint                = module.sandbox_service[0].endpoint
+    kubernetes_api_url      = module.sandbox_service[0].kubernetes_api_url
+    client_tls_secret_name  = module.sandbox_service[0].client_tls_secret_name
+    loop_egress_gateway_ip  = module.sandbox_service[0].loop_egress_gateway_ip
+    loop_egress_gateway_url = module.sandbox_service[0].loop_egress_gateway_url
+    cluster_name            = module.sandbox_service[0].cluster_name
+    worker_node_pool_name   = module.sandbox_service[0].worker_node_pool_name
+    checkpoint_store        = module.sandbox_service[0].checkpoint_store
+  } : null
+}
