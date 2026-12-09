@@ -5,9 +5,10 @@
 **Status: experimental design preview.** The first implementation is an isolated
 sandbox bootstrap and runtime-IAM fixture. Azure bootstrap, AWS-to-Entra
 authentication, workload state, and the small runtime-IAM lifecycle passed in an
-isolated sandbox on December 9. Protected-IAM/escalation and credential-lifecycle
-acceptance remain open. This is not a supported customer bootstrap or a validated
-AKS deployment profile. See the [validation record](validation.md).
+isolated sandbox on December 9. A December 9 transitive test demonstrated a workload-scope IAM escalation;
+protected-IAM acceptance failed. Credential and recovery tests are recorded in
+the validation record, with full Azure-token expiry and automatic renewal open.
+This is not a supported customer bootstrap or a validated AKS deployment profile. See the [validation record](validation.md).
 
 The initial goal is to establish ownership, identities, and scopes before
 tightening service operations. Broad infrastructure grants are provisional.
@@ -52,9 +53,9 @@ flowchart TB
 
 | Block | Initial implementation | Limits and unfinished work |
 | --- | --- | --- |
-| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS token smoke and direct Entra exchange passed December 9; wrong source role and audience were rejected. Executor delivery/renewal, wrong-issuer coverage, and revocation remain open |
+| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS token smoke and direct Entra exchange passed December 9; wrong source role and audience were rejected. Automatic executor renewal and wrong-issuer coverage remain open; expired assertions and trust/grant removal were tested in the sandbox |
 | Infrastructure | Built-in Contributor on the workload resource group | Broad starting point; no subscription-wide Contributor/Owner, resource-provider registration, or management rights on bootstrap resources |
-| State | Storage Blob Data Contributor on one protected state container; shared keys disabled | OIDC backend read/write, native lease collision/release, and cross-container isolation passed. Grants permit blob writes/deletes; recovery and private connectivity remain open |
+| State | Storage Blob Data Contributor on one protected state container; shared keys disabled | OIDC backend read/write, native lease collision/release, and cross-container isolation passed. Grants permit blob writes/deletes; interrupted-run recovery passed, while blob-version restore and private connectivity remain open |
 | Runtime role authoring | Separate custom role with role-definition read/write/delete; workload-scoped assignment | Explicit sandbox opt-in; no permission-content ceiling on editable runtime definitions has been established |
 | Runtime grants | Separate custom assignment-manager role; ABAC role-GUID allowlist, service principals only, protected principals excluded on write and delete | Conditions restrict assignment attributes, not an editable custom role's permission contents; inherited and equivalent grants must also be tested |
 | Secrets and application deployment | Not granted by this first fixture | Inventory provider secret/key operations, service-specific data permissions, AKS authentication and Kubernetes authorization before substrate/Helm deployment |
@@ -72,24 +73,34 @@ a candidate protection, not a passed authorization test. In particular, test an
 update that removes the protected assignable scope, not just an unchanged PUT.
 See [custom-role administration](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles#who-can-create-delete-update-or-view-a-custom-role).
 
-## Runtime-IAM escalation is an open acceptance gate
+## Runtime-IAM escalation failed acceptance
 
 `enable_experimental_runtime_iam` defaults to `false`. Enabling it is for the
 isolated sandbox experiment only. It grants real role-authoring authority and
 must not be treated as a least-privilege or customer-approved security boundary.
 
-An allowlisted custom role GUID can retain its identity while its permissions
-change. A caller that can edit that role and assign it to a caller-controlled
-runtime identity may gain another authorization path. For example, adding role
-assignment management to the runtime role could bypass the original grant
-condition. Blocking Deployment's own principal directly does not close that path.
-Both resource-group separation and this transitive path require testing.
+An allowlisted custom role GUID retained its identity while Deployment changed
+its permissions at the workload-scoped role-definition endpoint. The assigned
+caller-controlled runtime identity then created an unapproved RBAC administrator
+grant for Deployment within the workload group. This is a demonstrated alternate
+authorization path in the sandbox. Blocking Deployment's own principal directly
+did not close that path. Protected bootstrap scope still denied the tested
+write, but the workload delegation failed acceptance.
 
 Do not declare self-protection complete based on role names, tags, `NotActions`,
 or the ABAC condition alone. `NotActions` does not override a grant from another
 assignment. No AWS-style permissions-boundary or SCP equivalence is claimed.
 See [assignment delegation](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview)
 and [role-definition semantics](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions).
+
+The next design must constrain role-definition contents independently of the
+Deployment principal, or remove its ability to edit role definitions that it can
+assign to a caller-controlled identity. Keep runtime IAM declared with the
+workload module, but do not grant raw authoring and assignment authority together
+in a customer bootstrap. A separate guarded IAM apply path or customer-owned
+approved definitions are candidates to test; neither is implemented here. Any
+replacement must pass the same runtime-identity self-grant probe, protected
+bootstrap probes, and a real module lifecycle before acceptance.
 
 ## Sandbox proof and acceptance
 
@@ -160,6 +171,6 @@ separate acceptance.
 | Configuration validation | Formatting/schema checks and 9 mock tests passed with Terraform 1.17.2 / AzureRM 5.16.0; no Azure evidence is implied |
 | AWS outbound token smoke | RS256 signature, exact issuer/role/audience, and wrong-audience/algorithm/lifetime denials passed December 9; temporary role removed and original disabled account setting restored |
 | Azure authentication, state, runtime lifecycle | Chunks 3–6 passed within the [recorded scope](validation.md); runtime fixture and experimental delegation removed, temporary AWS roles deleted and federation restored disabled |
-| Protected-IAM/escalation and credential lifecycle | Chunks 7–8 not run; no accepted self-protection or revocation claim |
+| Protected IAM and credential lifecycle | Chunk 7 failed acceptance on a workload-scope transitive grant. Chunk 8 measured assertion renewal/expiry, trust and grant removal, and interrupted-run recovery; full Azure-token expiry and automatic renewal remain open |
 | Full substrate/AKS, Helm, Loop | Not run |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; no implemented customer profiles |

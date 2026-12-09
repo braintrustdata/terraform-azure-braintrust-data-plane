@@ -1,6 +1,6 @@
 # Experimental managed BYOC bootstrap
 
-**Design preview; sandbox only. Not live-qualified.** Start with the
+**Design preview; sandbox only. Runtime IAM delegation failed live security qualification.** Start with the
 [architecture overview](../../managed-byoc-v2/README.md) and
 [Deployment contract](../../managed-byoc-v2/deployment.md).
 
@@ -35,10 +35,12 @@ AWS tokens with `AWSIdentity` subject mode and RS256 signing. AWS token issuance
 Entra exchange and Terraform/backend credential renewal are separate integration
 work. The December 9 sandbox run proved direct AWS-to-Entra exchange and
 Terraform OIDC backend/provider authentication; wrong source role and audience
-were rejected. Renewal and effective revocation remain untested. Runtime IAM
-create/update/refresh/no-change/removal also passed, but protected-IAM/escalation
-acceptance remains open. Temporary AWS roles were removed and the original
-disabled federation setting restored. See the
+were rejected. Manual renewal, expired-assertion rejection, trust removal, and
+grant cutoff were tested. Full Azure-token expiry and automatic renewal remain
+untested. Runtime IAM create/update/refresh/no-change/removal passed, but a later
+sandbox test demonstrated workload-scope escalation through an editable role.
+Temporary AWS roles were removed and the original disabled federation setting
+restored. See the
 [validation record](../../managed-byoc-v2/validation.md) for scope and retention.
 
 ## Provisional permissions

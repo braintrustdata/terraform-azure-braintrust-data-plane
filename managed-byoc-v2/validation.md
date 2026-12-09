@@ -2,8 +2,9 @@
 
 [Back to overview](README.md#start-here) · [Deployment contract](deployment.md)
 
-**December 9, 2026 checkpoint: chunks 3–6 passed within the scope below.** This
-is one isolated IAM/state fixture using Terraform 1.17.2 and AzureRM 5.16.0 from
+**December 9, 2026 checkpoint:** Chunks 3–6 passed, chunk 7 found an IAM
+escalation path, and chunk 8 measured credential and recovery behavior. This is
+one isolated IAM/state fixture using Terraform 1.17.2 and AzureRM 5.16.0 from
 implementation checkpoint `08b1c74`. It does not qualify the full data-plane
 module, protected-IAM enforcement, human support access, or a customer bootstrap.
 
@@ -20,21 +21,68 @@ state. That local lab choice does not qualify a customer bootstrap backend.
 | 1. Local validation | Passed again at this checkpoint | Formatting, schema checks and nine mocked plans rerun passed; the prior lint result is from the implementation checkpoint. These do not prove Azure authorization. |
 | 2. AWS outbound token | Passed; temporary setup cleaned up | RS256 signature verified; incorrect audience, algorithm and excessive lifetime rejected by AWS policy. |
 | 3. Azure preflight/bootstrap | Passed | Caller/subscription/tenant and provider registrations checked; saved creation plan reviewed; administrator created the isolated bootstrap, workload scope, state account and inert support sentinels. |
-| 4. AWS → Entra authentication | Passed for the tested claims | Exact approved AWS role exchanged directly into Deployment; wrong source role and audience returned Entra 401 responses. A different issuer, assertion expiry, renewal and trust removal remain separate coverage. |
-| 5. Terraform state | Passed for public-endpoint Entra access | OIDC init/write/read/no-change, native Blob lease collision/release, version metadata and another-container 403. Deployment also received 403 for state-account management read and key listing. Restore/recovery, private networking and live bootstrap-backend isolation remain open. |
-| 6. Runtime IAM lifecycle | Passed | Deployment created a managed identity, DNS metadata custom role and assignment; updated the description; refreshed; eventually obtained an empty plan without another apply; then removed all three. Administrator GETs confirmed absence. Runtime-identity sign-in/DNS calls were not exercised. No AKS, DNS zone or application was created. |
-| 7. Protected IAM/escalation | Not run | Direct and transitive changes to protected identities, trust, role definitions and grants remain the main acceptance gate. |
-| 8. Credentials/recovery/repeatability | Not run | Renewal, expiry/revocation behavior, interrupted-run recovery and a complete second run remain open. Checkpoint cleanup below is not a substitute. |
+| 4. AWS → Entra authentication | Passed for the tested claims | Exact approved AWS role exchanged directly into Deployment; wrong source role and audience returned Entra 401 responses. A different issuer remains untested; assertion expiry, renewal and trust removal were tested in chunk 8. |
+| 5. Terraform state | Passed for public-endpoint Entra access | OIDC init/write/read/no-change, native Blob lease collision/release, version metadata and another-container 403. Deployment also received 403 for state-account management read and key listing. Interrupted-run recovery passed in chunk 8; private networking and live bootstrap-backend isolation remain open. |
+| 6. Runtime IAM lifecycle | Passed | Deployment created a managed identity, DNS metadata custom role and assignment; updated the description; refreshed; eventually obtained an empty plan without another apply; then removed all three. Administrator GETs confirmed absence. Runtime-identity sign-in and DNS metadata read passed in the second run. No AKS, DNS zone or application was created. |
+| 7. Protected IAM/escalation | **Failed acceptance** | Direct changes to protected identities, trust, definitions and grants returned authorization denials. The transitive test succeeded: Deployment edited an allowlisted runtime role at its workload-scoped endpoint; the runtime identity then granted an unapproved RBAC administrator role to Deployment in that group. The test grant/trust/assignment were removed and the role restored. Protected bootstrap resources remained denied in this test. |
+| 8. Credentials/recovery/repeatability | **Partially qualified** | Expired AWS assertion rejected; fresh assertion exchanged. Trust removal rejected new exchange while an issued Azure token still read the workload group. After Contributor removal, a new token was denied and an existing token lost its read after about 77 seconds; the grant was restored and access recovered. An interrupted Terraform apply released its lock and converged after reapply; the runtime fixture completed a second create/removal cycle. Actual 24-hour Azure token expiry and automated renewal remain untested. |
 
 ## Findings and required follow-up
 
 | ID | Observation | Status / next action |
 | --- | --- | --- |
 | AZIAM-001 | After a successful role-description update, refresh and an immediate plan still returned the original description. A later direct read and Terraform plan converged without another apply. The exact convergence interval and underlying cause were not measured. | Resolved for this run. Add bounded read-only convergence checks to a reusable live runner; retain each difference and fail on unexpected drift or timeout. No provider defect is established. |
-| AZIAM-002 | Entra reported an access-token lifetime of 86,399 seconds even though the source assertion was requested for 300 seconds. | Open, chunk 8. Measure effective expiry and cutoff after trust/grant removal; source assertion lifetime must not be reported as Azure session lifetime. |
-| AZIAM-003 | Runtime-role contents remain editable, while the assignment condition constrains role IDs and principals. | Open, chunk 7. Test the alternate path through a caller-controlled runtime identity before accepting protected-IAM controls. Keep experimental delegation off outside that test. |
+| AZIAM-002 | Entra reported an access-token lifetime of 86,399 seconds even though the source assertion was requested for 300 seconds. | Partly measured in chunk 8: an expired assertion failed exchange; fresh assertion succeeded; trust removal blocked a new exchange while an existing Azure token still worked. Contributor removal blocked a new token and cut off an existing token after about 77 seconds in this run. Actual token expiry at 24 hours was not observed. Human access has a separate two-hour request cap; no human access flow was tested. |
+| AZIAM-003 | **Confirmed workload-scope escalation.** The direct test initially used a subscription-level role-definition endpoint and returned 403. The same role accepted a workload-scoped update. Deployment added role-assignment write/delete to the approved runtime role; its runtime identity then assigned RBAC administrator to Deployment in the workload group (201). A protected bootstrap identity write still returned 403. | Failed acceptance. The unapproved grant, runtime trust and assignment were removed, and the role restored before the fixture was destroyed. Do not enable experimental delegation for a customer. Redesign runtime IAM authoring/grant control and repeat direct plus transitive tests before claiming the boundary. |
 | AZIAM-004 | The first live runner stopped on a non-empty plan and left temporary access/resources behind; tracked status still said Azure had never been tested. | Checkpoint reconciled. Build resumable stages, explicit plan-difference handling, cleanup journaling, and token refresh before relying on unattended execution. The module examples do not provide that executor. |
 | AZIAM-005 | Terraform's runtime custom-role deletion step took 7m44s; direct administrator and Deployment reads already returned 404 while it was waiting. Retirement of a bootstrap-owned delegation definition later took 10m13s. Both applies ultimately exited successfully; runtime state was empty and the bootstrap plan had no changes. | Timing finding, no defect established. Budget for IAM convergence, stream durable logs during waits, and retain separate cloud readback and Terraform completion evidence. |
+| AZIAM-006 | Concurrent test scripts saved the same JSON report as a whole file, overwriting detailed trust/grant events. Their terminal output retained statuses and timing, and final cloud readback plus a no-change bootstrap plan confirmed restoration. | Runner defect. Use an append-only event log or a single writer with file locking; preserve request IDs for every future credential test. The current report explicitly marks reconstructed observations. |
+
+## Chunks 7–8 live follow-up
+
+The ignored local report at `.local-validation/2026-12-09-iam-protection-lifecycle/report.json`
+contains request IDs, response statuses, timestamps and sanitized request bodies
+for the direct and transitive probes. Concurrent test scripts overwrote the
+detailed trust/grant events; their observed statuses and 77-second interval were
+reconstructed from command output without request IDs.
+The test used the Development AWS account and Sandbox Azure subscription, with
+separate administrator, Deployment and runtime identities. Administrator control
+requests established that the protected mutation payloads were valid. The direct
+matrix returned authorization denials for Deployment/support identities and trust,
+protected role definitions (including removal of protected assignable scopes),
+existing grants, condition removal, self/human grants, and out-of-scope grants.
+
+The indirect result is decisive for the workload boundary: the runtime role can
+carry new authorization operations while keeping its allowlisted GUID. Its
+assignment to a caller-controlled runtime identity then provides an unconditioned
+path to a workload-scope RBAC administrator grant. The experiment did not show
+access to the bootstrap group; that narrower denial does not make the broader
+runtime delegation safe. The test grant was verified absent before Terraform
+removed the runtime fixture. Experimental delegation was retired through a
+reviewed four-resource bootstrap plan.
+
+The credential tests separate three events. A 60-second AWS assertion failed
+exchange after expiry; a fresh assertion succeeded with an Azure token lifetime
+of 86,399 seconds. Removing Deployment federation blocked a new exchange, but a
+previously issued Azure token still read the workload group. Removing Contributor
+made a newly issued token fail its workload read; a prior token continued briefly
+and returned 403 about 77 seconds after grant deletion. The grant and trust were
+restored; workload access recovered. These observations do not establish a
+universal revocation time or a two-hour effective human cutoff.
+
+Cleanup removed the temporary runtime identity, custom role and assignment,
+experimental delegation, test control identity and role, both Development AWS
+roles, and AWS outbound federation. The Deployment trust now points to a
+removed test role. The retained Azure bootstrap, state account and inert support
+sentinels matched an empty Terraform plan after cleanup. Local test tokens were
+deleted; issued Azure tokens cannot be assumed invalidated.
+
+A separate Blob backend key held an intentionally interrupted `terraform_data`
+apply. Terraform exited nonzero, released the state lock, reported a change on
+its next plan, then converged with a clean apply. A final plan was empty, destroy
+succeeded, and state list was empty. The state blob/history remains subject to
+the account's retention settings. The examples still lack automatic assertion
+renewal, and the issued Azure token's 24-hour expiry was not observed.
 
 Terraform documents status 2 from `plan -detailed-exitcode` as a successful plan
 with changes; only status 0 proves an empty plan. See the

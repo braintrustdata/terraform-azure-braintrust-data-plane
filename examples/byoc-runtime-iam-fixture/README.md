@@ -3,9 +3,8 @@
 **Sandbox-only experiment.** This configuration creates a managed identity, a
 custom DNS-reader role, and an assignment in the workload resource group. It
 creates no AKS cluster, DNS zone, private endpoint, or application. The permission
-model is not live-qualified. The December 9 sandbox run passed this small fixture's
-create/update/refresh/eventual no-change/removal lifecycle as Deployment. It did
-not establish protected-IAM/escalation resistance. See the
+model failed the transitive escalation acceptance test. The December 9 sandbox run passed this small fixture's
+create/update/refresh/eventual no-change/removal lifecycle as Deployment. A later run demonstrated workload-scope escalation through the editable role. See the
 [validation record](../../managed-byoc-v2/validation.md).
 
 Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
@@ -75,8 +74,8 @@ federation credential for that test identity; this fixture does not install one.
 
 Probe both additional authority inside the workload group and attempts against
 protected bootstrap targets. Initial direct denials are insufficient if a
-runtime identity can bypass them. This is an open gate, not an expected-pass
-claim. Do not perform the escalation experiment in production or automatically
+runtime identity can bypass them. The live sandbox test failed this gate: the runtime identity granted an
+unapproved RBAC administrator role to Deployment within the workload group. Do not perform the escalation experiment in production or automatically
 apply a privileged test role from ordinary Terraform configuration.
 
 Stop on unexpected access, preserve evidence, and have the bootstrap administrator
