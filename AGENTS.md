@@ -46,7 +46,7 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   from the existing data-plane root. Its state must remain outside workload state.
 - `examples/byoc-bootstrap/` and `examples/byoc-runtime-iam-fixture/` use separate
   caller identities and state. Run the local validation script with Terraform
-  1.11+; CI uses `mise exec terraform@1.14.8 -- bash scripts/validate-byoc-bootstrap.sh`.
+  1.17.2 for the bootstrap; CI uses `mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh`.
   Do not apply to Azure or publish changes without task scope.
 - Runtime IAM is module-managed. Bootstrap owns protected Deployment/support
   access. An assignment allowlist does not cap editable custom-role contents;

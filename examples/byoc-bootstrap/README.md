@@ -5,6 +5,10 @@ checkpoint.** Review the [Deployment contract](../../managed-byoc-v2/deployment.
 before provisioning. The bootstrap requires Azure resource authority, not
 corporate-directory Global Reader.
 
+Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
+`.terraform-version` selects it in this directory. AzureRM is pinned to **5.16.0**.
+Commit/review the example's dependency lock file when updating its provider.
+
 ## Prepare
 
 Use a dedicated sandbox subscription, an Azure bootstrap administrator, a chosen

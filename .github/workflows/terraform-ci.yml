@@ -28,5 +28,5 @@ jobs:
         run: mise run validate
 
       - name: Validate experimental BYOC bootstrap
-        run: mise exec terraform@1.14.8 -- bash scripts/validate-byoc-bootstrap.sh
+        run: mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh
 

@@ -5,6 +5,10 @@ custom DNS-reader role, and an assignment in the workload resource group. It
 creates no AKS cluster, DNS zone, private endpoint, or application. The permission
 model is not live-qualified.
 
+Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
+`.terraform-version` selects it in this directory. AzureRM is pinned to **5.16.0**.
+Commit/review the example's dependency lock file when updating its provider.
+
 ## Preconditions and positive lifecycle
 
 Apply the [separate bootstrap](../byoc-bootstrap/README.md) as its administrator

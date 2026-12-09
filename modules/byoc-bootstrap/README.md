@@ -33,7 +33,9 @@ The AWS issuer must be obtained from outbound federation for the source account,
 not constructed from an account ID. The exact IAM role ARN is the `sub`; request
 AWS tokens with `AWSIdentity` subject mode and RS256 signing. AWS token issuance,
 Entra exchange and Terraform/backend credential renewal are separate integration
-work and have not been tested by this module.
+work and have not been tested by this module. An AWS-only token/signature/policy
+smoke passed December 9; its temporary role and account-setting changes were
+cleaned up. It does not establish Azure federation acceptance.
 
 ## Provisional permissions
 
@@ -66,14 +68,19 @@ clean up a fixture.
 From the repository root:
 
 ```bash
-mise exec terraform@1.14.8 -- bash scripts/validate-byoc-bootstrap.sh
+TFENV_TERRAFORM_VERSION=1.17.2 bash scripts/validate-byoc-bootstrap.sh
 ```
 
 This initializes providers without a backend and runs formatting, validation,
 and mock tests. It makes no Azure changes and supplies no live IAM evidence.
-Provider compatibility is currently targeted at AzureRM 4.81.x and Terraform
-1.11+ (plan-time mock overrides); examples pin the provider minor series. Retain and review the selected
-provider lock files in the actual customer configuration.
+The bootstrap validation target is Terraform **1.17.2** (one patch behind
+1.17.3) and AzureRM **5.16.0** (latest stable provider verified December 9, 2026).
+The module and examples pin that provider exactly. Scoped `.terraform-version`
+files support tfenv; the CI step selects the same CLI without upgrading the
+data-plane module's toolchain. The runnable examples commit provider lock files;
+review version/checksum changes explicitly rather than tracking a floating latest.
+AzureRM 5 is a major-version upgrade from the original experiment's 4.81 baseline.
+This standalone bootstrap is validated separately from the data-plane root.
 
 No Observer/Diagnostics profiles, Support Activation identity, PIM scheduling,
 Entra directory integration, Azure Policy guardrails, or operation audit sinks

@@ -49,7 +49,7 @@ flowchart TB
 
 | Block | Initial implementation | Limits and unfinished work |
 | --- | --- | --- |
-| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS token issuance, RS256 exchange, executor delivery/renewal, and revocation still need live proof |
+| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS RS256 issuance/signature and token-policy smoke passed December 9; Entra exchange, executor delivery/renewal, and revocation remain unproven |
 | Infrastructure | Built-in Contributor on the workload resource group | Broad starting point; no subscription-wide Contributor/Owner, resource-provider registration, or management rights on bootstrap resources |
 | State | Storage Blob Data Contributor on one protected state container; shared keys disabled | Grants blob writes/deletes, not immutability; backend authentication, leasing, recovery, and private connectivity need tests |
 | Runtime role authoring | Separate custom role with role-definition read/write/delete; workload-scoped assignment | Explicit sandbox opt-in; no permission-content ceiling on editable runtime definitions has been established |
@@ -122,6 +122,10 @@ until the escalation and protected-role gates pass.
 
 ## Module compatibility and follow-on work
 
+The standalone bootstrap targets Terraform **1.17.2** and AzureRM **5.16.0**
+(verified December 9, 2026), with provider locks in its runnable examples.
+The data-plane module/toolchain upgrade is a separate compatibility task.
+
 Baseline source: `c4a7ad2fe98b17eb2c7ec5960c3046b5460e4e98`. This bootstrap has
 not been qualified against a full module apply. Pin Terraform/provider/module
 versions and one sandbox configuration before that step. Provider registration,
@@ -150,7 +154,8 @@ separate acceptance.
 | --- | --- |
 | Architecture and ownership | Working contract; customer review invited |
 | Deployment bootstrap and fixture | Experimental local implementation |
-| Configuration validation | Formatting/schema checks and 9 mock tests passed with Terraform 1.14.8 / AzureRM 4.81.0; no cloud evidence is implied |
+| Configuration validation | Formatting/schema checks and 9 mock tests passed with Terraform 1.17.2 / AzureRM 5.16.0; no Azure evidence is implied |
+| AWS outbound token smoke | RS256 signature, exact issuer/role/audience, and wrong-audience/algorithm/lifetime denials passed December 9; temporary role removed and original disabled account setting restored |
 | Azure effective permissions/federation | Not run |
 | Full substrate/AKS, Helm, Loop | Not run |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; no implemented customer profiles |
