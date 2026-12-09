@@ -20,6 +20,7 @@ We welcome infrastructure and security feedback on these boundaries.
 | Deployment identity, engineer sign-in, and onboarding | [Identity guide](identity.md) |
 | Deployment permissions, bootstrap ownership, and experiment status | [Deployment contract](deployment.md) |
 | Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
+| Sandbox results, findings, repeat procedure, and retained resources | [Validation record](validation.md) |
 | Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
 
 ## Deployment boundary
@@ -119,3 +120,4 @@ expiry limits, and open validation questions.
 | 2026-12-03 | Clarified Diagnostics authorization, reusable onboarding, and licensing/expiry conditions. | Braintrust-managed activation by default; optional customer-approved PIM activation; group-driven B2B lifecycle; revocation and license-expiry recovery. The proposed flows still require implementation and live validation. |
 | 2026-12-08 | Added the experimental Deployment bootstrap, role JSON, and runtime-IAM fixture. | Separate bootstrap/workload scopes, provisional Contributor and state grants, opt-in runtime-role authoring/conditional assignments, protected support sentinels, Loop dependencies, and local mock checks. Federation, Azure authorization, editable-role escalation resistance, and full module deployment remain unvalidated. |
 | 2026-12-09 | Updated the standalone bootstrap toolchain to Terraform 1.17.2 and AzureRM 5.16.0. | Previous-patch Terraform policy, exact provider pins, scoped tfenv selection, and reviewed example dependency locks. The data-plane root upgrade is separate work. AWS-only token/signature/policy smoke passed with cleanup; Entra exchange and Azure IAM acceptance remain open. |
+| 2026-12-09 | Recorded isolated Azure IAM/state validation for chunks 3–6. | Bootstrap, exact-source AWS-to-Entra exchange, wrong-source/audience rejections, OIDC state/locking/isolation, and runtime-IAM create/update/refresh/eventual no-change/removal passed. Runtime fixture/delegation and temporary AWS access removed; Azure bootstrap/state/support sentinels retained. Protected-IAM/escalation and credential lifecycle remain untested. |

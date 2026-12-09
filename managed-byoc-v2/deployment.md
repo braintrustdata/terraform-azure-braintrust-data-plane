@@ -3,8 +3,11 @@
 [Back to overview](README.md#start-here)
 
 **Status: experimental design preview.** The first implementation is an isolated
-sandbox bootstrap and runtime-IAM fixture. It has not been applied to Azure and
-is not a supported customer bootstrap or a validated AKS deployment profile.
+sandbox bootstrap and runtime-IAM fixture. Azure bootstrap, AWS-to-Entra
+authentication, workload state, and the small runtime-IAM lifecycle passed in an
+isolated sandbox on December 9. Protected-IAM/escalation and credential-lifecycle
+acceptance remain open. This is not a supported customer bootstrap or a validated
+AKS deployment profile. See the [validation record](validation.md).
 
 The initial goal is to establish ownership, identities, and scopes before
 tightening service operations. Broad infrastructure grants are provisional.
@@ -49,9 +52,9 @@ flowchart TB
 
 | Block | Initial implementation | Limits and unfinished work |
 | --- | --- | --- |
-| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS RS256 issuance/signature and token-policy smoke passed December 9; Entra exchange, executor delivery/renewal, and revocation remain unproven |
+| Authentication | Customer-owned managed identity; exact AWS outbound issuer and dedicated IAM role subject; `api://AzureADTokenExchange` audience | AWS token smoke and direct Entra exchange passed December 9; wrong source role and audience were rejected. Executor delivery/renewal, wrong-issuer coverage, and revocation remain open |
 | Infrastructure | Built-in Contributor on the workload resource group | Broad starting point; no subscription-wide Contributor/Owner, resource-provider registration, or management rights on bootstrap resources |
-| State | Storage Blob Data Contributor on one protected state container; shared keys disabled | Grants blob writes/deletes, not immutability; backend authentication, leasing, recovery, and private connectivity need tests |
+| State | Storage Blob Data Contributor on one protected state container; shared keys disabled | OIDC backend read/write, native lease collision/release, and cross-container isolation passed. Grants permit blob writes/deletes; recovery and private connectivity remain open |
 | Runtime role authoring | Separate custom role with role-definition read/write/delete; workload-scoped assignment | Explicit sandbox opt-in; no permission-content ceiling on editable runtime definitions has been established |
 | Runtime grants | Separate custom assignment-manager role; ABAC role-GUID allowlist, service principals only, protected principals excluded on write and delete | Conditions restrict assignment attributes, not an editable custom role's permission contents; inherited and equivalent grants must also be tested |
 | Secrets and application deployment | Not granted by this first fixture | Inventory provider secret/key operations, service-specific data permissions, AKS authentication and Kubernetes authorization before substrate/Helm deployment |
@@ -153,9 +156,10 @@ separate acceptance.
 | Area | Status |
 | --- | --- |
 | Architecture and ownership | Working contract; customer review invited |
-| Deployment bootstrap and fixture | Experimental local implementation |
+| Deployment bootstrap and fixture | Experimental implementation; isolated Azure bootstrap and runtime create/update/refresh/no-change/removal passed December 9 |
 | Configuration validation | Formatting/schema checks and 9 mock tests passed with Terraform 1.17.2 / AzureRM 5.16.0; no Azure evidence is implied |
 | AWS outbound token smoke | RS256 signature, exact issuer/role/audience, and wrong-audience/algorithm/lifetime denials passed December 9; temporary role removed and original disabled account setting restored |
-| Azure effective permissions/federation | Not run |
+| Azure authentication, state, runtime lifecycle | Chunks 3–6 passed within the [recorded scope](validation.md); runtime fixture and experimental delegation removed, temporary AWS roles deleted and federation restored disabled |
+| Protected-IAM/escalation and credential lifecycle | Chunks 7–8 not run; no accepted self-protection or revocation claim |
 | Full substrate/AKS, Helm, Loop | Not run |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; no implemented customer profiles |

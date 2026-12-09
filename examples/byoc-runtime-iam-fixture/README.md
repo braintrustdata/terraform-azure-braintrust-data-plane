@@ -3,7 +3,10 @@
 **Sandbox-only experiment.** This configuration creates a managed identity, a
 custom DNS-reader role, and an assignment in the workload resource group. It
 creates no AKS cluster, DNS zone, private endpoint, or application. The permission
-model is not live-qualified.
+model is not live-qualified. The December 9 sandbox run passed this small fixture's
+create/update/refresh/eventual no-change/removal lifecycle as Deployment. It did
+not establish protected-IAM/escalation resistance. See the
+[validation record](../../managed-byoc-v2/validation.md).
 
 Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
 `.terraform-version` selects it in this directory. AzureRM is pinned to **5.16.0**.
@@ -28,8 +31,13 @@ read/refresh, a harmless role-description update, no-change reapply, and removal
 of this fixture only. For an isolated DNS operation, listing the empty workload
 group's private DNS zones is sufficient; no zone creation is required.
 
-Role propagation can delay success. Record and bound retries; do not fix a failed
-test by applying as an administrator or granting Owner. A mock test or an
+Role propagation can delay success. The sandbox description update initially
+still appeared in a refreshed plan, then converged without another apply. Treat
+`plan -detailed-exitcode` status 2 as a difference to inspect, not an execution
+error or a passing no-change test. Record and bound read-only retries for that
+specific expected difference; require status 0 before declaring convergence.
+Do not hide drift with `ignore_changes`, repeated applies, administrator applies,
+or broader grants. A mock test or an
 administrator's successful apply cannot establish this lifecycle.
 
 ## Negative test plan

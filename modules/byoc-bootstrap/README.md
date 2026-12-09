@@ -33,9 +33,13 @@ The AWS issuer must be obtained from outbound federation for the source account,
 not constructed from an account ID. The exact IAM role ARN is the `sub`; request
 AWS tokens with `AWSIdentity` subject mode and RS256 signing. AWS token issuance,
 Entra exchange and Terraform/backend credential renewal are separate integration
-work and have not been tested by this module. An AWS-only token/signature/policy
-smoke passed December 9; its temporary role and account-setting changes were
-cleaned up. It does not establish Azure federation acceptance.
+work. The December 9 sandbox run proved direct AWS-to-Entra exchange and
+Terraform OIDC backend/provider authentication; wrong source role and audience
+were rejected. Renewal and effective revocation remain untested. Runtime IAM
+create/update/refresh/no-change/removal also passed, but protected-IAM/escalation
+acceptance remains open. Temporary AWS roles were removed and the original
+disabled federation setting restored. See the
+[validation record](../../managed-byoc-v2/validation.md) for scope and retention.
 
 ## Provisional permissions
 

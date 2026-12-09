@@ -1,7 +1,9 @@
 # Deployment bootstrap sandbox example
 
-**Experimental design preview. No Azure apply has been performed for this
-checkpoint.** Review the [Deployment contract](../../managed-byoc-v2/deployment.md)
+**Experimental design preview.** An isolated Azure apply and the small runtime-IAM
+lifecycle passed December 9; protected-IAM/escalation and credential-lifecycle
+acceptance remain open. See the [validation record](../../managed-byoc-v2/validation.md).
+Review the [Deployment contract](../../managed-byoc-v2/deployment.md)
 before provisioning. The bootstrap requires Azure resource authority, not
 corporate-directory Global Reader.
 
@@ -69,8 +71,9 @@ successful bootstrap-admin apply is not evidence that Deployment can operate.
 
 The state backend output is for the later workload configuration, which must
 use Entra data-plane authorization (`use_azuread_auth = true`) rather than account
-keys. State leasing and credential renewal still need a real round trip. This
-example does not generate AWS JWTs or implement the deployment broker.
+keys. The sandbox run proved state read/write and native lease collision/release;
+renewal and recovery remain open. This example does not generate AWS JWTs or
+implement the deployment broker.
 
 ## Retention and cleanup
 
