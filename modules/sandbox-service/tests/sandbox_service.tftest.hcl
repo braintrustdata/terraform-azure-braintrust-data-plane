@@ -50,6 +50,16 @@ mock_provider "azurerm" {
       id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/mock"
     }
   }
+  mock_resource "azurerm_nat_gateway" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/natGateways/mock"
+    }
+  }
+  mock_resource "azurerm_public_ip" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/publicIPAddresses/mock"
+    }
+  }
   mock_resource "azurerm_network_security_group" {
     defaults = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/networkSecurityGroups/mock"
@@ -110,6 +120,15 @@ variables {
 
 run "defaults" {
   command = apply
+
+  assert {
+    condition     = length(azurerm_network_security_group.sandbox.security_rule) == length(distinct([for r in azurerm_network_security_group.sandbox.security_rule : r.name]))
+    error_message = "Azure requires NSG rule names to be unique across both directions."
+  }
+  assert {
+    condition     = azurerm_subnet_nat_gateway_association.installer.subnet_id == azurerm_subnet.installer.id
+    error_message = "The installer subnet needs the NAT gateway for outbound access."
+  }
 
   assert {
     condition     = azurerm_kubernetes_cluster.sandbox.name == "demo-dp-sandbox"

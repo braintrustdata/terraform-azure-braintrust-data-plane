@@ -187,6 +187,7 @@ resource "azapi_resource" "install" {
     azurerm_private_dns_zone_virtual_network_link.sandbox,
     azurerm_private_endpoint.checkpoints,
     azurerm_subnet_network_security_group_association.installer,
+    azurerm_subnet_nat_gateway_association.installer,
     azurerm_kubernetes_cluster_node_pool.workers,
   ]
 }
@@ -224,6 +225,7 @@ resource "azapi_resource_action" "uninstall" {
     azurerm_role_assignment.installer_storage,
     azurerm_role_assignment.kubelet_checkpoints,
     azurerm_subnet_network_security_group_association.installer,
+    azurerm_subnet_nat_gateway_association.installer,
     azurerm_kubernetes_cluster_node_pool.workers,
   ]
 }

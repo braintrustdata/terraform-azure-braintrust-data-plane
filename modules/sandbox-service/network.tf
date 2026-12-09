@@ -16,9 +16,8 @@ resource "azurerm_subnet" "installer" {
   virtual_network_name = var.vnet_name
   address_prefixes     = [var.installer_subnet_cidr]
   service_endpoints    = ["Microsoft.Storage"]
-  # The installer downloads Helm and the chart and pulls the Azure CLI image.
-  # Replace with a NAT gateway or firewall route if policy requires it.
-  default_outbound_access_enabled = true
+  # Container groups in a VNet reach the internet only through a NAT gateway.
+  default_outbound_access_enabled = false
 
   delegation {
     name = "container-instances"
@@ -27,6 +26,35 @@ resource "azurerm_subnet" "installer" {
       actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
     }
   }
+}
+
+# The installer reaches Entra ID, the Azure CLI image registry, Helm, and the
+# release chart through this NAT gateway.
+resource "azurerm_public_ip" "installer_nat" {
+  name                = "${local.name_prefix}-sandbox-installer-nat"
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  tags                = local.common_tags
+}
+
+resource "azurerm_nat_gateway" "installer" {
+  name                = "${local.name_prefix}-sandbox-installer"
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  sku_name            = "Standard"
+  tags                = local.common_tags
+}
+
+resource "azurerm_nat_gateway_public_ip_association" "installer" {
+  nat_gateway_id       = azurerm_nat_gateway.installer.id
+  public_ip_address_id = azurerm_public_ip.installer_nat.id
+}
+
+resource "azurerm_subnet_nat_gateway_association" "installer" {
+  subnet_id      = azurerm_subnet.installer.id
+  nat_gateway_id = azurerm_nat_gateway.installer.id
 }
 
 # Application security groups play the role of the AWS system/worker
@@ -147,7 +175,7 @@ resource "azurerm_network_security_group" "sandbox" {
   }
 
   security_rule {
-    name                         = "AllowClusterInternal"
+    name                         = "AllowClusterInternalOutbound"
     priority                     = 110
     direction                    = "Outbound"
     access                       = "Allow"
