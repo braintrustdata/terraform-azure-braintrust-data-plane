@@ -177,6 +177,12 @@ output "key_vault_application_security_group_name" {
 output "kube_config" {
   value       = var.create_aks_cluster ? module.k8s[0].kube_config : null
   description = "The AKS cluster kubeconfig"
+  sensitive   = true
+}
+
+output "aks_cluster_id" {
+  value       = var.create_aks_cluster ? module.k8s[0].cluster_id : null
+  description = "AKS resource ID for separately managed Azure role assignments; null when the module does not create AKS."
 }
 
 output "aks_cluster_name" {

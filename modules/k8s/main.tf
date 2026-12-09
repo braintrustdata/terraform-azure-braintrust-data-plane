@@ -1,11 +1,16 @@
 locals {
-  cluster_name = "${var.deployment_name}-${var.cluster_name}"
+  cluster_name             = "${var.deployment_name}-${var.cluster_name}"
+  authentication_tenant_id = var.authentication == null ? null : coalesce(var.authentication.tenant_id, data.azurerm_client_config.current[0].tenant_id)
   tags = merge(
     {
       BraintrustDeploymentName = var.deployment_name
     },
     var.custom_tags
   )
+}
+
+data "azurerm_client_config" "current" {
+  count = var.authentication == null ? 0 : 1
 }
 
 resource "azurerm_user_assigned_identity" "aks_identity" {
@@ -36,6 +41,18 @@ resource "azurerm_kubernetes_cluster" "aks" {
     identity_ids = [
       azurerm_user_assigned_identity.aks_identity.id,
     ]
+  }
+
+  role_based_access_control_enabled = true
+  local_account_disabled            = var.authentication == null ? false : var.authentication.local_account_disabled
+
+  dynamic "azure_active_directory_role_based_access_control" {
+    for_each = var.authentication[*]
+    content {
+      tenant_id              = local.authentication_tenant_id
+      azure_rbac_enabled     = azure_active_directory_role_based_access_control.value.azure_rbac_enabled
+      admin_group_object_ids = sort(tolist(azure_active_directory_role_based_access_control.value.admin_group_object_ids))
+    }
   }
 
   sku_tier = "Standard"
@@ -83,6 +100,14 @@ resource "azurerm_kubernetes_cluster" "aks" {
     ignore_changes = [
       default_node_pool[0].node_count
     ]
+
+    precondition {
+      condition = var.authentication == null ? true : (
+        !var.authentication.azure_rbac_enabled ||
+        lower(local.authentication_tenant_id) == lower(data.azurerm_client_config.current[0].tenant_id)
+      )
+      error_message = "Azure RBAC for Kubernetes authorization requires the authentication tenant to match the AKS subscription tenant."
+    }
   }
 }
 
