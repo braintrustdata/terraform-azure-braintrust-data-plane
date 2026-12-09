@@ -77,7 +77,13 @@ mock_provider "azurerm" {
   }
 }
 
-mock_provider "azapi" {}
+mock_provider "azapi" {
+  mock_resource "azapi_resource" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/secrets/mock"
+    }
+  }
+}
 mock_provider "random" {}
 
 mock_provider "http" {
@@ -124,6 +130,14 @@ run "defaults" {
   assert {
     condition     = length(azurerm_network_security_group.sandbox.security_rule) == length(distinct([for r in azurerm_network_security_group.sandbox.security_rule : r.name]))
     error_message = "Azure requires NSG rule names to be unique across both directions."
+  }
+  assert {
+    condition     = alltrue([for secret in azapi_resource.tls : secret.type == "Microsoft.KeyVault/vaults/secrets@2023-07-01"])
+    error_message = "TLS secrets must be created through ARM, which never returns their values to Terraform state."
+  }
+  assert {
+    condition     = azapi_resource.install.body.properties.storageAccountSettings.storageAccountKey != ""
+    error_message = "Deployment scripts need the installer storage account key."
   }
   assert {
     condition     = azurerm_subnet_nat_gateway_association.installer.subnet_id == azurerm_subnet.installer.id
@@ -179,7 +193,7 @@ run "defaults" {
     error_message = "Checkpoints are locked by default."
   }
   assert {
-    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowKubernetesApi"]).source_address_prefixes == toset(["10.175.12.0/22", "10.244.0.0/16", "10.175.9.0/27"])
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowKubernetesApi"]).source_address_prefixes == toset(["10.175.12.0/22", "10.248.0.0/14", "10.175.9.0/27"])
     error_message = "Only the cluster and installer may reach the Kubernetes API."
   }
   assert {
@@ -213,4 +227,13 @@ run "rejects_small_installer_subnet" {
     installer_subnet_cidr = "10.175.9.0/28"
   }
   expect_failures = [var.installer_subnet_cidr]
+}
+
+run "rejects_pod_cidr_too_small_for_workers" {
+  command = plan
+  variables {
+    pod_cidr         = "10.248.0.0/16"
+    worker_max_count = 400
+  }
+  expect_failures = [azurerm_kubernetes_cluster_node_pool.workers]
 }

@@ -8,9 +8,9 @@ output "endpoint" {
 output "client_tls_key_vault_secrets" {
   description = "Key Vault secret names Loop Runtime mounts as client.pem, client.key and server-ca.pem. Populated by the installer."
   value = {
-    client_cert = azurerm_key_vault_secret.tls["client_cert"].name
-    client_key  = azurerm_key_vault_secret.tls["client_key"].name
-    server_ca   = azurerm_key_vault_secret.tls["server_ca"].name
+    client_cert = azapi_resource.tls["client_cert"].name
+    client_key  = azapi_resource.tls["client_key"].name
+    server_ca   = azapi_resource.tls["server_ca"].name
   }
   depends_on = [azapi_resource.install]
 }

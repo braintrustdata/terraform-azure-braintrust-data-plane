@@ -106,14 +106,26 @@ def az(*args, parse=True):
 class Secrets:
     """Key Vault secrets through the Azure CLI, which runs as the script identity."""
 
+    # New Key Vault role assignments can take minutes to apply.
+    rbac_wait_seconds = 600
+
     def __init__(self, vault):
         self.vault = vault
 
+    def _secret(self, *args):
+        deadline = time.monotonic() + self.rbac_wait_seconds
+        while True:
+            result = subprocess.run(
+                ["az", "keyvault", "secret", *args, "--vault-name", self.vault, "--only-show-errors", "-o", "json"],
+                capture_output=True, text=True, check=False,
+            )
+            if not result.returncode or "Forbidden" not in result.stderr or time.monotonic() >= deadline:
+                return result
+            log("Waiting for Key Vault access")
+            time.sleep(10)
+
     def read(self, name):
-        result = subprocess.run(
-            ["az", "keyvault", "secret", "show", "--vault-name", self.vault, "--name", name, "--only-show-errors", "-o", "json"],
-            capture_output=True, text=True, check=False,
-        )
+        result = self._secret("show", "--name", name)
         if result.returncode:
             if "SecretNotFound" in result.stderr or "was not found" in result.stderr:
                 return None
@@ -127,7 +139,9 @@ class Secrets:
             path = handle.name
         try:
             os.chmod(path, 0o600)
-            az("keyvault", "secret", "set", "--vault-name", self.vault, "--name", name, "--file", path, "--encoding", "utf-8", parse=False)
+            result = self._secret("set", "--name", name, "--file", path, "--encoding", "utf-8")
+            if result.returncode:
+                raise RuntimeError(f"Writing Key Vault secret {name} failed: {result.stderr[-2000:]}")
         finally:
             os.unlink(path)
 

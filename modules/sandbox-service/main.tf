@@ -273,6 +273,14 @@ resource "azurerm_kubernetes_cluster_node_pool" "workers" {
     create_before_destroy = true
     # AKS's cluster autoscaler owns the current node count.
     ignore_changes = [node_count]
+
+    # Azure CNI Overlay gives each node a /24 of pod_cidr. A replacement pool
+    # starts at worker_min_count beside the old one; add the system node and
+    # one surge node.
+    precondition {
+      condition     = pow(2, 24 - tonumber(split("/", var.pod_cidr)[1])) >= var.worker_max_count + var.worker_min_count + 2
+      error_message = "pod_cidr has too few /24 node blocks for worker_max_count. Use a larger pod_cidr or a smaller worker_max_count."
+    }
   }
 
   timeouts {

@@ -214,6 +214,10 @@ locals {
   ), null)
 }
 
+locals {
+  sandbox_loop_runtime_client_id = local.create_loop_runtime_identity ? azurerm_user_assigned_identity.loop_runtime[0].client_id : var.sandbox_loop_runtime_client_id
+}
+
 resource "azurerm_user_assigned_identity" "loop_runtime" {
   count               = local.create_loop_runtime_identity ? 1 : 0
   name                = "${var.deployment_name}-loop-runtime"
@@ -265,6 +269,7 @@ module "sandbox_service" {
 
   worker_vm_size         = var.sandbox_worker_vm_size
   worker_max_count       = var.sandbox_worker_max_count
+  pod_cidr               = var.sandbox_service_pod_cidr
   checkpoint_delete_lock = var.sandbox_checkpoint_delete_lock
 
   key_vault_id                     = local.key_vault_id

@@ -84,8 +84,9 @@ Workers store sandbox checkpoints in the `sandbox-filesystems` container and
 authenticate with the kubelet identity, which must stay the only identity on
 the worker scale sets. Checkpoints expire after `checkpoint_retention_days`.
 
-The storage account has a `CanNotDelete` lock. To destroy the module, set
-`sandbox_checkpoint_delete_lock = false` and apply first.
+The storage account has a `CanNotDelete` lock that blocks deletion outside
+Terraform. `terraform destroy`, or setting `create_sandbox_service = false`,
+removes the lock and then deletes the account and its checkpoints.
 
 ## Upgrades
 

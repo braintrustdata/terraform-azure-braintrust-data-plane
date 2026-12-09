@@ -1,7 +1,9 @@
 import json
 import os
 import sys
+import subprocess
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -134,6 +136,89 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(token(), "t1")
         self.assertEqual(token(), "t1")
         self.assertEqual(len(calls), 1)
+
+
+class FakeKube:
+    """Serves the worker controller and StatefulSet; records writes."""
+
+    def __init__(self, controller=True, busy=0):
+        self.puts = []
+        self.busy = busy
+        self.controller = {"spec": {"template": {"spec": {"containers": [
+            {"name": installer.CONTROLLER_CONTAINER, "args": ["--replicas=3", "--namespace=x"]},
+        ]}}}} if controller else None
+
+    def request(self, path, method="GET", body=None, missing=False, content_type=None):
+        if path.endswith(f"/deployments/{installer.CONTROLLER_DEPLOYMENT}"):
+            if method == "PUT":
+                self.puts.append(body)
+                return body
+            return self.controller
+        if path.endswith(f"/statefulsets/{installer.WORKER_STATEFULSET}"):
+            return {"metadata": {"generation": 2}, "spec": {"replicas": self.busy},
+                    "status": {"observedGeneration": 2, "replicas": self.busy,
+                               "updatedReplicas": self.busy, "readyReplicas": self.busy}}
+        raise AssertionError(path)
+
+
+def completed(returncode=0, stderr=""):
+    return subprocess.CompletedProcess([], returncode, "", stderr)
+
+
+class UninstallTest(unittest.TestCase):
+    config = {"namespace": "sandbox-service", "helm_timeout_seconds": 0}
+
+    def uninstall(self, kube, *helm_results):
+        calls = []
+
+        def helm(binary, kubeconfig, *args):
+            calls.append(args[0])
+            return helm_results[len(calls) - 1]
+
+        with mock.patch.object(installer, "helm", helm), mock.patch.object(installer.time, "sleep"):
+            result = installer.uninstall(self.config, kube, "helm", lambda: "kubeconfig")
+        return result, calls
+
+    def test_drain_sets_the_controller_target_to_zero(self):
+        kube = FakeKube()
+        self.assertTrue(installer.request_drain(kube, "ns"))
+        self.assertEqual(kube.puts[0]["spec"]["template"]["spec"]["containers"][0]["args"], ["--replicas=0", "--namespace=x"])
+
+    def test_missing_release_is_safe_to_retry(self):
+        kube = FakeKube()
+        result, calls = self.uninstall(kube, completed(1, "Error: release: not found"))
+        self.assertEqual((result, calls, kube.puts), ({}, ["status"], []))
+
+    def test_busy_workers_block_uninstall(self):
+        with self.assertRaisesRegex(RuntimeError, "drain"):
+            self.uninstall(FakeKube(busy=2), completed())
+
+    def test_refused_pre_delete_hook_blocks_uninstall(self):
+        with self.assertRaisesRegex(RuntimeError, "drain"):
+            self.uninstall(FakeKube(), completed(), completed(1, 'pre-delete hook "check-drained" failed'))
+
+    def test_drained_workers_are_uninstalled(self):
+        result, calls = self.uninstall(FakeKube(), completed(), completed())
+        self.assertEqual(calls, ["status", "uninstall"])
+        self.assertTrue(result["uninstalled"])
+
+    def test_missing_controller_skips_the_drain_wait(self):
+        result, calls = self.uninstall(FakeKube(controller=False, busy=2), completed(), completed())
+        self.assertEqual(calls, ["status", "uninstall"])
+
+
+class SecretsTest(unittest.TestCase):
+    def test_waits_for_key_vault_role_assignments(self):
+        results = [completed(1, "(Forbidden) Caller is not authorized"), subprocess.CompletedProcess([], 0, '{"value": "v"}', "")]
+        with mock.patch.object(installer.subprocess, "run", side_effect=results) as run, \
+                mock.patch.object(installer.time, "sleep"):
+            self.assertEqual(installer.Secrets("vault").read("name"), "v")
+        self.assertEqual(run.call_count, 2)
+
+    def test_missing_secret_is_absent_without_retrying(self):
+        with mock.patch.object(installer.subprocess, "run", return_value=completed(1, "(SecretNotFound) not found")) as run:
+            self.assertIsNone(installer.Secrets("vault").read("name"))
+        self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":

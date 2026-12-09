@@ -290,9 +290,15 @@ variable "sandbox_worker_vm_size" {
 }
 
 variable "sandbox_checkpoint_delete_lock" {
-  description = "Lock the Sandbox Service checkpoint storage account against deletion. Set to false and apply before disabling create_sandbox_service if its checkpoints may be deleted."
+  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling create_sandbox_service, removes the lock and then the account."
   type        = bool
   default     = true
+}
+
+variable "sandbox_service_pod_cidr" {
+  description = "Azure CNI Overlay pod CIDR for the Sandbox Service cluster. Leave null for the module default (10.248.0.0/14). Must not overlap the VNet or any peered network."
+  type        = string
+  default     = null
 }
 
 variable "sandbox_worker_max_count" {
@@ -315,5 +321,16 @@ variable "sandbox_loop_runtime_principal_id" {
   validation {
     condition     = !var.create_sandbox_service || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
     error_message = "Set sandbox_loop_runtime_principal_id when create_sandbox_service is true and create_aks_cluster is false."
+  }
+}
+
+variable "sandbox_loop_runtime_client_id" {
+  description = "Client ID of the identity in sandbox_loop_runtime_principal_id, returned in loop_runtime_helm_values. Required with sandbox_loop_runtime_principal_id."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = (var.sandbox_loop_runtime_principal_id == null) == (var.sandbox_loop_runtime_client_id == null)
+    error_message = "Set sandbox_loop_runtime_client_id and sandbox_loop_runtime_principal_id together."
   }
 }

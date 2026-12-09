@@ -88,9 +88,9 @@ resource "azurerm_storage_management_policy" "checkpoints" {
   }
 }
 
-# AWS blocks deleting the checkpoint bucket while it holds data. Here a delete
-# lock keeps checkpoints until an operator sets checkpoint_delete_lock = false
-# and applies, before disabling the service.
+# Blocks deleting the checkpoints in the portal, CLI, or another deployment.
+# Terraform destroys this lock before the account, so it does not stop
+# terraform destroy.
 resource "azurerm_management_lock" "checkpoints" {
   count      = var.checkpoint_delete_lock ? 1 : 0
   name       = "${local.cluster_name}-checkpoints"

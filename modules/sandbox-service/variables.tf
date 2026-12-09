@@ -59,8 +59,9 @@ variable "installer_subnet_cidr" {
 
 variable "pod_cidr" {
   type        = string
-  description = "Azure CNI Overlay pod CIDR for the sandbox cluster. Must not overlap the VNet or any peered network."
-  default     = "10.244.0.0/16"
+  nullable    = false
+  description = "Azure CNI Overlay pod CIDR for the sandbox cluster. Each node takes a /24, so it must hold worker_max_count plus the system node and upgrade surge. Must not overlap the VNet, service_cidr, or any peered network."
+  default     = "10.248.0.0/14"
 }
 
 variable "service_cidr" {
@@ -200,6 +201,6 @@ variable "custom_tags" {
 
 variable "checkpoint_delete_lock" {
   type        = bool
-  description = "Lock the checkpoint storage account against deletion. Set to false and apply before disabling the service if its checkpoints may be deleted."
+  description = "Put a CanNotDelete lock on the checkpoint storage account. The lock blocks deletion outside Terraform; destroying the module removes the lock and then the account."
   default     = true
 }

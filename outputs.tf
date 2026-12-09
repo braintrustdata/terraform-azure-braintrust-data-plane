@@ -245,7 +245,7 @@ output "sandbox_service" {
     client_tls_key_vault_secrets = module.sandbox_service[0].client_tls_key_vault_secrets
     loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
     loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
-    loop_runtime_client_id       = try(azurerm_user_assigned_identity.loop_runtime[0].client_id, null)
+    loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
   } : null
 }
 
@@ -255,7 +255,7 @@ output "loop_runtime_helm_values" {
     loopRuntime = {
       enabled = true
       serviceAccount = {
-        azureClientId = try(azurerm_user_assigned_identity.loop_runtime[0].client_id, "")
+        azureClientId = local.sandbox_loop_runtime_client_id
       }
       sandbox = {
         dnsUrl = module.sandbox_service[0].endpoint

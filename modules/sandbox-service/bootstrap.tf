@@ -62,6 +62,8 @@ locals {
     exit 1
   EOT
 
+  tls_placeholder = "pending-installer"
+
   installer_properties = {
     azCliVersion      = var.azure_cli_version
     scriptContent     = local.installer_script
@@ -74,21 +76,26 @@ locals {
     }
     storageAccountSettings = {
       storageAccountName = local.installer_script_storage
+      storageAccountKey  = azurerm_storage_account.installer.primary_access_key
     }
   }
 }
 
-resource "azurerm_key_vault_secret" "tls" {
-  for_each     = local.tls_secret_names
-  name         = each.value
-  value        = "pending-installer"
-  content_type = "text/plain"
-  key_vault_id = var.key_vault_id
-  tags         = local.common_tags
+# Created through ARM, which never returns secret values, so the keys the
+# installer writes here never enter Terraform state. The installer owns the
+# value after creation.
+resource "azapi_resource" "tls" {
+  for_each  = local.tls_secret_names
+  type      = "Microsoft.KeyVault/vaults/secrets@2023-07-01"
+  name      = each.value
+  parent_id = var.key_vault_id
 
-  # The installer owns the value.
+  body = {
+    properties = { contentType = "text/plain", value = local.tls_placeholder }
+  }
+
   lifecycle {
-    ignore_changes = [value, content_type, tags]
+    ignore_changes = [body, tags]
   }
 }
 
@@ -113,8 +120,8 @@ resource "azurerm_role_assignment" "installer_cluster" {
 }
 
 resource "azurerm_role_assignment" "installer_tls" {
-  for_each             = azurerm_key_vault_secret.tls
-  scope                = each.value.resource_versionless_id
+  for_each             = azapi_resource.tls
+  scope                = each.value.id
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = azurerm_user_assigned_identity.installer.principal_id
   principal_type       = "ServicePrincipal"
@@ -131,7 +138,7 @@ resource "azurerm_role_assignment" "installer_license" {
 # server bundle or the CA seed.
 resource "azurerm_role_assignment" "loop_runtime_client_tls" {
   for_each             = toset(local.loop_runtime_tls_secrets)
-  scope                = azurerm_key_vault_secret.tls[each.value].resource_versionless_id
+  scope                = azapi_resource.tls[each.value].id
   role_definition_name = "Key Vault Secrets User"
   principal_id         = var.loop_runtime_principal_id
   principal_type       = "ServicePrincipal"
