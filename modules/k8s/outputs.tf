@@ -24,3 +24,8 @@ output "workload_identity_principal_id" {
   value       = azurerm_user_assigned_identity.braintrust_service_account.principal_id
   description = "The principal ID of the Braintrust workload identity"
 }
+
+output "cluster_id" {
+  value       = azurerm_kubernetes_cluster.aks.id
+  description = "AKS resource ID for separately managed Azure role assignments."
+}

@@ -114,6 +114,41 @@ variable "create_aks_cluster" {
   default = false
 }
 
+variable "aks_authentication" {
+  description = "Managed Entra authentication for module-created AKS. Null preserves legacy authentication; a non-null object defaults to Azure RBAC with local accounts disabled."
+  type = object({
+    tenant_id              = optional(string)
+    azure_rbac_enabled     = optional(bool, true)
+    admin_group_object_ids = optional(set(string), [])
+    local_account_disabled = optional(bool, true)
+  })
+  default = null
+
+  validation {
+    condition = var.aks_authentication == null ? true : (
+      var.aks_authentication.tenant_id == null ? true : can(regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        var.aks_authentication.tenant_id
+      ))
+    )
+    error_message = "aks_authentication.tenant_id must be a tenant UUID or null to use the subscription tenant."
+  }
+
+  validation {
+    condition = var.aks_authentication == null ? true : alltrue([
+      for id in var.aks_authentication.admin_group_object_ids : can(regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id
+      ))
+    ])
+    error_message = "aks_authentication.admin_group_object_ids must contain Entra group object UUIDs."
+  }
+
+  validation {
+    condition     = var.aks_authentication == null || var.create_aks_cluster
+    error_message = "aks_authentication requires create_aks_cluster = true. Configure authentication on an externally managed cluster separately."
+  }
+}
+
 variable "aks_system_pool_vm_size" {
   description = "VM size for the system nodes"
   type        = string

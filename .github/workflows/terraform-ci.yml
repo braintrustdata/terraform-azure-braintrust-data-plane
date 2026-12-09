@@ -27,3 +27,5 @@ jobs:
       - name: Run validate task
         run: mise run validate
 
+      - name: Run mocked tests
+        run: mise run test

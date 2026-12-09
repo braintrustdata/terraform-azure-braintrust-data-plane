@@ -61,6 +61,11 @@ az postgres flexible-server restart \
 
 ### 4. Connect to your AKS cluster
 
+For managed Entra sign-in, Azure RBAC authorization, and local-account controls,
+see [AKS authentication](docs/aks-authentication.md). Authentication is opt-in;
+existing configurations retain their current behavior. This configuration is
+separate from pod Workload Identity.
+
 ```bash
 az aks get-credentials --resource-group braintrust --name braintrust-aks
 kubectl get nodes
