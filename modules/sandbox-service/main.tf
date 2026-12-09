@@ -19,8 +19,8 @@ locals {
 
   # Same published release metadata the AWS and GCP modules consume. Only the
   # image pins and chart URL are read from it.
-  # TODO: confirm Azure deployments should read the us-east-1 artifact bucket,
-  # or publish a region-independent copy of the release template.
+  # Releases are published once, in us-east-1; the GCP module reads the same
+  # bucket for its chart.
   artifact_bucket  = "braintrust-cf-us-east-1"
   release_template = yamldecode(data.http.release.response_body)
   release_helm_template = try(
@@ -36,24 +36,23 @@ locals {
 
   installer_versions = jsondecode(file("${path.module}/installer/VERSIONS.json"))
 
-  checkpoint_store = "az://${azurerm_storage_account.checkpoints.name}/${azurerm_storage_container.checkpoints.name}"
+  # The worker opens non-S3 checkpoint stores with object_store::parse_url
+  # and no options, so on Azure it authenticates through IMDS as the node's
+  # kubelet identity (identity.tf), as GKE workers use the node service account.
+  checkpoint_store = "${azurerm_storage_account.checkpoints.primary_blob_endpoint}${azurerm_storage_container.checkpoints.name}/sandbox-filesystems"
 
+  # The installer adds nodePrep and tlsRevision, and its Helm post-renderer
+  # points node preparation at Azure local NVMe and gives external-dns its
+  # Workload Identity (installer/installer.py).
   helm_values = {
     hostname            = local.hostname
     image               = local.versions["sandbox-service"]
     replicas            = 1
     filesystemRetention = true
-    # TODO: Sandbox Service must support Azure Blob checkpoint stores
-    # (AWS uses s3://, GCP uses gs://). Confirm the URI scheme it expects.
-    checkpointStore = local.checkpoint_store
-    workerEnv = [
-      { name = "AZURE_CLIENT_ID", value = azurerm_user_assigned_identity.filesystems.client_id },
-      { name = "AZURE_TENANT_ID", value = data.azurerm_client_config.current.tenant_id },
-    ]
-    # TODO: the chart binds this as a Kubernetes Group. Managed identities have
-    # no groups, so on Azure node discovery is granted through the custom
-    # Azure RBAC role in identity.tf instead. Drop this once the chart allows it.
-    workerNodeReaderGroup = "braintrust:sandbox-worker-node-readers"
+    checkpointStore     = local.checkpoint_store
+    workerEnv           = []
+    # Loop Runtime only uses the worker Node API on EKS; nothing binds here.
+    workerNodeReaderGroup = ""
     gitResources          = true
     # Pin the current pool so the controller drains workers left on a replaced
     # pool before Terraform deletes it (same as AWS).
@@ -79,18 +78,10 @@ locals {
       enabled  = true
       provider = "azure-private-dns"
       extraArgs = [
-        "--azure-resource-group=${var.resource_group_name}",
-        "--azure-subscription-id=${data.azurerm_client_config.current.subscription_id}",
         "--domain-filter=${local.dns_zone}",
         "--txt-owner-id=${local.cluster_name}",
       ]
-      env = [
-        { name = "AZURE_CLIENT_ID", value = azurerm_user_assigned_identity.dns.client_id },
-        { name = "AZURE_TENANT_ID", value = data.azurerm_client_config.current.tenant_id },
-      ]
-      # TODO: the chart must label external-dns pods with
-      # azure.workload.identity/use=true and annotate its service account with
-      # azure.workload.identity/client-id for Workload Identity to inject tokens.
+      env = []
     }
     # AKS runs the cluster autoscaler itself (auto_scaling_enabled on the
     # worker pool), so the chart's bundled autoscaler stays off.
@@ -133,6 +124,23 @@ resource "azurerm_user_assigned_identity" "cluster" {
   tags                = local.common_tags
 }
 
+# Node identity, owned here so checkpoint access can be granted to it. It must
+# stay the only identity on the node scale sets: workers request IMDS tokens
+# without a client ID. Do not enable add-ons that attach node identities.
+resource "azurerm_user_assigned_identity" "kubelet" {
+  name                = "${local.cluster_name}-kubelet"
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  tags                = local.common_tags
+}
+
+resource "azurerm_role_assignment" "cluster_kubelet_operator" {
+  scope                = azurerm_user_assigned_identity.kubelet.id
+  role_definition_name = "Managed Identity Operator"
+  principal_id         = azurerm_user_assigned_identity.cluster.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
 # Private cluster with Entra ID + Azure RBAC only (no local accounts), the
 # equivalent of EKS's private endpoint and API authentication mode.
 resource "azurerm_kubernetes_cluster" "sandbox" {
@@ -157,6 +165,16 @@ resource "azurerm_kubernetes_cluster" "sandbox" {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.cluster.id]
   }
+
+  kubelet_identity {
+    client_id                 = azurerm_user_assigned_identity.kubelet.client_id
+    object_id                 = azurerm_user_assigned_identity.kubelet.principal_id
+    user_assigned_identity_id = azurerm_user_assigned_identity.kubelet.id
+  }
+
+  # Node image upgrades reimage nodes, which would stop resident sandbox VMs.
+  # Node images change only through worker pool replacement (kubernetes_version).
+  node_os_upgrade_channel = "None"
 
   oidc_issuer_enabled       = true
   workload_identity_enabled = true
@@ -198,6 +216,7 @@ resource "azurerm_kubernetes_cluster" "sandbox" {
 
   depends_on = [
     azurerm_role_assignment.cluster_network,
+    azurerm_role_assignment.cluster_kubelet_operator,
     azurerm_subnet_network_security_group_association.nodes,
   ]
 }
@@ -229,12 +248,10 @@ resource "azurerm_kubernetes_cluster_node_pool" "workers" {
   max_count            = var.worker_max_count
   node_count           = var.worker_min_count
 
-  # Keep the OS and kubelet on a managed disk so the whole local temp/NVMe disk
-  # is free for sandbox root filesystems. The chart's privileged worker
-  # DaemonSet prepares that disk and /dev/kvm, as on GKE.
-  # TODO: confirm the chart mounts the local disk at /var/lib/braintrust-sandboxes
-  # on AKS (AWS does this in EC2 user data, which AKS does not expose), and
-  # sets kernel.io_uring_disabled=2 (not in the AKS sysctl allowlist).
+  # Keep the OS and kubelet on a managed disk so the local NVMe disks stay raw
+  # for the worker's node preparation, which formats them as XFS at
+  # /var/lib/braintrust-sandboxes and disables io_uring (AWS does both in EC2
+  # user data, which AKS does not expose).
   os_disk_type      = "Managed"
   kubelet_disk_type = "OS"
 

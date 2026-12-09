@@ -9,17 +9,22 @@ resource "azurerm_subnet" "nodes" {
   private_endpoint_network_policies = "Enabled"
 }
 
+# Azure deployment scripts run the installer as a container group here.
 resource "azurerm_subnet" "installer" {
   name                 = "${local.name_prefix}-sandbox-installer"
   resource_group_name  = local.vnet_resource_group_name
   virtual_network_name = var.vnet_name
   address_prefixes     = [var.installer_subnet_cidr]
+  service_endpoints    = ["Microsoft.Storage"]
+  # The installer downloads Helm and the chart and pulls the Azure CLI image.
+  # Replace with a NAT gateway or firewall route if policy requires it.
+  default_outbound_access_enabled = true
 
   delegation {
-    name = "container-apps"
+    name = "container-instances"
     service_delegation {
-      name    = "Microsoft.App/environments"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+      name    = "Microsoft.ContainerInstance/containerGroups"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
     }
   }
 }
@@ -100,7 +105,7 @@ resource "azurerm_network_security_group" "sandbox" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "443"
-    source_address_prefixes    = concat(local.cluster_cidrs, var.data_plane_subnet_cidrs, [var.installer_subnet_cidr])
+    source_address_prefixes    = concat(local.cluster_cidrs, [var.installer_subnet_cidr])
     destination_address_prefix = var.nodes_subnet_cidr
   }
 
@@ -178,7 +183,8 @@ resource "azurerm_network_security_group" "sandbox" {
     destination_address_prefix = var.private_endpoint_subnet_cidr
   }
 
-  # Image registries, Entra ID, ARM, get.helm.sh and the chart bucket.
+  # Image registries (MCR, public ECR for guests), Entra ID, ARM, get.helm.sh,
+  # the chart bucket and the installer storage account.
   security_rule {
     name                       = "AllowPublicInternet"
     priority                   = 130

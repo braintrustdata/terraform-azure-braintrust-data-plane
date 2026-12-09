@@ -284,9 +284,15 @@ variable "sandbox_service_existing_vnet_cidrs" {
 }
 
 variable "sandbox_worker_vm_size" {
-  description = "Sandbox worker VM size. Must support nested virtualization and have a local disk."
+  description = "Sandbox worker VM size: an Intel Ddsv6, Dldsv6, Edsv6 or Lsv3 size, which support nested virtualization and have local NVMe disks."
   type        = string
-  default     = "Standard_D16ds_v5"
+  default     = "Standard_D16ds_v6"
+}
+
+variable "sandbox_checkpoint_delete_lock" {
+  description = "Lock the Sandbox Service checkpoint storage account against deletion. Set to false and apply before disabling create_sandbox_service if its checkpoints may be deleted."
+  type        = bool
+  default     = true
 }
 
 variable "sandbox_worker_max_count" {
@@ -302,7 +308,12 @@ variable "sandbox_service_operator_principal_ids" {
 }
 
 variable "sandbox_loop_runtime_principal_id" {
-  description = "Object ID of the managed identity Loop Runtime uses. Defaults to the Braintrust workload identity created with the AKS cluster."
+  description = "Object ID of an existing managed identity for Loop Runtime. Leave null to create a dedicated identity federated to the module's AKS cluster; required when create_aks_cluster is false."
   type        = string
   default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
+    error_message = "Set sandbox_loop_runtime_principal_id when create_sandbox_service is true and create_aks_cluster is false."
+  }
 }

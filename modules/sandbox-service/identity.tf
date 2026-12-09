@@ -1,9 +1,6 @@
-# Workload identities replace the AWS EKS Pod Identity roles.
-locals {
-  oidc_issuer = azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
-}
-
-# external-dns: manages worker records in the private zone.
+# external-dns manages worker records in the private zone through Workload
+# Identity. The installer's post-renderer adds the pod label, service-account
+# annotation and azure.json the published chart does not carry.
 resource "azurerm_user_assigned_identity" "dns" {
   name                = "${local.cluster_name}-external-dns"
   location            = var.location
@@ -12,12 +9,12 @@ resource "azurerm_user_assigned_identity" "dns" {
 }
 
 resource "azurerm_federated_identity_credential" "dns" {
-  name                = "external-dns"
-  resource_group_name = var.resource_group_name
-  parent_id           = azurerm_user_assigned_identity.dns.id
-  audience            = ["api://AzureADTokenExchange"]
-  issuer              = local.oidc_issuer
-  subject             = "system:serviceaccount:${local.namespace}:external-dns"
+  name = "external-dns"
+
+  user_assigned_identity_id = azurerm_user_assigned_identity.dns.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
+  subject                   = "system:serviceaccount:${local.namespace}:external-dns"
 }
 
 resource "azurerm_role_assignment" "dns_zone" {
@@ -27,58 +24,34 @@ resource "azurerm_role_assignment" "dns_zone" {
   principal_type       = "ServicePrincipal"
 }
 
-# external-dns lists zones in the resource group.
-resource "azurerm_role_assignment" "dns_reader" {
-  scope                = var.resource_group_id
-  role_definition_name = "Reader"
-  principal_id         = azurerm_user_assigned_identity.dns.principal_id
-  principal_type       = "ServicePrincipal"
-}
-
-# sandbox-service workers: read/write filesystem checkpoints only.
-resource "azurerm_user_assigned_identity" "filesystems" {
-  name                = "${local.cluster_name}-filesystems"
-  location            = var.location
-  resource_group_name = var.resource_group_name
-  tags                = local.common_tags
-}
-
-resource "azurerm_federated_identity_credential" "filesystems" {
-  name                = "sandbox-service"
-  resource_group_name = var.resource_group_name
-  parent_id           = azurerm_user_assigned_identity.filesystems.id
-  audience            = ["api://AzureADTokenExchange"]
-  issuer              = local.oidc_issuer
-  subject             = "system:serviceaccount:${local.namespace}:sandbox-service"
-}
-
-resource "azurerm_role_assignment" "filesystems" {
-  scope                = azurerm_storage_container.checkpoints.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.filesystems.principal_id
-  principal_type       = "ServicePrincipal"
-}
-
-# Loop Runtime: worker discovery only, the Azure RBAC equivalent of the AWS
-# braintrust:sandbox-worker-node-readers Kubernetes group. No admin access.
-resource "azurerm_role_definition" "worker_node_reader" {
-  name        = "${local.cluster_name}-worker-node-reader"
-  scope       = azurerm_kubernetes_cluster.sandbox.id
-  description = "Read Sandbox Service worker nodes for Loop Runtime discovery."
+# external-dns lists the resource group's private zones to find its own; this
+# role allows that listing and nothing else.
+resource "azurerm_role_definition" "dns_zone_reader" {
+  name        = "${local.cluster_name}-private-dns-zone-reader"
+  scope       = var.resource_group_id
+  description = "List private DNS zones for the Sandbox Service external-dns."
 
   permissions {
-    actions      = ["Microsoft.ContainerService/managedClusters/read"]
-    data_actions = ["Microsoft.ContainerService/managedClusters/nodes/read"]
+    actions = ["Microsoft.Network/privateDnsZones/read"]
   }
 
-  assignable_scopes = [azurerm_kubernetes_cluster.sandbox.id]
+  assignable_scopes = [var.resource_group_id]
 }
 
-resource "azurerm_role_assignment" "loop_runtime_node_reader" {
-  scope              = azurerm_kubernetes_cluster.sandbox.id
-  role_definition_id = azurerm_role_definition.worker_node_reader.role_definition_resource_id
-  principal_id       = var.loop_runtime_principal_id
+resource "azurerm_role_assignment" "dns_zone_reader" {
+  scope              = var.resource_group_id
+  role_definition_id = azurerm_role_definition.dns_zone_reader.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.dns.principal_id
   principal_type     = "ServicePrincipal"
+}
+
+# Workers read and write filesystem checkpoints as the node identity; that is
+# the identity's only data access.
+resource "azurerm_role_assignment" "kubelet_checkpoints" {
+  scope                = azurerm_storage_container.checkpoints.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.kubelet.principal_id
+  principal_type       = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "operators" {

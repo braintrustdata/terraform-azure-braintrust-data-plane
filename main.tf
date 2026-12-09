@@ -204,10 +204,41 @@ locals {
     var.sandbox_service_loop_egress_gateway_ip,
     local.sandbox_services_subnet_cidr != null ? cidrhost(local.sandbox_services_subnet_cidr, -6) : null,
   ), null)
+  # A dedicated Loop Runtime identity, like the GCP module's Loop service
+  # account: main storage access plus the three client TLS secrets, and none of
+  # the other Key Vault secrets the shared Braintrust identity can read.
+  create_loop_runtime_identity = var.create_sandbox_service && var.create_aks_cluster && var.sandbox_loop_runtime_principal_id == null
   sandbox_loop_runtime_principal_id = try(coalesce(
     var.sandbox_loop_runtime_principal_id,
-    var.create_aks_cluster ? module.k8s[0].workload_identity_principal_id : null,
+    local.create_loop_runtime_identity ? azurerm_user_assigned_identity.loop_runtime[0].principal_id : null,
   ), null)
+}
+
+resource "azurerm_user_assigned_identity" "loop_runtime" {
+  count               = local.create_loop_runtime_identity ? 1 : 0
+  name                = "${var.deployment_name}-loop-runtime"
+  location            = var.location
+  resource_group_name = local.resource_group_name
+  tags                = local.tags
+}
+
+resource "azurerm_federated_identity_credential" "loop_runtime" {
+  count = local.create_loop_runtime_identity ? 1 : 0
+  name  = "${var.deployment_name}-loop-runtime"
+
+  user_assigned_identity_id = azurerm_user_assigned_identity.loop_runtime[0].id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = module.k8s[0].oidc_issuer_url
+  # Matches the braintrust chart's default namespace and loopRuntime.serviceAccount.name.
+  subject = "system:serviceaccount:braintrust:braintrust-loop-runtime"
+}
+
+resource "azurerm_role_assignment" "loop_runtime_storage" {
+  count                = local.create_loop_runtime_identity ? 1 : 0
+  scope                = module.storage.storage_account_id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = azurerm_user_assigned_identity.loop_runtime[0].principal_id
+  principal_type       = "ServicePrincipal"
 }
 
 module "sandbox_service" {
@@ -232,8 +263,9 @@ module "sandbox_service" {
   blob_private_dns_zone_id     = module.storage.blob_private_dns_zone_id
   loop_egress_gateway_ip       = local.sandbox_loop_egress_gateway_ip
 
-  worker_vm_size   = var.sandbox_worker_vm_size
-  worker_max_count = var.sandbox_worker_max_count
+  worker_vm_size         = var.sandbox_worker_vm_size
+  worker_max_count       = var.sandbox_worker_max_count
+  checkpoint_delete_lock = var.sandbox_checkpoint_delete_lock
 
   key_vault_id                     = local.key_vault_id
   brainstore_license_key_secret_id = azurerm_key_vault_secret.brainstore_license_key.resource_versionless_id

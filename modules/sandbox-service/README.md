@@ -1,65 +1,95 @@
-# Sandbox Service (Azure) — scaffold
+# Sandbox Service (Azure)
 
-> **Status: scaffold.** The Terraform validates, but the installer
-> (`installer/installer.py`) is a stub and several chart features need
-> confirming on AKS. Search for `TODO` before enabling it anywhere real.
+This module deploys the Loop sandbox workers: a dedicated private AKS cluster
+of Firecracker workers, in dedicated subnets of the main data-plane VNet. It is
+the Azure counterpart of the AWS `modules/sandbox-service` (Firecracker on EKS)
+and of the GKE isolated workers.
 
-This module is the Azure counterpart of the AWS v8 `modules/sandbox-service`
-(Firecracker on EKS) in `terraform-aws-braintrust-data-plane`, and of the GKE
-isolated workers in `terraform-google-braintrust-data-plane`. It deploys a
-dedicated private AKS cluster of Firecracker workers for Loop sandboxes, in
-dedicated subnets of the main data-plane VNet.
+## Enable it
 
-Enable it from the root module:
+In the root module:
 
 ```hcl
 create_sandbox_service      = true
 sandbox_service_version_tag = "v2.26.0" # same release as the Loop Runtime image
 ```
 
-## AWS → Azure mapping
+`terraform apply` creates the cluster, installs the Sandbox Service chart, and
+waits until the workers are ready. Then merge the `loop_runtime_helm_values`
+output into the values of the main `braintrust` Helm chart (`cloud: azure`):
 
-| AWS (EKS) | Azure (this module) | File |
-| --- | --- | --- |
-| Private EKS cluster, API auth mode, no public endpoint | Private AKS cluster, Entra ID + Azure RBAC, local accounts disabled | `main.tf` |
-| `t3.medium` system node group (1 node) | Default node pool `system` (1 node) | `main.tf` |
-| `c8id.*` worker node group, nested virtualization, local NVMe, label + taint, create-before-destroy | `sbx<hash>` user pool on a nested-virt `*d*_v5` size, same label + taint, create-before-destroy via `random_id` | `main.tf` |
-| Cluster Autoscaler in the chart | AKS built-in autoscaler (`nodeAutoscaler.enabled = false`) | `main.tf` |
-| Three dedicated private subnets | One zone-spanning node subnet + a delegated installer subnet | `network.tf` |
-| System/worker security groups | Application security groups + one NSG | `network.tf` |
-| Public IPv4 prefix lists | `Internet` service tag | `network.tf` |
-| Route 53 private zone + external-dns (`aws`) | Private DNS zone + external-dns (`azure-private-dns`) | `main.tf`, `identity.tf` |
-| Pod Identity roles (dns, autoscaler, filesystems) | Workload Identity managed identities + federated credentials | `identity.tf` |
-| `braintrust:sandbox-worker-node-readers` group for Loop | Custom Azure RBAC role with `nodes/read` only | `identity.tf` |
-| S3 checkpoint bucket, prefix-scoped role | Private storage account + `sandbox-filesystems` container, container-scoped role, lifecycle expiry | `storage.tf` |
-| Secrets Manager TLS secrets + private endpoint | Key Vault secrets (values owned by the installer) on the existing Key Vault private endpoint | `bootstrap.tf` |
-| TLS + release Lambdas, `aws_lambda_invocation` (CRUD) | Container Apps job in the VNet, `azapi_resource_action` start on apply and destroy | `bootstrap.tf` |
-| Private NLB for Loop's forward proxy (TCP 4002) | Static IP for an internal LoadBalancer Service in the main cluster (Helm-owned) | `egress.tf` |
+```bash
+terraform output -json loop_runtime_helm_values > loop-runtime-values.yaml
+helm upgrade braintrust oci://public.ecr.aws/braintrust/helm/braintrust \
+  --namespace braintrust --values helm-values.yaml --values loop-runtime-values.yaml
+```
 
-## Open items (TODOs)
+The output sets the Loop Runtime workload identity, the sandbox endpoint and
+image, the Key Vault secrets that hold the sandbox client certificate, and the
+internal load balancer address of Loop's Git forward proxy.
 
-1. **Installer.** Port the AWS `installer.py` into `installer/installer.py`
-   (TLS generation into Key Vault, Helm install/drain/uninstall) and pin the
-   job image in `installer/VERSIONS.json`.
-2. **Wait for the installer.** `azapi_resource_action` returns when the
-   execution is queued. Add polling like the GCP `data "http" "ready"` check;
-   until then `check "installer_succeeded"` only warns.
-3. **Chart on AKS.** Confirm the chart prepares the local disk at
-   `/var/lib/braintrust-sandboxes`, `/dev/kvm` and `kernel.io_uring_disabled`
-   (AWS does this in EC2 user data), supports Workload Identity labels and
-   annotations for external-dns and `sandbox-service`, and supports Azure Blob
-   checkpoint stores (`az://` is a placeholder).
-4. **Worker sizes.** Confirm which Azure sizes support nested virtualization
-   with local disk; the variable validation is a first guess.
-5. **Loop egress gateway.** Add the internal LoadBalancer Service for Loop's
-   port 4002 proxy to the main `braintrust` Helm chart, using
-   `loop_egress_gateway_ip`, and open 4002 from the sandbox node subnet in the
-   services NSG.
-6. **Loop identity.** The root defaults Loop Runtime to the shared Braintrust
-   workload identity, which already has vault-wide `Key Vault Secrets User`.
-   A dedicated Loop identity would let the client-bundle grant here be its only
-   Key Vault access, as on AWS.
-7. **Checkpoint storage.** Add a customer-managed key and decide on deletion
-   safety and the shared base-image prefix that should not expire.
-8. **Pinned release source.** The release template is read from the
-   `braintrust-cf-us-east-1` bucket, as the GCP module's chart is.
+## Prerequisites
+
+- The identity that runs Terraform can create role assignments, custom role
+  definitions, and federated identity credentials.
+- The subscription has the `Microsoft.ContainerInstance` and
+  `Microsoft.ContainerService` resource providers registered. The installer
+  runs as an Azure deployment script, which uses Container Instances.
+- The worker size has quota in the region. Workers need nested virtualization
+  and local NVMe disks, so `sandbox_worker_vm_size` accepts only Ddsv6, Dldsv6,
+  Edsv6, and Lsv3 sizes. The default is `Standard_D16ds_v6`.
+- When you bring your own VNet, set `sandbox_service_existing_vnet_cidrs`,
+  `sandbox_service_nodes_subnet_cidr`, `sandbox_service_installer_subnet_cidr`,
+  and `sandbox_loop_runtime_principal_id` if Terraform does not create the
+  main AKS cluster.
+
+## What it creates
+
+| Resource | File |
+| --- | --- |
+| Private AKS cluster with Entra ID and Azure RBAC, local accounts disabled, a one-node system pool, and an autoscaled worker pool | `main.tf` |
+| Worker and installer subnets, application security groups, and one NSG that allows only the cluster, the data plane, and the internet | `network.tf` |
+| Private DNS zone for the sandbox endpoint, with external-dns on Workload Identity | `main.tf`, `identity.tf` |
+| Private, zone-redundant checkpoint storage account with a customer-managed key, lifecycle expiry, and a delete lock | `storage.tf` |
+| Sandbox TLS secrets in the data-plane Key Vault, and the installer | `bootstrap.tf` |
+
+## How the installer works
+
+`azapi_resource.install` runs `installer/installer.py` as an Azure deployment
+script in the installer subnet. The script:
+
+1. Creates or reuses the sandbox TLS root and server certificates in Key Vault,
+   and writes the client certificate, key, and server CA as separate secrets
+   that Loop Runtime mounts.
+2. Reads the chart and values for `sandbox_service_version_tag` from the
+   Braintrust release manifest.
+3. Runs `helm upgrade --install --wait --atomic` against the private cluster.
+   A Helm post-renderer prepares the worker NVMe disks and configures
+   external-dns for Azure Private DNS.
+
+Terraform waits for the script to finish. A failed install fails the apply.
+
+To rerun the installer without other changes:
+
+```bash
+terraform apply -replace='module.sandbox_service[0].terraform_data.installer_run'
+```
+
+On destroy, an uninstall script drains the workers and removes the Helm release
+before Terraform deletes the cluster.
+
+## Checkpoint storage
+
+Workers store sandbox checkpoints in the `sandbox-filesystems` container and
+authenticate with the kubelet identity, which must stay the only identity on
+the worker scale sets. Checkpoints expire after `checkpoint_retention_days`.
+
+The storage account has a `CanNotDelete` lock. To destroy the module, set
+`sandbox_checkpoint_delete_lock = false` and apply first.
+
+## Upgrades
+
+Node image upgrades are disabled on this cluster, because reimaging a worker
+stops the sandboxes on it. To change the worker size, change
+`sandbox_worker_vm_size`. Terraform creates the new pool before it deletes the
+old one.

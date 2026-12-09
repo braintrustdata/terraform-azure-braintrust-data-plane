@@ -49,7 +49,7 @@ variable "nodes_subnet_cidr" {
 variable "installer_subnet_cidr" {
   nullable    = false
   type        = string
-  description = "Dedicated CIDR (at least /27) for the in-VNet installer's Container Apps environment. Delegated to Microsoft.App/environments."
+  description = "Dedicated CIDR (at least /27) for the in-VNet installer (Azure deployment script container). Delegated to Microsoft.ContainerInstance/containerGroups."
 
   validation {
     condition     = tonumber(split("/", var.installer_subnet_cidr)[1]) <= 27
@@ -72,7 +72,7 @@ variable "service_cidr" {
 variable "data_plane_subnet_cidrs" {
   nullable    = false
   type        = list(string)
-  description = "Main application subnets (AKS services subnet). Loop Runtime connects from these to workers on 9400 and the Kubernetes API on 443."
+  description = "Main application subnets (AKS services subnet). Loop Runtime connects from these to workers on 9400."
 
   validation {
     condition     = length(var.data_plane_subnet_cidrs) > 0 && alltrue([for cidr in var.data_plane_subnet_cidrs : can(cidrhost(cidr, 0))])
@@ -104,15 +104,15 @@ variable "loop_egress_gateway_ip" {
 
 variable "worker_vm_size" {
   type        = string
-  description = "Worker VM size. Must support nested virtualization and have local temp/NVMe storage."
-  default     = "Standard_D16ds_v5"
+  description = "Worker VM size. Must be an Intel size that supports nested virtualization and has local (temporary) NVMe disks, which node preparation formats as XFS."
+  default     = "Standard_D16ds_v6"
 
-  # TODO: confirm the supported list with the Sandbox Service team. Nested
-  # virtualization needs Intel/AMD v5+ general-purpose or storage-optimized
-  # sizes without Trusted Launch; the "d" suffix provides a local disk.
+  # Ddsv6/Edsv6 and Lsv3 expose raw local NVMe and support nested
+  # virtualization. Ddsv5 is excluded: its SCSI temp disk arrives formatted
+  # as ext4 at /mnt. AMD sizes are excluded until KVM support is confirmed.
   validation {
-    condition     = can(regex("^Standard_(D|E|L)[0-9]+[a-z]*d[a-z]*_v[5-6]$|^Standard_L[0-9]+s_v3$", var.worker_vm_size))
-    error_message = "Use a v5/v6 D, E or L size with local disk (for example Standard_D16ds_v5) or an Lsv3 size."
+    condition     = can(regex("^Standard_(D[0-9]+l?ds_v6|E[0-9]+ds_v6|L[0-9]+s_v3)$", var.worker_vm_size))
+    error_message = "Use a Ddsv6, Dldsv6, Edsv6 or Lsv3 size, for example Standard_D16ds_v6."
   }
 }
 
@@ -153,7 +153,13 @@ variable "brainstore_license_key_secret_id" {
 variable "loop_runtime_principal_id" {
   nullable    = false
   type        = string
-  description = "Object ID of the managed identity Loop Runtime uses in the main AKS cluster. Receives client-bundle read access and node discovery only."
+  description = "Object ID of the managed identity Loop Runtime uses in the main AKS cluster. Receives read access to the three client TLS secrets only."
+}
+
+variable "azure_cli_version" {
+  type        = string
+  description = "Azure CLI version for the installer deployment script. Must be a version Azure deployment scripts support."
+  default     = "2.67.0"
 }
 
 variable "operator_principal_ids" {
@@ -190,4 +196,10 @@ variable "custom_tags" {
   type        = map(string)
   description = "Additional Azure resource tags."
   default     = {}
+}
+
+variable "checkpoint_delete_lock" {
+  type        = bool
+  description = "Lock the checkpoint storage account against deletion. Set to false and apply before disabling the service if its checkpoints may be deleted."
+  default     = true
 }

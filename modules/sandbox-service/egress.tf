@@ -1,18 +1,7 @@
-# On AWS this module owns a private NLB in front of Loop's forward proxy
-# (TCP 4002). On Azure, Loop runs in the main AKS cluster, so the equivalent is
-# an internal LoadBalancer Service created by the main Helm release with this
-# static IP:
-#
-#   service.beta.kubernetes.io/azure-load-balancer-internal: "true"
-#   service.beta.kubernetes.io/azure-load-balancer-ipv4: <loop_egress_gateway_ip>
-#
-# TODO: add that Service to the braintrust Helm chart (loopRuntime.sandbox
-# egress gateway) and restrict loadBalancerSourceRanges to nodes_subnet_cidr.
-
-locals {
-  loop_egress_gateway_url = "http://${var.loop_egress_gateway_ip}:4002"
-}
-
+# Loop runs in the main AKS cluster, so the forward-proxy load balancer that
+# the AWS module owns is a Service of the braintrust Helm chart here
+# (loop-runtime-egress-service.yaml). It claims this static IP in the
+# data-plane subnet.
 check "loop_egress_gateway_ip_in_data_plane" {
   assert {
     condition = anytrue([
