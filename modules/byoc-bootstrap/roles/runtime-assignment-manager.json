@@ -1,0 +1,13 @@
+{
+  "name": "runtime-assignment-manager",
+  "description": "Experimental workload-scope assignment management; requires the generated ABAC condition on its assignment.",
+  "actions": [
+    "Microsoft.Authorization/roleAssignments/read",
+    "Microsoft.Authorization/roleAssignments/write",
+    "Microsoft.Authorization/roleAssignments/delete",
+    "Microsoft.Authorization/roleDefinitions/read"
+  ],
+  "not_actions": [],
+  "data_actions": [],
+  "not_data_actions": []
+}

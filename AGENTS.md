@@ -36,3 +36,18 @@ The three blob containers (`brainstore`, `responses`, `code-bundles`) are refere
 ### Front Door Routes
 
 Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door routes `/*` to the backend. No route-level changes are needed when new application endpoints are added.
+
+## Managed BYOC preview
+
+- `managed-byoc-v2/` is the public design-preview entry point. Keep architecture
+  and validation status prominent; update its bottom change table for published
+  checkpoints. Separate intended controls, local checks, and live Azure proof.
+- `modules/byoc-bootstrap/` is an experimental standalone bootstrap, not a call
+  from the existing data-plane root. Its state must remain outside workload state.
+- `examples/byoc-bootstrap/` and `examples/byoc-runtime-iam-fixture/` use separate
+  caller identities and state. Run the local validation script with Terraform
+  1.11+; CI uses `mise exec terraform@1.14.8 -- bash scripts/validate-byoc-bootstrap.sh`.
+  Do not apply to Azure or publish changes without task scope.
+- Runtime IAM is module-managed. Bootstrap owns protected Deployment/support
+  access. An assignment allowlist does not cap editable custom-role contents;
+  runtime delegation is experimental until direct and transitive tests pass.

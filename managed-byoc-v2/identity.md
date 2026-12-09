@@ -3,8 +3,9 @@
 [Back to overview](README.md#start-here)
 
 **Status: design preview · Work in progress.** These are proposed trust and
-deployment patterns. Permission definitions and bootstrap implementation are
-outside this preview.
+deployment patterns. An [experimental Deployment bootstrap](deployment.md) adds
+initial permission definitions and a sandbox runtime-IAM fixture. It does not
+implement the workforce integration or accepted support-role permissions.
 
 ## Deployment identity
 

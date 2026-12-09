@@ -2,8 +2,10 @@
 
 **Status: design preview · Work in progress.** This is an architecture review
 reference. The proposed identities, permissions, and access lifecycle require
-implementation and live validation before use. This preview contains no
-installable bootstrap, role definitions, or guardrail policies.
+implementation and live validation before use. An experimental Deployment
+bootstrap and runtime-IAM fixture are available for isolated sandbox evaluation;
+they are not a supported or live-qualified customer bootstrap. Human permission
+profiles and guardrail policies remain design work.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -16,6 +18,8 @@ We welcome infrastructure and security feedback on these boundaries.
 | --- | --- |
 | Access model and trust limits | This page |
 | Deployment identity, engineer sign-in, and onboarding | [Identity guide](identity.md) |
+| Deployment permissions, bootstrap ownership, and experiment status | [Deployment contract](deployment.md) |
+| Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
 | Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
 
 ## Deployment boundary
@@ -113,3 +117,4 @@ expiry limits, and open validation questions.
 | --- | --- | --- |
 | 2026-11-06 | Initial Azure architecture preview. | Federated deployment identity, group-managed human eligibility, standing Observer, named Diagnostics, and PIM versus ordinary RBAC. Implementation and effective access remain unvalidated. |
 | 2026-12-03 | Clarified Diagnostics authorization, reusable onboarding, and licensing/expiry conditions. | Braintrust-managed activation by default; optional customer-approved PIM activation; group-driven B2B lifecycle; revocation and license-expiry recovery. The proposed flows still require implementation and live validation. |
+| 2026-12-08 | Added the experimental Deployment bootstrap, role JSON, and runtime-IAM fixture. | Separate bootstrap/workload scopes, provisional Contributor and state grants, opt-in runtime-role authoring/conditional assignments, protected support sentinels, Loop dependencies, and local mock checks. Federation, Azure authorization, editable-role escalation resistance, and full module deployment remain unvalidated. |
