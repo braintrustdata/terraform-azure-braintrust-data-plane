@@ -92,6 +92,13 @@ resource "azurerm_kubernetes_cluster_extension" "container_storage" {
   name           = "acstor"
   cluster_id     = azurerm_kubernetes_cluster.aks.id
   extension_type = "microsoft.azurecontainerstoragev2"
+
+  # AKS rejects overlapping node-pool and extension operations. Finish both
+  # user pools before installing the extension; destroy it before the pools.
+  depends_on = [
+    azurerm_kubernetes_cluster_node_pool.brainstore,
+    azurerm_kubernetes_cluster_node_pool.services,
+  ]
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
