@@ -15,11 +15,11 @@ resource "azurerm_user_assigned_identity" "aks_identity" {
   tags                = local.tags
 }
 
+# Keep resource-group management on the control-plane identity. Application
+# secrets and storage use the separate workload identity below.
 resource "azurerm_role_assignment" "aks_identity" {
   for_each = toset([
     "Contributor",
-    "Azure Kubernetes Service RBAC Cluster Admin",
-    "Key Vault Secrets User"
   ])
   scope                = var.resource_group_id
   role_definition_name = each.value
@@ -78,6 +78,9 @@ resource "azurerm_kubernetes_cluster" "aks" {
     annotations_allowed = null
     labels_allowed      = "nodes=[*]"
   }
+
+  # Establish the control plane's management grant before provisioning AKS.
+  depends_on = [azurerm_role_assignment.aks_identity]
 
   lifecycle {
     ignore_changes = [
