@@ -45,19 +45,28 @@ output "protected_role_definition_ids" {
 output "deployment_assignment_ids" {
   description = "Bootstrap-owned Deployment grants for readback and negative testing."
   value = {
-    infrastructure             = azurerm_role_assignment.infrastructure.id
-    state                      = azurerm_role_assignment.state.id
-    runtime_role_author        = one(azurerm_role_assignment.runtime_role_author[*].id)
-    runtime_assignment_manager = one(azurerm_role_assignment.runtime_assignment_manager[*].id)
+    infrastructure      = azurerm_role_assignment.infrastructure.id
+    state               = azurerm_role_assignment.state.id
+    runtime_role_author = one(azurerm_role_assignment.runtime_role_author[*].id)
   }
-}
-
-output "runtime_assignment_condition" {
-  description = "Candidate assignment restriction for review; null while experimental delegation is disabled."
-  value       = var.enable_experimental_runtime_iam ? local.runtime_assignment_condition : null
 }
 
 output "validation_status" {
   description = "Static implementation status, not live authorization evidence."
-  value       = "experimental; Azure federation, effective permissions, escalation resistance, and lifecycle not proven"
+  value       = "sandbox split-authority proof only; hosted controller and customer qualification remain open"
+}
+
+output "assignment_controller" {
+  description = "Sandbox-only protected controller identity and workload grant; null outside dynamic mode."
+  value = var.enable_dynamic_runtime_iam ? {
+    resource_id             = azurerm_user_assigned_identity.assignment_controller[0].id
+    client_id               = azurerm_user_assigned_identity.assignment_controller[0].client_id
+    principal_id            = azurerm_user_assigned_identity.assignment_controller[0].principal_id
+    subject                 = var.aws_assignment_controller_role_arn
+    assignment_id           = azurerm_role_assignment.assignment_controller[0].id
+    workload_scope          = azurerm_resource_group.workload.id
+    policy_id               = azurerm_resource_group_policy_assignment.runtime_role_content[0].id
+    policy_definition_id    = azurerm_policy_definition.runtime_role_content[0].id
+    protected_principal_ids = sort(tolist(local.protected_principals))
+  } : null
 }

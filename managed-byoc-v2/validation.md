@@ -102,18 +102,25 @@ All probe definitions and assignments were deleted and read back as
 absent; the disposable roles were deleted and read back as absent. The append-only journal and scripts are retained locally under ignored
 `.local-validation/2026-12-09-dynamic-runtime-iam/`.
 
-This proves a useful Azure Policy mechanism for the tested requests, not a
-complete runtime-IAM boundary. The probe used the sandbox administrator;
-Deployment-token enforcement, policy tampering, broader role content, and a
-real Terraform run under policy remain untested. More decisively, role-assignment
+This preliminary probe established a useful Azure Policy mechanism for the
+tested requests, not a complete runtime-IAM boundary. It used the sandbox
+administrator; the later split-authority follow-up below tested Deployment-token
+enforcement, policy tampering, and a Terraform run. Broader role content remains
+open. More decisively, role-assignment
 policy aliases and ABAC conditions expose role IDs and principal attributes but
 not the referenced role definition's permissions. Raw assignment write access
 therefore cannot be accepted for Deployment under the dynamic-role requirement.
-Chunk 7 remains failed. The [dynamic IAM decision](dynamic-runtime-iam.md)
-records the candidate split and acceptance gates. Experimental runtime
-delegation remains off and no Terraform grants were widened.
+The original direct-delegation chunk 7 test failed. The
+[dynamic IAM record](dynamic-runtime-iam.md) describes the later sandbox
+follow-up and remaining acceptance gates. Runtime IAM remains off by default.
 
-## Repeat the small fixture
+## Historical direct-delegation fixture procedure
+
+The following procedure describes the earlier implementation checkpoint and
+is retained to interpret its evidence. The current preview branch removed the
+failed `enable_experimental_runtime_iam` flag and direct assignment resource;
+use the [split-authority instructions](dynamic-runtime-iam.md#running-the-sandbox-controller)
+for a new run.
 
 Use the [bootstrap example](../examples/byoc-bootstrap/README.md) and
 [runtime example](../examples/byoc-runtime-iam-fixture/README.md) in isolated
@@ -191,3 +198,35 @@ locally under the ignored `.local-validation/2026-12-09-iam-live/` directory.
 The local checkpoint also preserves the manual drivers. Raw logs/state/JWTs are
 not public validation artifacts. Before another run, reconcile the retained
 fixture and restore only the explicitly reviewed experimental grants/access.
+
+## Split-authority runtime IAM follow-up
+
+The December 9 sandbox follow-up used a separate, protected controller identity
+and a workload-group Policy. Deployment Terraform created and edited a runtime
+DNS-read role and workload identity without a direct assignment. The controller
+validated and granted that role, then repeated the cycle with a new role ID not
+listed in bootstrap. Direct RBAC Administrator grants, unsafe role edits, policy
+or controller-federation writes, and a transitive runtime-identity RBAC grant
+returned authorization or Policy denials. The controller rejected a built-in
+administrator role and a customer-defined privileged custom role. A second
+role-definition API version still enforced the Policy. The immediate plan after
+the harmless edit showed propagation lag; the second bounded read-only retry
+returned status 0. Azure rejected a multi-permission-block role with 400, so
+that variant did not test the authorization boundary.
+
+The controller assignment was removed before Terraform destroyed the runtime
+fixture. Azure readback showed its role and identity absent and no test RBAC
+Administrator or controller-created runtime assignments remaining. Terraform
+completed the three-resource destroy after 9m31s. The two AWS test roles were
+removed and outbound federation restored to its original disabled state. The
+reviewed eight-resource Azure bootstrap retirement apply and final no-change
+plan are recorded in local Terraform logs and cloud readback. Evidence and sanitized
+request IDs are in ignored `.local-validation/2026-12-09-dynamic-runtime-iam2/`.
+
+This qualifies the **tested sandbox mechanism**, not a production controller or
+full protected-IAM boundary. The controller CLI has no hosted, independently
+isolated execution environment or authenticated request API; both AWS source
+roles were administered from the same lab workstation. Its assignment grant is
+powerful, and the current role-content policy is deliberately narrow. Full
+customer use, AKS, support roles, automatic credential renewal, and recovery
+still require separate work. See the [dynamic IAM record](dynamic-runtime-iam.md).

@@ -1,10 +1,13 @@
 # Runtime-IAM permission fixture
 
-**Sandbox-only experiment.** This configuration creates a managed identity, a
-custom DNS-reader role, and an assignment in the workload resource group. It
-creates no AKS cluster, DNS zone, private endpoint, or application. The permission
-model failed the transitive escalation acceptance test. The December 9 sandbox run passed this small fixture's
-create/update/refresh/eventual no-change/removal lifecycle as Deployment. A later run demonstrated workload-scope escalation through the editable role. See the
+**Sandbox-only experiment.** Deployment Terraform creates a managed identity
+and DNS-reader role in the workload resource group, then outputs a request for
+a separately authenticated controller. It has no direct role-assignment
+resource. It creates no AKS cluster, DNS zone, private endpoint, or application.
+The earlier direct-delegation model failed a transitive escalation test and was
+removed. The later split-authority sandbox run passed this fixture's
+create/update/refresh/eventual no-change/removal lifecycle as Deployment, with
+grants created and removed by the separate controller. See the
 [validation record](../../managed-byoc-v2/validation.md).
 
 Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
@@ -14,7 +17,9 @@ Commit/review the example's dependency lock file when updating its provider.
 ## Preconditions and positive lifecycle
 
 Apply the [separate bootstrap](../byoc-bootstrap/README.md) as its administrator
-with experimental runtime IAM enabled. Supply its `runtime_iam_fixture_inputs`
+with `enable_dynamic_runtime_iam = true`. Run the controller from a separate
+trusted environment after the Deployment apply, and remove its assignment
+before Terraform destroys the role. Supply its `runtime_iam_fixture_inputs`
 output as the `bootstrap` variable. Use a different Terraform state/backend from
 bootstrap and from the eventual data plane.
 
@@ -86,6 +91,6 @@ assignment alone.
 ## Local checks
 
 The repository's `scripts/validate-byoc-bootstrap.sh` runs mocked fixture tests
-without Azure credentials. They verify workload-only definition/assignment scopes,
-the DNS-only permission list, and rejection of the bootstrap administrator as
-the proof caller. They do not test Azure's authorization engine.
+without Azure credentials. They verify the workload-only role definition,
+DNS-only permission list, and rejection of the bootstrap administrator as the
+proof caller. They do not test Azure's authorization engine.

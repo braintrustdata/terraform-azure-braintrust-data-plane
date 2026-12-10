@@ -1,8 +1,8 @@
 # Deployment bootstrap sandbox example
 
-**Experimental design preview.** An isolated Azure apply and the small runtime-IAM
-lifecycle passed December 9; protected-IAM/escalation and credential-lifecycle
-acceptance remain open. See the [validation record](../../managed-byoc-v2/validation.md).
+**Experimental design preview.** The original direct runtime-IAM delegation
+failed its escalation test. A later sandbox split-authority run tested a separate
+controller, but no hosted/customer-ready controller exists. See the [validation record](../../managed-byoc-v2/validation.md).
 Review the [Deployment contract](../../managed-byoc-v2/deployment.md)
 before provisioning. The bootstrap requires Azure resource authority, not
 corporate-directory Global Reader.
@@ -30,18 +30,21 @@ aws_deployment_role_arn    = "arn:aws:iam::<source-account>:role/<dedicated-sour
 state_storage_account_name = "<globallyuniquestoragename>"
 ```
 
-The two opt-ins default to false:
+Runtime IAM defaults off. For the split-authority sandbox test, use
+the controller's **separate** AWS source role:
 
 ```hcl
-enable_experimental_runtime_iam = true
-create_boundary_fixtures        = true
+enable_dynamic_runtime_iam         = true
+aws_assignment_controller_role_arn = "arn:aws:iam::<source-account>:role/<separate-controller-role>"
+create_boundary_fixtures           = true
 ```
 
-Enable both only for the isolated runtime-IAM experiment. Without the first,
-the bootstrap intentionally grants no runtime role authoring or assignment
-management and the runtime-IAM fixture is expected not to apply successfully.
-The protected fixtures are inert service principals/metadata-read roles, not
-the actual human support implementation.
+Deployment creates the runtime role and identity, while a trusted controller
+process applies the fixture's `assignment_request` output. The controller assertion and token must never be
+available to Deployment or to any workload it can edit. See the
+[split-authority record](../../managed-byoc-v2/dynamic-runtime-iam.md).
+The failed direct-delegation mode and fixed role-ID list have been removed.
+The protected fixtures are inert sentinels, not human support roles.
 
 ## Bootstrap administrator stage
 

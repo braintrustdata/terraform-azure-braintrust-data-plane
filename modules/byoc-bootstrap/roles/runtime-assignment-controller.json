@@ -1,0 +1,17 @@
+{
+  "name": "runtime-assignment-controller",
+  "description": "Sandbox-only independent assignment controller; application code must validate every grant.",
+  "actions": [
+    "Microsoft.Authorization/roleAssignments/read",
+    "Microsoft.Authorization/roleAssignments/write",
+    "Microsoft.Authorization/roleAssignments/delete",
+    "Microsoft.Authorization/roleDefinitions/read",
+    "Microsoft.Authorization/policyAssignments/read",
+    "Microsoft.Authorization/policyDefinitions/read",
+    "Microsoft.Authorization/policyExemptions/read",
+    "Microsoft.ManagedIdentity/userAssignedIdentities/read"
+  ],
+  "not_actions": [],
+  "data_actions": [],
+  "not_data_actions": []
+}

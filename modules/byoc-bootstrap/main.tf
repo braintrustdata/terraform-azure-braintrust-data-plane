@@ -11,8 +11,8 @@ locals {
   contributor_role_id = "${local.subscription_scope}/providers/Microsoft.Authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c"
   blob_contributor_id = "${local.subscription_scope}/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe"
   runtime_role_specs = {
-    role_author        = jsondecode(file("${path.module}/roles/runtime-role-author.json"))
-    assignment_manager = jsondecode(file("${path.module}/roles/runtime-assignment-manager.json"))
+    role_author = jsondecode(file("${path.module}/roles/runtime-role-author.json"))
+    controller  = jsondecode(file("${path.module}/roles/runtime-assignment-controller.json"))
   }
 }
 
@@ -59,7 +59,7 @@ resource "azurerm_role_assignment" "infrastructure" {
 # while role-authoring grants are workload-scoped. Live proof must include
 # attempted updates that remove the protected assignable scope.
 resource "azurerm_role_definition" "runtime_iam" {
-  for_each = var.enable_experimental_runtime_iam ? local.runtime_role_specs : {}
+  for_each = var.enable_dynamic_runtime_iam ? local.runtime_role_specs : {}
 
   role_definition_id = uuidv5("url", "${local.role_namespace}/${each.key}")
   name               = "bt-${var.binding_name}-${each.value.name}"
@@ -80,33 +80,13 @@ resource "azurerm_role_definition" "runtime_iam" {
 }
 
 resource "azurerm_role_assignment" "runtime_role_author" {
-  count = var.enable_experimental_runtime_iam ? 1 : 0
+  count = var.enable_dynamic_runtime_iam ? 1 : 0
 
   name               = uuidv5("url", "${local.role_namespace}/role-author-assignment")
   scope              = azurerm_resource_group.workload.id
   role_definition_id = azurerm_role_definition.runtime_iam["role_author"].role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.deployment.principal_id
   principal_type     = "ServicePrincipal"
-}
 
-resource "azurerm_role_assignment" "runtime_assignment_manager" {
-  count = var.enable_experimental_runtime_iam ? 1 : 0
-
-  name               = uuidv5("url", "${local.role_namespace}/assignment-manager-assignment")
-  scope              = azurerm_resource_group.workload.id
-  role_definition_id = azurerm_role_definition.runtime_iam["assignment_manager"].role_definition_resource_id
-  principal_id       = azurerm_user_assigned_identity.deployment.principal_id
-  principal_type     = "ServicePrincipal"
-  condition_version  = "2.0"
-  condition          = local.runtime_assignment_condition
-
-  lifecycle {
-    precondition {
-      condition = length(setintersection(
-        toset([for id in var.runtime_role_definition_ids : lower(id)]),
-        toset([for key in keys(local.runtime_role_specs) : uuidv5("url", "${local.role_namespace}/${key}")]),
-      )) == 0
-      error_message = "Bootstrap-owned delegation roles cannot appear in the runtime assignment allowlist."
-    }
-  }
+  depends_on = [azurerm_resource_group_policy_assignment.runtime_role_content]
 }

@@ -1,6 +1,6 @@
 # Experimental managed BYOC bootstrap
 
-**Design preview; sandbox only. Runtime IAM delegation failed live security qualification.** Start with the
+**Design preview; sandbox only. The failed direct-delegation mode was removed; the split-authority mode passed the tested sandbox paths but is not customer-qualified.** Start with the
 [architecture overview](../../managed-byoc-v2/README.md) and
 [Deployment contract](../../managed-byoc-v2/deployment.md).
 
@@ -47,18 +47,24 @@ restored. See the
 
 - Contributor on the workload group is the initial infrastructure baseline
 - Storage Blob Data Contributor is scoped to the state container
-- Runtime IAM authoring/delegation is off unless
-  `enable_experimental_runtime_iam = true`
-- Experimental delegation also requires reviewed role GUIDs in
-  `runtime_role_definition_ids`. Its condition excludes users/groups and the
-  Deployment principal, plus any additional `protected_principal_ids`
+- Runtime IAM is off by default. The failed direct-assignment mode and its
+  fixed role-ID list have been removed from the module
+- Sandbox-only `enable_dynamic_runtime_iam` gives Deployment role authoring
+  behind a workload-group Azure Policy, but gives assignment authority to a
+  separately federated identity in the protected bootstrap group. It requires
+  `aws_assignment_controller_role_arn` and the trusted
+  [controller script](../../scripts/runtime-assignment-controller.py)
+- The controller assignment has an ABAC condition excluding protected and human
+  principals. Its code checks role contents, policy, scope, and recipient before
+  granting a dynamic role ID. Those code and credential boundaries remain
+  security critical; no hosted controller is supplied
 - Permission JSON lives in `roles/` and is consumed by Terraform. It describes
   custom permission blocks, not complete standalone CLI role documents
 
-**An editable custom role can provide an alternate grant path.** Assignment
-conditions do not constrain its permission contents. The experimental opt-in is
-for testing that gap, not an assertion that the gap is closed. Do not apply it to
-a shared or production subscription. See the contract's escalation acceptance gate.
+**The controller identity is privileged.** Its ABAC condition excludes
+protected/human recipients, but cannot inspect the role being assigned. The
+separate controller code and credential isolation are part of the boundary.
+The sandbox opt-in is not approved for shared or production subscriptions.
 
 The state endpoint is a public HTTPS endpoint with Entra authorization in this
 first connectivity profile; private endpoints/firewall rules are not implemented.
@@ -78,7 +84,7 @@ TFENV_TERRAFORM_VERSION=1.17.2 bash scripts/validate-byoc-bootstrap.sh
 ```
 
 This initializes providers without a backend and runs formatting, validation,
-and mock tests. It makes no Azure changes and supplies no live IAM evidence.
+Terraform mock tests, and focused controller security tests. It makes no Azure changes and supplies no live IAM evidence.
 The bootstrap validation target is Terraform **1.17.2** (one patch behind
 1.17.3) and AzureRM **5.16.0** (latest stable provider verified December 9, 2026).
 The module and examples pin that provider exactly. Scoped `.terraform-version`
@@ -88,6 +94,8 @@ review version/checksum changes explicitly rather than tracking a floating lates
 AzureRM 5 is a major-version upgrade from the original experiment's 4.81 baseline.
 This standalone bootstrap is validated separately from the data-plane root.
 
-No Observer/Diagnostics profiles, Support Activation identity, PIM scheduling,
-Entra directory integration, Azure Policy guardrails, or operation audit sinks
-are implemented by this module yet.
+No actual Observer/Diagnostics profiles, Support Activation identity, PIM
+scheduling, Entra directory integration, hosted controller, or operation audit
+sink is implemented. The dynamic-mode Azure Policy is a narrow sandbox guardrail
+against Authorization and wildcard actions in workload runtime roles, not a full
+permission ceiling. See the [live split-authority record](../../managed-byoc-v2/dynamic-runtime-iam.md).

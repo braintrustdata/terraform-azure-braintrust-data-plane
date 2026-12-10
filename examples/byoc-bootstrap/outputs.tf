@@ -34,3 +34,8 @@ output "boundary_test_targets" {
     fixture_grants       = { for name, grant in azurerm_role_assignment.protected_fixture : name => grant.id }
   }
 }
+
+output "assignment_controller" {
+  description = "Separate protected controller identity for the sandbox split-authority experiment."
+  value       = module.byoc_bootstrap.assignment_controller
+}

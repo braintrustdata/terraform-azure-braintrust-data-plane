@@ -5,7 +5,7 @@ reference. The proposed identities, permissions, and access lifecycle require
 implementation and live validation before use. An experimental Deployment
 bootstrap and runtime-IAM fixture are available for isolated sandbox evaluation;
 they are not a supported or live-qualified customer bootstrap. Human permission
-profiles and guardrail policies remain design work.
+profiles and production guardrail policies remain design work.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -124,3 +124,4 @@ expiry limits, and open validation questions.
 | 2026-12-09 | Recorded isolated Azure IAM/state validation for chunks 3–6. | Bootstrap, exact-source AWS-to-Entra exchange, wrong-source/audience rejections, OIDC state/locking/isolation, and runtime-IAM create/update/refresh/eventual no-change/removal passed. Runtime fixture/delegation and temporary AWS access removed; Azure bootstrap/state/support sentinels retained. Protected-IAM/escalation and credential lifecycle remain untested. |
 | 2026-12-09 | Tested protected IAM, transitive escalation, credential revocation, and interrupted Terraform recovery. | Direct protected changes were denied, but an editable runtime role let its identity grant RBAC administrator to Deployment within the workload group. Temporary access was removed and experimental delegation retired. Trust removal blocked new exchange while an issued token still worked; Contributor removal cut off an existing token after about 77 seconds in this run. Runtime IAM delegation needs redesign before customer use; actual 24-hour token expiry and automatic renewal remain open. |
 | 2026-12-09 | Probed dynamic runtime-role permission policy in the isolated sandbox. | Azure Policy allowed ordinary role creation/renaming and denied exact IAM write plus tested wildcards. Role-assignment rules cannot inspect referenced role contents, so end-to-end runtime IAM remains unaccepted; see the [decision](dynamic-runtime-iam.md). |
+| 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. Production controller hosting, request admission, recovery, and broader permission boundaries remain open. See the [record](dynamic-runtime-iam.md). |

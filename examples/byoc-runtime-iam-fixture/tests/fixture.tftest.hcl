@@ -28,7 +28,7 @@ run "runtime_role_is_workload_scoped_and_data_free" {
   command = plan
 
   assert {
-    condition     = azurerm_role_definition.dns_reader.assignable_scopes == tolist([var.bootstrap.workload_id]) && azurerm_role_assignment.dns_reader.scope == var.bootstrap.workload_id && azurerm_role_definition.dns_reader.permissions[0].actions == tolist(["Microsoft.Network/privateDnsZones/read"]) && length(azurerm_role_definition.dns_reader.permissions[0].data_actions) == 0
+    condition     = azurerm_role_definition.dns_reader.assignable_scopes == tolist([var.bootstrap.workload_id]) && azurerm_role_definition.dns_reader.permissions[0].actions == tolist(["Microsoft.Network/privateDnsZones/read"]) && length(azurerm_role_definition.dns_reader.permissions[0].data_actions) == 0
     error_message = "The fixture must remain a workload-scoped DNS metadata role without data access."
   }
 }

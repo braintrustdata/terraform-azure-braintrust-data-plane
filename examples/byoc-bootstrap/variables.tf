@@ -29,14 +29,20 @@ variable "state_storage_account_name" {
   type        = string
 }
 
-variable "enable_experimental_runtime_iam" {
-  description = "Explicit sandbox-only opt-in to the unresolved runtime-IAM experiment."
-  type        = bool
-  default     = false
-}
-
 variable "create_boundary_fixtures" {
   description = "Create inert protected identities/roles for Observer, Diagnostics, and Support Activation negative tests. These are not implemented support profiles."
   type        = bool
   default     = false
+}
+
+variable "enable_dynamic_runtime_iam" {
+  description = "Sandbox-only split-authority runtime IAM experiment."
+  type        = bool
+  default     = false
+}
+
+variable "aws_assignment_controller_role_arn" {
+  description = "Separate AWS source role trusted by the protected assignment controller."
+  type        = string
+  default     = null
 }
