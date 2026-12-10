@@ -17,7 +17,8 @@ workloads, including interactive sessions.
   requirements.
 - The grant connects that engineer's customer Entra identity, the predefined
   Diagnostics permission set, and the approved resource scope. The proposed
-  default window is two hours. Extensions and participant changes are explicit.
+  maximum request duration is two hours. Any extension is a new explicit request
+  subject to the same cap and authorization checks; participant changes are explicit.
 - The permission definition stays fixed. Activation changes the assignment, not
   the role's permissions or the engineer's workforce membership.
 - Braintrust records the authorizing actor, participant, reason, scope, approval
@@ -124,7 +125,13 @@ approval-policy changes, or equivalent human-access grants. Pending, denied,
 and expired requests must leave Diagnostics inactive. These controls require
 live validation. See [PIM approval and assignment settings](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-resource-roles-configure-role-settings).
 
-This gate controls human Diagnostics. Deployment automation remains privileged
+The native Deployment proposal does not yet establish that effective workload
+IAM authority cannot create equivalent direct human grants. This optional
+approval mode remains unqualified until that bypass assessment passes; PIM
+settings and protected support identities alone do not establish it. See the
+[native authority assessment](dynamic-runtime-iam.md#remaining-workload-authority-to-assess).
+
+The intended gate controls human Diagnostics. Deployment automation remains privileged
 because it can change workloads that access data; see the
 [deployment trust boundary](README.md#customer-controls-and-important-limits).
 

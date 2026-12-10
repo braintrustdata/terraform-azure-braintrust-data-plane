@@ -1,181 +1,122 @@
-# Dynamic runtime IAM boundary: sandbox decision
+# Dynamic runtime IAM: native Azure proposal
 
-[Back to overview](README.md) · [Validation record](validation.md)
+[Back to overview](README.md) · [Deployment contract](deployment.md) · [Validation record](validation.md)
 
-**December 9, 2026: the sandbox split-authority run passed the tested runtime
-grant and escalation paths, but customer rollout remains unqualified.** Keep
-the sandbox runtime IAM mode disabled for customer use. The bootstrap-first
-workload resource group and separate protected state are still the intended
-ordering; this experiment did not exercise AKS or human support roles.
+**Decision, December 9, 2026:** develop the MVP with native Azure controls.
+The assignment-controller experiment is discontinued and its code, identity,
+trust, grants, configuration, and test wiring have been removed. Runtime IAM
+remains part of Braintrust's deployment workflow. Customer-managed runtime IAM
+and a separate customer IAM deployment pipeline are outside this MVP.
 
-## Requirement and observed failure
+This is a revised proposal for assessment, not acceptance of the remaining
+authority or proof of the final native boundary. The checked-in bootstrap
+currently grants workload Contributor and state-container data access only;
+it installs no runtime role-authoring, assignment, or Policy experiment.
 
-Deployment must create and edit runtime custom roles as the workload changes,
-without a fixed list of expected runtime role IDs in bootstrap. It must not gain
-RBAC administration by modifying one of those roles or assigning a privileged
-role to an identity it controls.
+## Requirements and scope
 
-The earlier chunk 7 test proved the latter route: Deployment edited an
-allowlisted runtime role to add `Microsoft.Authorization/roleAssignments/write`.
-The assigned runtime identity then granted RBAC Administrator to Deployment in
-the workload group. The test grant and temporary access were removed. The
-bootstrap group remained protected in that test.
+- Deployment creates, edits, grants, and removes runtime roles and managed
+  identities as the data plane changes. Runtime roles are not a fixed inventory
+  or a bootstrap allowlist of expected role IDs.
+- Customer onboarding creates the workload resource group for the data plane
+  and AKS, plus the separate protected bootstrap resources and state account.
+  Customer ownership of that initial bootstrap does not make runtime IAM
+  customer-managed. Ordinary releases do not require a customer IAM pipeline.
+- Use generally available native Azure authorization and governance controls.
+  Do not add a custom privileged assignment broker to emulate AWS.
+- Keep the intended human Observer/Diagnostics workflow separate. Human access
+  requests have a maximum duration of two hours; effective credential and
+  session cutoff require separate tests.
 
-## December 9 policy probes
+## Proposed native boundary
 
-The probes ran as the sandbox Azure administrator against disposable role
-definitions. Each policy definition, policy assignment, and role was removed.
-The append-only local evidence is under ignored
-`.local-validation/2026-12-09-dynamic-runtime-iam/`; it contains UTC timestamps,
-HTTP statuses, Azure request IDs, rules, and probe code. It contains no JWTs.
-
-| Probe | Result | Meaning |
+| Area | Proposed control | Remaining limit or validation |
 | --- | --- | --- |
-| Subscription policy targeting a disposable role name; ordinary DNS-read role creation | 201 | Azure Policy evaluated the role-definition request without blocking the allowed action. |
-| Same role updated with `roleAssignments/write` | 403 `RequestDisallowedByPolicy` | Azure Policy can inspect role-definition permission arrays at write time. |
-| Workload-group policy without a role-name filter; renamed role with an additional DNS-read action | 201 | The rule allowed a dynamic name and an ordinary permission update. |
-| Same role updated with exact RBAC write, `Microsoft.Authorization/*`, or `*` | Three 403 `RequestDisallowedByPolicy` responses | The tested rule denied those forms regardless of the role's new name. |
+| Environment | Dedicated customer subscription; explicit workload resource group created by bootstrap | The subscription is an environment prerequisite, not a scope where Deployment receives Owner. Shared networks, identities, or services need explicit exceptions and review. |
+| Deployment identity and trust | User-assigned identity and exact AWS federation in the bootstrap group, outside workload management scope | Test direct and transitive identity/trust changes. An operation ID is audit context, not a separate permission limit. |
+| Infrastructure and runtime IAM | Required infrastructure operations plus role-definition and role-assignment management granted at the workload group | Treat the machine as a privileged workload administrator. Role authoring must not let it change definitions usable outside that scope. Exact native grants remain to be implemented after assessment. |
+| Runtime assignments | Native assignment conditions restrict direct recipients to service principals, exclude known protected identities, and block known privileged role IDs where useful | Role IDs identify definitions, not their current permissions. A blocklist is additional protection, not a complete ceiling for dynamic roles; conditions on Deployment do not automatically constrain another identity. |
+| Role-definition guardrails | Bootstrap-owned Policy restricts unsafe runtime-role contents; evaluate parent-scope assignment and protected exemption authority | Preserve the successful native Policy findings, but qualify targeting, API paths, existing definitions, and tamper resistance. A workload-group Policy can be editable after workload Owner elevation; the lab placement is not a final design. |
+| Protected delegation definitions | If custom bootstrap roles are needed, protect their definitions using assignable scopes requiring bootstrap authority | Test edits that remove protected assignable scopes, deletion, and alternate endpoints. A workload-scoped assignment is still a workload resource and may be mutable after elevation. |
+| State | Separate bootstrap backend; Deployment receives data access only to its workload state container | Workload state is deliberately writable/deletable by Deployment. Protecting the account configuration does not make its state blobs immutable. |
+| Customer governance and recovery | Policy configuration, directory administration, and recovery authority remain outside Deployment's effective permissions | Validate exemptions, resource moves, delegated execution, inherited grants, and all identities that Deployment can use. Record exceptions instead of assuming scope containment. |
 
-The second rule denied any `Microsoft.Authorization/` action or any action
-containing `*` in `Actions` or `DataActions`. This is a narrow proof of policy
-mechanics, **not** a complete privilege policy: other Azure operations can
-cross identity or data boundaries, and the probes used the administrator rather
-than the Deployment token. These were preliminary probes; the later follow-up
-below tested Deployment enforcement, a second API version, policy tampering,
-and a Terraform runtime-role lifecycle. Azure rejected the attempted
-multiple-block variant as malformed, so that case remains unproven.
+Native Policy may reject unsafe definition writes without inspecting role names.
+Assignment conditions may reject specific role IDs and recipients. Neither of
+these tested mechanisms provides a general permission ceiling attached to every
+runtime identity. In particular, a definition policy does not prevent assignment
+of an existing privileged role. The strongest practical combination still needs
+testing against the real data-plane operation set.
 
-## Split-authority sandbox follow-up
+Azure role assignments are additive; `NotActions` in one role is not a deny that
+overrides another grant. The MVP does not depend on private-preview arbitrary
+customer-managed deny assignments. See [role-definition semantics](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions#notactions),
+[delegation attributes](https://learn.microsoft.com/en-us/azure/role-based-access-control/conditions-authorization-actions-attributes),
+[Policy exemptions](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/exemption-structure),
+and [deny-assignment availability](https://learn.microsoft.com/en-us/azure/role-based-access-control/deny-assignments).
 
-The later run installed a workload-group policy, gave Deployment runtime-role
-authoring without assignment authority, and federated a separate protected
-controller identity from a different AWS source role. A standalone
-[controller script](../scripts/runtime-assignment-controller.py) checked the live
-policy rule and exemptions, role definition, workload identity, protected
-principals, and deterministic assignment before creating or removing a grant.
-The controller was run as a separate trusted test process; hosting and admission
-into that process are not implemented.
+## Remaining workload authority to assess
 
-| Test | Observed result |
+| Exposure | Assessment for the proposed MVP |
 | --- | --- |
-| Deployment Terraform create and harmless role edit | Role and identity created; no direct assignment. The edit succeeded. An immediate plan showed the old description, then a bounded read-only retry returned no changes. |
-| Controller grants | A DNS-read role and a second role with an unlisted, newly generated ID were granted and removed. Repeated ensure/remove calls were idempotent. |
-| Direct and transitive escalation | Deployment's direct RBAC Administrator attempts and the caller-controlled runtime identity's attempt returned 403 `AuthorizationFailed`. Exact IAM and tested wildcard role edits returned 403 `RequestDisallowedByPolicy`, including through an older role-definition API. |
-| Separate trust | Deployment could not edit the controller federation or policy assignment, exchange its AWS assertion into the controller identity, or assume the controller AWS source role. |
-| Controller rejection | Built-in RBAC Administrator, an unassigned privileged custom role, a protected Deployment recipient, and an out-of-scope recipient were rejected. |
-| Multiple permission blocks | Azure returned 400 `RoleDefinitionMultiplePermissionsNotAllowed`; this was not an authorization denial or a supported bypass probe. |
+| Change workload code, identities, federation, secrets, or data paths | Expected consequence of privileged deployment; inventory the actual operations and credentials. It is not a data-blind identity. |
+| Obtain additional IAM administration inside the workload group through an existing or edited role | A demonstrated risk in the earlier design, not silently accepted or declared fixed. Native Policy and conditions reduce tested paths without establishing a universal cap. Record effective authority, even if direct privileged-role grants are denied. |
+| Remove or replace workload-scoped grants, including bootstrap-created grants | Potential consequence of workload IAM administration. Ownership of the definition or original grant does not by itself protect an assignment at that scope. |
+| Create alternate human access or bypass a Diagnostics approval/expiry workflow | Must be measured under direct and transitive machine authority. Protected support identity objects and PIM settings alone do not prevent equivalent workload grants. Do not advertise an independent approval boundary without that evidence. |
+| Reach subscription, unrelated groups, protected bootstrap identity/trust, directory administration, or bootstrap state | Intended to remain outside the delegated boundary. Any unexpected path is an isolation failure to resolve, not a workload privilege to accept. The explicitly granted workload state-container access is an exception, not bootstrap-state access. |
 
-The raw append-only journals and sanitized request IDs are retained under ignored
-`.local-validation/2026-12-09-dynamic-runtime-iam2/`. The runtime fixture was
-destroyed under Deployment after the controller removed its assignment; its
-role and identity were read back absent. AWS test roles were deleted and the
-account's original disabled outbound-federation setting restored. The temporary
-Azure bootstrap controller/policy resources were retired through a reviewed
-eight-resource plan; final Terraform and cloud readback are recorded in the
-[validation record](validation.md).
+The proposed customer contract is privileged automated administration within
+the agreed workload scope, plus explicit state access. It does not promise
+that automation can never acquire more IAM authority inside that scope. Whether
+the measured residual authority is acceptable is the next decision. No customer
+acceptance is implied by this proposal or by the CSP limitation.
 
-This is an **isolated mechanism proof**, not an approved customer boundary. The
-controller's Azure role can manage assignments for unprotected service
-principals in the workload group; its application code is therefore a
-security-critical gate. The sandbox ran both AWS source roles from the same
-administrator workstation, so it did not prove production executor isolation.
-The rule blocks Authorization and wildcard role actions, not every Azure path
-to workload data or privilege. There is no hosted controller, authenticated
-request API, Terraform/Outpost orchestration, durable operation audit sink,
-automatic credential renewal, or customer recovery workflow. AKS and actual
-human support roles were not exercised.
+If a required MVP guarantee cannot be met with this native design, surface that
+conflict as an MVP scope or trust decision. Do not silently introduce either a
+custom controller or customer-managed runtime IAM as a fallback.
 
-## Running the sandbox controller
+## Next validation and implementation gates
 
-Bootstrap outputs the protected `assignment_controller` identity, policy IDs,
-and workload scope. The trusted test runner builds a protected JSON config from
-those outputs and the protected principal IDs. Deployment Terraform outputs `assignment_request` containing the
-role definition ID, workload identity resource ID, and principal ID. The trusted
-runner obtains a fresh assertion from the **separate controller AWS role** and
-invokes:
+1. Review the exposure table and the native grants needed by the real module,
+   including AKS and Loop. Keep a precise distinction between normal deployment
+   privilege, additional workload IAM authority, and escape from agreed scopes.
+2. In an isolated sandbox, install only the reviewed native grants and Policy.
+   Use new runtime role IDs without updating a bootstrap role allowlist. Run
+   Deployment's native Terraform role/identity/assignment lifecycle and bounded
+   no-change checks. No privileged customer IAM stage runs between releases.
+3. Repeat direct and transitive probes: existing built-in and custom privileged
+   roles, unsafe definition edits, protected-scope removal, subscription and
+   workload definition endpoints, grant mutation, users/groups, new runtime
+   federation, and delegated execution. Verify policy assignment/exemption
+   changes with the strongest effective workload identity, not just Deployment.
+4. Prove protected-scope containment and record all extra workload authority.
+   Test support-grant bypass separately before claiming human approval isolation.
+   The maximum human request remains two hours; token/session lifetime is a
+   different measurement. Use append-only evidence and verified cleanup.
+5. Assess the measured result against this native contract before adopting the
+   runtime grants in bootstrap. Then qualify the full data-plane lifecycle,
+   automatic credential renewal, interrupted operations, revocation, and recovery.
 
-```bash
-python3 scripts/runtime-assignment-controller.py ensure \
-  --config <protected-controller-config.json> \
-  --request <assignment-request.json> \
-  --assertion-file <fresh-controller-assertion.jwt> \
-  --journal <append-only-events.jsonl>
+## Historical evidence and retired experiment
 
-python3 scripts/runtime-assignment-controller.py remove \
-  --config <protected-controller-config.json> \
-  --request <assignment-request.json> \
-  --assertion-file <fresh-controller-assertion.jwt> \
-  --journal <append-only-events.jsonl>
-```
+The first direct-delegation test allowed an editable runtime role to grant RBAC
+Administrator to Deployment inside the workload group. Direct protected
+bootstrap mutations were denied in that run; this did not establish general
+transitive containment. The test access was removed.
 
-The config requires `subscription_id`, `tenant_id`, `controller_client_id`,
-`workload_scope`, `policy_assignment_id`, `policy_definition_id`, and
-`protected_principal_ids`. It is trusted controller configuration, not a
-Deployment-produced request. The assertion file and journal belong outside
-Deployment's filesystem and Terraform state. Remove the assignment before
-Terraform destroys its role or principal. A failed policy check also blocks
-removal; customer/bootstrap authority must handle recovery in that case.
+Native Policy probes subsequently allowed ordinary role creation and edits,
+while denying exact Authorization write and tested wildcard permissions. A
+later experiment combined that Policy with a separately federated assignment
+script. It granted two dynamic role IDs and rejected the tested privileged
+requests. Those results describe the discarded software gate, not a native
+Azure authorization guarantee.
 
-## Assignment eligibility remains the blocking gap
-
-Azure's role-assignment request fields exposed to Azure Policy are the role
-definition ID, principal ID/type, scope, and assignment metadata. The documented
-RBAC assignment-condition attributes likewise include role definition ID and
-principal attributes, not the referenced role's current permission contents.
-Neither mechanism can express: “allow assignment of any new runtime role only
-when its definition is currently safe.” A policy that denies a few known
-administrator role IDs leaves other built-in and customer-defined roles open;
-an allowlist of runtime role IDs in bootstrap contradicts the dynamic-role
-requirement and still needs protection against subsequent role edits.
-
-Therefore the role-content policy alone does not justify giving Deployment
-`roleAssignments/write`. The split-authority sandbox run addressed the tested
-assignment path by keeping that permission on the separate controller identity.
-The failed direct-assignment mode and fixed role-ID list have been removed
-from the current preview code.
-
-## Target production control split
-
-1. Customer bootstrap establishes the dedicated workload group, protected
-   identities/state, and a policy that blocks unsafe runtime-role permissions.
-   Deployment may author workload-scoped runtime definitions. Policy and its
-   exemptions must be outside Deployment's effective control.
-2. A separately hosted assignment controller, with credentials inaccessible to
-   Deployment and workloads it can alter, validates each requested role
-   definition, principal, and scope. It creates/removes runtime assignments
-   with its own constrained authority. Runtime role IDs are discovered from the
-   requested Terraform output or inventory and checked at request time, not
-   predeclared in bootstrap.
-3. The controller rejects grants to Deployment, protected support/activation
-   principals, users, and groups. Its own assignment authority should also
-   carry Azure RBAC conditions where they can constrain principal and scope.
-   Role-content checks remain necessary because the conditions cannot inspect
-   the referenced definition.
-4. The continuously enforced role-definition policy prevents a role from being
-   widened after controller approval. The controller must fail closed on
-   missing definitions, policy/exemption drift, or ambiguous ownership. It must
-   journal decisions and support safe retry/removal after interrupted runs.
-
-The split is implemented only as a sandbox bootstrap mode and local CLI.
-The controller's production hosting, request authentication, Terraform/Outpost
-integration, recovery, and customer ownership still need design. A controller
-running in infrastructure that Deployment can edit would not be an independent
-authority.
-
-## Remaining acceptance for customer use
-
-- Host the controller where Deployment cannot change its code, credentials,
-  request admission, logs, or policy configuration. Authenticate the requesting
-  deployment and verify its binding before processing a manifest. Test retries,
-  interrupted runs, revocation, and customer recovery.
-- Extend and review the runtime-role permission ceiling for the actual data
-  plane. The sandbox rule covers the tested Authorization and wildcard actions;
-  it does not classify all data, identity, or service-specific escalation paths.
-  Repeat scope-change and protected-support probes under the final permissions.
-- Integrate role creation, controller grant/removal, Terraform state, and
-  automatic credential renewal into the real deployment workflow. Qualify the
-  full AKS/data-plane lifecycle and confirm no hidden direct assignment path.
-- Keep actual human Observer/Diagnostics profiles and the two-hour activation
-  limit in their separate qualification stage.
-
-Azure references: [role-definition permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions), [assignment condition attributes](https://learn.microsoft.com/en-us/azure/role-based-access-control/conditions-authorization-actions-attributes), [Azure Policy array rules](https://learn.microsoft.com/en-us/azure/governance/policy/how-to/author-policies-for-arrays), and [Policy alias mechanics](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/definition-structure-alias).
+The temporary controller identity, federation, grants, Policy, runtime fixtures,
+and AWS source roles were removed during sandbox cleanup, and AWS outbound
+federation was restored disabled. The retained bootstrap/state and inert support
+sentinels were not deleted. The controller source was removed in the current
+revision; its historical implementation is available in Git at `c421f36`.
+Sanitized evidence remains under ignored
+`.local-validation/2026-12-09-dynamic-runtime-iam/` and
+`.local-validation/2026-12-09-dynamic-runtime-iam2/`.
+See the [validation record](validation.md) for the exact limits and cleanup.

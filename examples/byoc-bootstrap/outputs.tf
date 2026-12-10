@@ -27,15 +27,9 @@ output "boundary_test_targets" {
   description = "Resource identifiers for negative tests. Readback/plan output is not proof that Azure denies modification."
   value = {
     bootstrap_scope      = module.byoc_bootstrap.scopes.bootstrap_id
-    protected_roles      = module.byoc_bootstrap.protected_role_definition_ids
     deployment_grants    = module.byoc_bootstrap.deployment_assignment_ids
     protected_identities = { for name, identity in azurerm_user_assigned_identity.protected_fixture : name => identity.id }
     fixture_roles        = { for name, role in azurerm_role_definition.protected_fixture : name => role.role_definition_resource_id }
     fixture_grants       = { for name, grant in azurerm_role_assignment.protected_fixture : name => grant.id }
   }
-}
-
-output "assignment_controller" {
-  description = "Separate protected controller identity for the sandbox split-authority experiment."
-  value       = module.byoc_bootstrap.assignment_controller
 }

@@ -37,36 +37,15 @@ output "state_backend" {
   }
 }
 
-output "protected_role_definition_ids" {
-  description = "Bootstrap-owned custom delegation definitions. These are not runtime roles."
-  value       = { for key, role in azurerm_role_definition.runtime_iam : key => role.role_definition_resource_id }
-}
-
 output "deployment_assignment_ids" {
   description = "Bootstrap-owned Deployment grants for readback and negative testing."
   value = {
-    infrastructure      = azurerm_role_assignment.infrastructure.id
-    state               = azurerm_role_assignment.state.id
-    runtime_role_author = one(azurerm_role_assignment.runtime_role_author[*].id)
+    infrastructure = azurerm_role_assignment.infrastructure.id
+    state          = azurerm_role_assignment.state.id
   }
 }
 
 output "validation_status" {
   description = "Static implementation status, not live authorization evidence."
-  value       = "sandbox split-authority proof only; hosted controller and customer qualification remain open"
-}
-
-output "assignment_controller" {
-  description = "Sandbox-only protected controller identity and workload grant; null outside dynamic mode."
-  value = var.enable_dynamic_runtime_iam ? {
-    resource_id             = azurerm_user_assigned_identity.assignment_controller[0].id
-    client_id               = azurerm_user_assigned_identity.assignment_controller[0].client_id
-    principal_id            = azurerm_user_assigned_identity.assignment_controller[0].principal_id
-    subject                 = var.aws_assignment_controller_role_arn
-    assignment_id           = azurerm_role_assignment.assignment_controller[0].id
-    workload_scope          = azurerm_resource_group.workload.id
-    policy_id               = azurerm_resource_group_policy_assignment.runtime_role_content[0].id
-    policy_definition_id    = azurerm_policy_definition.runtime_role_content[0].id
-    protected_principal_ids = sort(tolist(local.protected_principals))
-  } : null
+  value       = "experimental baseline only; native runtime IAM proposal pending assessment and live qualification"
 }

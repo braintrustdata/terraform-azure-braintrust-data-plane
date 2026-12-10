@@ -14,4 +14,3 @@ done
 # do not establish effective permissions, ABAC enforcement, or token exchange.
 terraform -chdir="$repo_root/modules/byoc-bootstrap" test
 terraform -chdir="$repo_root/examples/byoc-runtime-iam-fixture" test
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$repo_root/scripts/tests" -p "test_*.py"

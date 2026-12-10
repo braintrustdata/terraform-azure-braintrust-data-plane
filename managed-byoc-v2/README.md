@@ -2,10 +2,11 @@
 
 **Status: design preview · Work in progress.** This is an architecture review
 reference. The proposed identities, permissions, and access lifecycle require
-implementation and live validation before use. An experimental Deployment
-bootstrap and runtime-IAM fixture are available for isolated sandbox evaluation;
-they are not a supported or live-qualified customer bootstrap. Human permission
-profiles and production guardrail policies remain design work.
+implementation and live validation before use. An experimental baseline
+Deployment bootstrap and native runtime-IAM fixture are available for sandbox work.
+Replacement runtime IAM grants are not installed, so that fixture cannot yet
+complete as Deployment. Human permission profiles and production guardrail
+policies remain design work.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -21,7 +22,7 @@ We welcome infrastructure and security feedback on these boundaries.
 | Deployment permissions, bootstrap ownership, and experiment status | [Deployment contract](deployment.md) |
 | Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
 | Sandbox results, findings, repeat procedure, and retained resources | [Validation record](validation.md) |
-| Dynamic runtime-IAM guardrail experiment and next acceptance gate | [Dynamic IAM decision](dynamic-runtime-iam.md) |
+| Native runtime-IAM boundary and remaining authority to assess | [Dynamic IAM decision](dynamic-runtime-iam.md) |
 | Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
 
 ## Deployment boundary
@@ -33,6 +34,14 @@ foundation, including AKS, networking, and data services; Helm configures the
 application layer. The managed access model described here is additional work.
 Use of an existing network or AKS cluster requires separate access and
 connectivity validation.
+
+The MVP uses native Azure controls and keeps dynamic runtime roles/assignments
+in Braintrust's deployment workflow. Customer-managed runtime IAM and a separate
+customer IAM pipeline are outside the MVP. The custom assignment-controller
+experiment is discontinued. Deployment is a privileged workload administrator;
+an AWS-style runtime permission ceiling is not promised. See the
+[native boundary proposal](dynamic-runtime-iam.md) for the remaining authority
+and qualification gates.
 
 The onboarding goal is a standard customer-applied bootstrap backed by a reusable
 Braintrust identity integration. Directory trust and Azure resource setup require
@@ -90,7 +99,8 @@ Diagnostics authorization is a separate choice from the grant mechanism:
 | Braintrust-managed, default | Braintrust activates named access when deeper troubleshooting is needed, with notification according to the operating agreement. Per-incident customer approval is not the default prerequisite. |
 | Customer approval required, optional | An eligible engineer requests activation and customer-designated approvers approve through PIM. Customer ownership of the approval gate and protection against alternate grants require validation. |
 
-The default access window is two hours. The optional approval mode uses a distinct
+Human access requests have a maximum duration of two hours; effective token and
+session cutoff require separate qualification. The optional approval mode uses a distinct
 activation flow; ordinary RBAC is an alternative for Braintrust-managed access.
 The [Diagnostics guide](diagnostics.md) describes the proposed flows, licensing,
 expiry limits, and open validation questions.
@@ -102,6 +112,10 @@ expiry limits, and open validation questions.
   requirements need a reviewed update.
 - **Privileged deployment:** automation can change workloads that access data.
   Narrow permissions do not eliminate that trust relationship.
+- **Workload IAM authority:** native runtime delegation can provide additional
+  administration inside the workload group and potentially equivalent human
+  access outside the intended Diagnostics workflow. Direct recipient restrictions
+  are not a transitive permission ceiling; this exposure requires assessment.
 - **Sensitive Diagnostics:** operational access can read or modify application
   data through logs, configuration, and running workloads.
 - **Independent customer control:** customer administrators retain recovery and
@@ -124,4 +138,5 @@ expiry limits, and open validation questions.
 | 2026-12-09 | Recorded isolated Azure IAM/state validation for chunks 3–6. | Bootstrap, exact-source AWS-to-Entra exchange, wrong-source/audience rejections, OIDC state/locking/isolation, and runtime-IAM create/update/refresh/eventual no-change/removal passed. Runtime fixture/delegation and temporary AWS access removed; Azure bootstrap/state/support sentinels retained. Protected-IAM/escalation and credential lifecycle remain untested. |
 | 2026-12-09 | Tested protected IAM, transitive escalation, credential revocation, and interrupted Terraform recovery. | Direct protected changes were denied, but an editable runtime role let its identity grant RBAC administrator to Deployment within the workload group. Temporary access was removed and experimental delegation retired. Trust removal blocked new exchange while an issued token still worked; Contributor removal cut off an existing token after about 77 seconds in this run. Runtime IAM delegation needs redesign before customer use; actual 24-hour token expiry and automatic renewal remain open. |
 | 2026-12-09 | Probed dynamic runtime-role permission policy in the isolated sandbox. | Azure Policy allowed ordinary role creation/renaming and denied exact IAM write plus tested wildcards. Role-assignment rules cannot inspect referenced role contents, so end-to-end runtime IAM remains unaccepted; see the [decision](dynamic-runtime-iam.md). |
-| 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. Production controller hosting, request admission, recovery, and broader permission boundaries remain open. See the [record](dynamic-runtime-iam.md). |
+| 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. This was a software-gate experiment, subsequently discontinued; its results do not qualify the native proposal. See the [record](dynamic-runtime-iam.md). |
+| 2026-12-09 | Removed the assignment-controller prototype and revised the MVP around native Azure controls. | Runtime roles remain dynamic and Braintrust-managed; customer-managed runtime IAM is outside the MVP. The baseline has no runtime delegation. Assess residual workload IAM/human-grant authority and test protected-scope containment before adding native runtime grants. See the [native proposal](dynamic-runtime-iam.md). |

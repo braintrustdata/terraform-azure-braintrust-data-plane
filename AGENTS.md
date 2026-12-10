@@ -49,5 +49,9 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   1.17.2 for the bootstrap; CI uses `mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh`.
   Do not apply to Azure or publish changes without task scope.
 - Runtime IAM is module-managed. Bootstrap owns protected Deployment/support
-  access. An assignment allowlist does not cap editable custom-role contents;
-  runtime delegation is experimental until direct and transitive tests pass.
+  access and creates the workload group for data-plane/AKS infrastructure.
+  The MVP uses native Azure controls; do not add a custom assignment controller
+  or customer-managed runtime IAM fallback. Dynamic runtime roles must not require
+  a fixed role-ID inventory in bootstrap. Assess residual workload authority and
+  validate direct/transitive scope containment before adding native runtime grants;
+  do not claim AWS permissions-boundary equivalence or human approval isolation.

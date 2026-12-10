@@ -43,39 +43,8 @@ variable "state_storage_account_name" {
   }
 }
 
-variable "protected_principal_ids" {
-  description = "Additional protected service-principal GUIDs, such as Support Activation. Deployment's principal is always protected automatically. Users/groups are excluded by the assignment condition."
-  type        = set(string)
-  default     = []
-
-  validation {
-    condition = alltrue([
-      for id in var.protected_principal_ids :
-      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id))
-    ])
-    error_message = "Protected principals must be object GUIDs."
-  }
-}
-
 variable "tags" {
   description = "Additional resource tags. Ownership tags are fixed by this module; tags are not an authorization boundary."
   type        = map(string)
   default     = {}
-}
-
-variable "enable_dynamic_runtime_iam" {
-  description = "Sandbox-only split: Deployment authors runtime roles under Policy; a separate protected controller manages assignments."
-  type        = bool
-  default     = false
-}
-
-variable "aws_assignment_controller_role_arn" {
-  description = "Exact separate AWS IAM role trusted by the protected assignment-controller identity. Required in dynamic mode."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = !var.enable_dynamic_runtime_iam || can(regex("^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$", var.aws_assignment_controller_role_arn))
-    error_message = "Dynamic runtime IAM requires an exact controller IAM role ARN."
-  }
 }

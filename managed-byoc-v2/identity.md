@@ -40,10 +40,14 @@ flowchart TB
 The intended boundary is the exact trusted workload identity, tenant, and assigned
 resource scopes. Deployment receives the permissions needed for Terraform and Helm
 operations. Runtime identities receive their own service permissions. Support
-activation authority is kept separate from deployment execution.
+activation uses a separate workflow from deployment execution. The native MVP
+must still assess whether effective workload IAM authority can create equivalent
+human grants; workflow separation is not proof of an independent Azure boundary.
 
-Azure permissions set the identity's access ceiling. An operation identifier
-supports audit correlation; it does not independently narrow those permissions.
+Azure evaluates the identity's effective assignments, including inherited and
+indirectly obtained access. This is not an AWS-style permissions boundary. An
+operation identifier supports audit correlation; it does not narrow access.
+See the [native runtime-IAM proposal](dynamic-runtime-iam.md).
 Federation also does not establish network connectivity: access to private AKS
 and service endpoints requires a reviewed network and DNS path.
 

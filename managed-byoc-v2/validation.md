@@ -8,6 +8,10 @@ one isolated IAM/state fixture using Terraform 1.17.2 and AzureRM 5.16.0 from
 implementation checkpoint `08b1c74`. It does not qualify the full data-plane
 module, protected-IAM enforcement, human support access, or a customer bootstrap.
 
+These are historical test results, not a passing record for the replacement
+native proposal. The controller experiment was discarded; see the source
+cleanup entry below.
+
 The experiment used the BYOC Development AWS account and BYOC Sandbox Azure
 subscription. Bootstrap used the sandbox administrator; positive runtime/state
 operations used the bootstrapped Deployment identity with CLI fallback disabled.
@@ -106,100 +110,33 @@ This preliminary probe established a useful Azure Policy mechanism for the
 tested requests, not a complete runtime-IAM boundary. It used the sandbox
 administrator; the later split-authority follow-up below tested Deployment-token
 enforcement, policy tampering, and a Terraform run. Broader role content remains
-open. More decisively, role-assignment
-policy aliases and ABAC conditions expose role IDs and principal attributes but
-not the referenced role definition's permissions. Raw assignment write access
-therefore cannot be accepted for Deployment under the dynamic-role requirement.
+open. Role-assignment policy aliases and ABAC conditions expose role IDs and
+principal attributes but not the referenced role definition's permissions.
+That did not satisfy the original requirement to prevent all additional
+workload IAM administration. The revised native proposal explicitly assesses
+that residual workload authority; it does not reinterpret these probes as a
+complete ceiling.
 The original direct-delegation chunk 7 test failed. The
 [dynamic IAM record](dynamic-runtime-iam.md) describes the later sandbox
-follow-up and remaining acceptance gates. Runtime IAM remains off by default.
+follow-up and remaining acceptance gates. Runtime IAM grants are absent from
+the current baseline.
 
-## Historical direct-delegation fixture procedure
+## Current fixture procedure and retained evidence
 
-The following procedure describes the earlier implementation checkpoint and
-is retained to interpret its evidence. The current preview branch removed the
-failed `enable_experimental_runtime_iam` flag and direct assignment resource;
-use the [split-authority instructions](dynamic-runtime-iam.md#running-the-sandbox-controller)
-for a new run.
+The old direct-delegation flags and controller procedure have been removed.
+Use the [current native fixture guide](../examples/byoc-runtime-iam-fixture/README.md)
+and [native proposal](dynamic-runtime-iam.md) for the next qualification. The
+baseline bootstrap does not install the replacement runtime IAM grants, so that
+fixture cannot currently complete as Deployment. Do not substitute an admin
+apply or a customer runtime IAM pipeline for that missing implementation.
 
-Use the [bootstrap example](../examples/byoc-bootstrap/README.md) and
-[runtime example](../examples/byoc-runtime-iam-fixture/README.md) in isolated
-working directories with separate state. Preserve sanitized command logs and
-request IDs outside Git. Never put JWTs in Terraform variables or saved plans.
+Historical state, logs, plans, and drivers remain under ignored
+`.local-validation/2026-12-09-iam-live/` and the later evidence directories named
+below. They are not public runnable acceptance instructions. Reconcile retained
+resources and inspect a saved plan before another sandbox run; keep tokens and
+state out of published artifacts.
 
-1. Confirm the exact AWS account, Azure subscription/tenant, administrator and
-   selected versions. Review a fresh saved bootstrap plan. Start with runtime
-   delegation disabled; enable it separately for the runtime fixture and review
-   that plan. Keep a record of the original AWS federation setting.
-2. Obtain an RS256 AWS assertion from the exact dedicated source role, using
-   `AWSIdentity` subject mode and `api://AzureADTokenExchange` audience. Keep it
-   in a mode-0600 temporary file. Configure `ARM_USE_OIDC=true`,
-   `ARM_USE_CLI=false`, `ARM_USE_MSI=false`, `ARM_USE_AZUREAD=true`,
-   `ARM_OIDC_TOKEN_FILE_PATH`, and the bootstrap's client, tenant and subscription
-   IDs. Clear inherited alternative credential variables. Renew the assertion
-   before each Terraform invocation; long-running renewal remains unqualified.
-3. Configure an `azurerm` backend with `use_oidc=true`, `use_cli=false`,
-   `use_azuread_auth=true`, and the Deployment client ID. Use separate keys for
-   the state probe and runtime fixture. The fixture's caller-object precondition
-   must pass as Deployment. Check allowed-container access and a valid
-   administrator-created second-container denial.
-4. Run the runtime lifecycle below. Make only a harmless description change
-   between the first apply and update. Inspect every non-empty plan. If the only
-   difference is the expected description, retry reads/plans at a fixed interval
-   with a recorded deadline; do not reapply to conceal propagation. Timeout or
-   any other difference is a finding. The December 9 resumed plan returned 0.
-
-   ```bash
-   terraform init -backend-config=backend.json
-   terraform plan -out=create.tfplan
-   terraform apply create.tfplan
-   # Edit only roles/dns-reader.json's description; review the update plan.
-   terraform plan -out=update.tfplan
-   terraform apply update.tfplan
-   terraform apply -refresh-only
-   terraform plan -detailed-exitcode
-   terraform plan -destroy -out=remove.tfplan
-   # Review: only the fixture identity, role, assignment and caller marker.
-   terraform apply remove.tfplan
-   terraform state list
-   ```
-
-5. Confirm deletion by administrator readback, then remove the state-only probe
-   under Deployment. As bootstrap administrator, set
-   `enable_experimental_runtime_iam=false`; review/apply only the two delegation
-   assignments and two definitions being removed. Check bootstrap has an empty
-   plan. Delete the run's temporary AWS roles/policies, restore the original
-   federation setting, and remove local assertions. Inventory retained Azure
-   resources and do not claim immediate token revocation.
-
-Each invocation above requires a fresh valid assertion. The commands describe
-the manual procedure; automatic renewal, bounded convergence and negative-test
-execution are follow-up work, not supplied by the examples.
-
-## Checkpoint cleanup and retained resources
-
-- Runtime identity, custom role and assignment: removed under Deployment, with
-  administrator absence checks. The state-only Terraform probe was also removed.
-- Experimental authoring/delegation: both grants and both custom definitions
-  removed through bootstrap Terraform; the resulting bootstrap plan was empty.
-- Both temporary AWS roles and inline policies: removed; outbound federation
-  restored to its original disabled setting. Local source assertion removed.
-- Azure resources retained deliberately: protected bootstrap group, empty workload
-  group, Deployment identity/exact trust, state account/containers, and the inert
-  Observer/Diagnostics/Support Activation sentinel group, identities, metadata
-  roles and assignments. Contributor on the workload group and the state-container
-  grant remain; the trusted temporary AWS role no longer exists.
-- Bootstrap state remains protected locally. Workload state blobs/history remain
-  in the versioned account with 30-day soft deletion. No state account, container
-  or resource group was deleted. Existing Azure token invalidation was not tested.
-
-Raw identifiers, timestamps, request IDs, plans and sanitized logs are retained
-locally under the ignored `.local-validation/2026-12-09-iam-live/` directory.
-The local checkpoint also preserves the manual drivers. Raw logs/state/JWTs are
-not public validation artifacts. Before another run, reconcile the retained
-fixture and restore only the explicitly reviewed experimental grants/access.
-
-## Split-authority runtime IAM follow-up
+## Historical split-authority runtime IAM follow-up (discarded)
 
 The December 9 sandbox follow-up used a separate, protected controller identity
 and a workload-group Policy. Deployment Terraform created and edited a runtime
@@ -223,10 +160,38 @@ reviewed eight-resource Azure bootstrap retirement apply and final no-change
 plan are recorded in local Terraform logs and cloud readback. Evidence and sanitized
 request IDs are in ignored `.local-validation/2026-12-09-dynamic-runtime-iam2/`.
 
-This qualifies the **tested sandbox mechanism**, not a production controller or
-full protected-IAM boundary. The controller CLI has no hosted, independently
-isolated execution environment or authenticated request API; both AWS source
-roles were administered from the same lab workstation. Its assignment grant is
-powerful, and the current role-content policy is deliberately narrow. Full
-customer use, AKS, support roles, automatic credential renewal, and recovery
-still require separate work. See the [dynamic IAM record](dynamic-runtime-iam.md).
+The results qualify only the tested, now-discarded software mechanism. They do
+not prove the revised native boundary. Both AWS source roles were administered
+from the same lab workstation; no hosted independently isolated controller or
+authenticated request API was qualified.
+
+## Native proposal revision and source cleanup
+
+On December 9, the MVP direction changed to native Azure controls, with dynamic
+runtime roles and assignments still managed by Braintrust's deployment workflow.
+Customer-managed runtime IAM is outside the MVP. The source cleanup removed the
+controller script/security tests, its managed identity/federation/role/grant,
+configuration and outputs, ABAC wiring, experimental role-author delegation,
+and the paired Policy resources. The native Policy findings above remain valid
+within their measured scope, but no production governance policy is installed.
+The Terraform fixture now declares its own native assignment instead of emitting
+a controller request. The current bootstrap does not yet grant its runtime IAM
+permissions.
+
+This revision changes code and the proposal; it does not add live IAM grants or
+rerun native escalation tests. Earlier cloud cleanup had already removed the
+temporary resources; the retained bootstrap, state, and inert sentinels remain.
+The original chunk 7 result remains a failed acceptance test. The replacement
+native workload authority requires a new explicit assessment and live run,
+including possible human-grant bypass. Neither the CSP limitation nor removal
+of the controller changes that finding into a pass.
+
+See the [native authority assessment](dynamic-runtime-iam.md) for controls,
+remaining exposure, and the next sandbox gates. Automatic renewal, actual
+Azure-token expiry, full AKS/Loop, and human-session expiry remain open.
+
+Local verification after source removal passed with Terraform 1.17.2 and
+AzureRM 5.16.0: formatting and validation in all three bootstrap/fixture
+directories, three bootstrap mock tests, and two native-fixture mock tests.
+The repository diff check and local documentation-link checks also passed.
+These checks use no cloud credentials and establish no new live permissions.

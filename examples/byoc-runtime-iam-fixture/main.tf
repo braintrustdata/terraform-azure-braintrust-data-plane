@@ -75,20 +75,20 @@ resource "azurerm_role_definition" "dns_reader" {
   depends_on        = [terraform_data.deployment_caller]
 }
 
+# Native Terraform fixture; bootstrap runtime grants are not installed yet.
+resource "azurerm_role_assignment" "dns_reader" {
+  scope              = var.bootstrap.workload_id
+  role_definition_id = azurerm_role_definition.dns_reader.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.dns.principal_id
+  principal_type     = "ServicePrincipal"
+}
+
 output "runtime_identity" {
   description = "Runtime identity managed by Deployment for the experiment; no federation credential is attached."
   value = {
     id           = azurerm_user_assigned_identity.dns.id
     principal_id = azurerm_user_assigned_identity.dns.principal_id
     role_id      = azurerm_role_definition.dns_reader.role_definition_resource_id
-  }
-}
-
-output "assignment_request" {
-  description = "Manifest for a separate trusted controller; no controller credentials appear in Terraform state."
-  value = {
-    role_definition_id    = azurerm_role_definition.dns_reader.role_definition_resource_id
-    principal_resource_id = azurerm_user_assigned_identity.dns.id
-    principal_id          = azurerm_user_assigned_identity.dns.principal_id
+    assignment   = azurerm_role_assignment.dns_reader.id
   }
 }

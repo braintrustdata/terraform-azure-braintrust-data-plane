@@ -34,15 +34,3 @@ variable "create_boundary_fixtures" {
   type        = bool
   default     = false
 }
-
-variable "enable_dynamic_runtime_iam" {
-  description = "Sandbox-only split-authority runtime IAM experiment."
-  type        = bool
-  default     = false
-}
-
-variable "aws_assignment_controller_role_arn" {
-  description = "Separate AWS source role trusted by the protected assignment controller."
-  type        = string
-  default     = null
-}

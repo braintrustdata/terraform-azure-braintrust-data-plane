@@ -54,13 +54,8 @@ variables {
   state_storage_account_name = "btiamlabstate"
 }
 
-run "baseline_is_scoped_without_runtime_iam" {
+run "baseline_keeps_identity_state_and_workload_scopes_separate" {
   command = plan
-
-  assert {
-    condition     = length(azurerm_role_definition.runtime_iam) == 0 && length(azurerm_role_assignment.assignment_controller) == 0 && length(azurerm_role_assignment.runtime_role_author) == 0
-    error_message = "Runtime IAM authoring/delegation must remain off by default."
-  }
 
   assert {
     condition     = azurerm_role_assignment.infrastructure.scope == azurerm_resource_group.workload.id && azurerm_user_assigned_identity.deployment.resource_group_name == azurerm_resource_group.bootstrap.name && azurerm_resource_group.bootstrap.id != azurerm_resource_group.workload.id
@@ -92,44 +87,4 @@ run "reject_sts_api_endpoint_as_issuer" {
     aws_token_issuer = "https://sts.amazonaws.com"
   }
   expect_failures = [var.aws_token_issuer]
-}
-
-run "dynamic_mode_separates_role_author_from_assignment_controller" {
-  command = plan
-
-  variables {
-    enable_dynamic_runtime_iam         = true
-    aws_assignment_controller_role_arn = "arn:aws:iam::123456789012:role/byoc/assignment-controller"
-    protected_principal_ids            = ["AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"]
-  }
-
-  assert {
-    condition = (
-      length(azurerm_role_assignment.runtime_role_author) == 1 &&
-      length(azurerm_role_assignment.assignment_controller) == 1 &&
-      azurerm_user_assigned_identity.assignment_controller[0].resource_group_name == azurerm_resource_group.bootstrap.name &&
-      azurerm_federated_identity_credential.assignment_controller[0].subject == var.aws_assignment_controller_role_arn
-    )
-    error_message = "Dynamic mode must keep assignment credentials in the protected bootstrap group and never give Deployment direct assignment authority."
-  }
-
-  assert {
-    condition = (
-      azurerm_resource_group_policy_assignment.runtime_role_content[0].resource_group_id == azurerm_resource_group.workload.id &&
-      azurerm_resource_group_policy_assignment.runtime_role_content[0].enforce &&
-      strcontains(azurerm_policy_definition.runtime_role_content[0].policy_rule, "Microsoft.Authorization/*") &&
-      strcontains(azurerm_role_assignment.assignment_controller[0].condition, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
-    )
-    error_message = "The workload policy and protected-principal ABAC condition must be present."
-  }
-}
-
-run "reject_dynamic_mode_without_separate_source_role" {
-  command = plan
-
-  variables {
-    enable_dynamic_runtime_iam = true
-  }
-
-  expect_failures = [var.aws_assignment_controller_role_arn]
 }

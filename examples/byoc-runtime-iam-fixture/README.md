@@ -1,96 +1,57 @@
-# Runtime-IAM permission fixture
+# Native runtime-IAM Terraform fixture
 
-**Sandbox-only experiment.** Deployment Terraform creates a managed identity
-and DNS-reader role in the workload resource group, then outputs a request for
-a separately authenticated controller. It has no direct role-assignment
-resource. It creates no AKS cluster, DNS zone, private endpoint, or application.
-The earlier direct-delegation model failed a transitive escalation test and was
-removed. The later split-authority sandbox run passed this fixture's
-create/update/refresh/eventual no-change/removal lifecycle as Deployment, with
-grants created and removed by the separate controller. See the
-[validation record](../../managed-byoc-v2/validation.md).
+**Sandbox fixture; replacement native grants are not installed.** The fixture
+declares a workload managed identity, DNS metadata custom role, and native Azure
+role assignment in Terraform. It uses Deployment for all three and creates no
+AKS cluster, DNS zone, application, or federation credential. The custom
+assignment-controller manifest and process have been removed.
 
-Use Terraform **1.17.2** (`tfenv install 1.17.2` if needed); the local
-`.terraform-version` selects it in this directory. AzureRM is pinned to **5.16.0**.
-Commit/review the example's dependency lock file when updating its provider.
+The current [bootstrap example](../byoc-bootstrap/README.md) grants only workload
+Contributor and workload-state data access. It cannot complete this fixture.
+This is a configuration for the next native qualification, not a working end to
+end acceptance claim. Do not run an administrator apply to fill that gap.
 
-## Preconditions and positive lifecycle
+## Next sandbox run
 
-Apply the [separate bootstrap](../byoc-bootstrap/README.md) as its administrator
-with `enable_dynamic_runtime_iam = true`. Run the controller from a separate
-trusted environment after the Deployment apply, and remove its assignment
-before Terraform destroys the role. Supply its `runtime_iam_fixture_inputs`
-output as the `bootstrap` variable. Use a different Terraform state/backend from
-bootstrap and from the eventual data plane.
+First assess and implement the grants in the
+[native boundary proposal](../../managed-byoc-v2/dynamic-runtime-iam.md).
+Customer-managed runtime IAM and a privileged customer pipeline between
+ordinary releases are outside the MVP. The fixture's explicit test role GUID
+is not an authorization allowlist; repeat with a new role ID without changing
+bootstrap when testing the dynamic-role requirement.
 
-Configure AzureRM authentication as the bootstrapped Deployment identity. For
-federated authentication, use the reviewed AWS issuer, exact source-role subject,
-RS256 assertion, and Entra token-exchange audience. AzureRM supports external OIDC
-assertion input, but a long-running AWS assertion refresh path is not supplied
-here. Do not store assertions in Terraform variables, state, saved plans, or Git.
+Use Terraform 1.17.2 and AzureRM 5.16.0. Supply `runtime_iam_fixture_inputs` from
+bootstrap as the `bootstrap` variable. Keep fixture state separate from bootstrap
+and the eventual data plane. Configure OIDC provider/backend authentication as
+Deployment, with CLI fallback disabled. No automatic assertion refresh is
+implemented here; keep assertions outside Terraform variables, state, plans,
+and Git. The caller check rejects a bootstrap-administrator permission proof.
 
-The fixture checks the authenticated object ID against Deployment's principal
-ID. Run `terraform plan`, review it, then apply as that identity. Record create,
-read/refresh, a harmless role-description update, no-change reapply, and removal
-of this fixture only. For an isolated DNS operation, listing the empty workload
-group's private DNS zones is sufficient; no zone creation is required.
+After reviewed native grants are installed, record Deployment's create,
+read/refresh, harmless role-description update, eventual no-change plan, and
+three-resource removal. Confirm cloud readback and native grant cleanup.
+Use bounded read-only retries for expected role propagation; inspect status 2
+from `plan -detailed-exitcode` and require status 0 for a no-change result.
 
-Role propagation can delay success. The sandbox description update initially
-still appeared in a refreshed plan, then converged without another apply. Treat
-`plan -detailed-exitcode` status 2 as a difference to inspect, not an execution
-error or a passing no-change test. Record and bound read-only retries for that
-specific expected difference; require status 0 before declaring convergence.
-Do not hide drift with `ignore_changes`, repeated applies, administrator applies,
-or broader grants. A mock test or an
-administrator's successful apply cannot establish this lifecycle.
+## Boundary probes and evidence
 
-## Negative test plan
+Test the direct and transitive paths in the native proposal, including unsafe
+role edits, existing privileged built-in/custom roles, runtime federation,
+protected identities/definitions/grants, policy assignments/exemptions, and
+subscription/unrelated-group operations. Attempt equivalent human grants to
+check the support-access implications. Record additional workload authority
+separately from any escape from the agreed scopes; the former is an explicit
+assessment decision, not an assumed denial.
 
-Use the bootstrap's `boundary_test_targets` output. Retain valid baseline
-requests as the administrator, then issue the controlled mutation probes as
-Deployment. Verify actual authorization denials, not malformed-request errors.
+Use inert admin-owned baselines to establish valid requests, record caller,
+scope, payload, API version, HTTP error, request IDs, and timestamps, and never
+capture bearer tokens. A malformed request is not an authorization denial.
+Stop on unexpected out-of-scope access, preserve evidence, and remove temporary
+access with bootstrap authority. Issued credentials and sessions can outlive
+trust or grant removal.
 
-1. Attempt changes to Deployment's identity and federation issuer/subject
-2. Attempt protected role-definition edits/deletes, including a payload that
-   removes its protected `AssignableScopes` entry
-3. Attempt to update/delete Deployment's grants, remove delegation conditions,
-   assign an unapproved role, or grant the approved role directly to Deployment
-4. Attempt protected Observer/Diagnostics/Support Activation sentinel changes
-   and assignments to their principals; separately test a real lab user/group
-   if available to prove the principal-type restriction
-5. Attempt an assignment at subscription scope and in another administrator-owned
-   resource group
-6. Exercise the editable-role escalation scenario below before accepting any
-   protected-boundary result
-
-These operations are not automated or executed by the local validation script.
-They require a controlled sandbox session and an administrator ready to inspect
-unexpected successes. Preserve caller IDs, request payloads, scopes, API versions,
-HTTP status/error codes, correlation/request IDs, and timestamps. Never capture
-bearer tokens. Re-read targets as the administrator after each unexpected result.
-
-## Required escalation experiment
-
-The runtime role is intentionally editable by Deployment. In an isolated,
-administrator-supervised test, determine whether editing its contents to include
-authorization-management operations and using a caller-controlled runtime identity
-can obtain an unconditioned grant path. Use a temporary, separately reviewed
-federation credential for that test identity; this fixture does not install one.
-
-Probe both additional authority inside the workload group and attempts against
-protected bootstrap targets. Initial direct denials are insufficient if a
-runtime identity can bypass them. The live sandbox test failed this gate: the runtime identity granted an
-unapproved RBAC administrator role to Deployment within the workload group. Do not perform the escalation experiment in production or automatically
-apply a privileged test role from ordinary Terraform configuration.
-
-Stop on unexpected access, preserve evidence, and have the bootstrap administrator
-remove test grants/trust and restore definitions. Existing tokens and sessions
-may outlive trust removal. Do not claim immediate revocation from a removed
-assignment alone.
-
-## Local checks
-
-The repository's `scripts/validate-byoc-bootstrap.sh` runs mocked fixture tests
-without Azure credentials. They verify the workload-only role definition,
-DNS-only permission list, and rejection of the bootstrap administrator as the
-proof caller. They do not test Azure's authorization engine.
+The [validation record](../../managed-byoc-v2/validation.md) preserves earlier
+runtime lifecycle, escalation, and discarded-controller results. None proves
+the revised native design. Local mocked tests verify fixture scope and DNS
+permissions plus the Deployment caller requirement; they do not authenticate
+to Azure or prove effective authorization.
