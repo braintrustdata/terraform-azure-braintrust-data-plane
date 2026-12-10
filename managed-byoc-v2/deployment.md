@@ -97,10 +97,15 @@ The next design must constrain role-definition contents independently of the
 Deployment principal, or remove its ability to edit role definitions that it can
 assign to a caller-controlled identity. Keep runtime IAM declared with the
 workload module, but do not grant raw authoring and assignment authority together
-in a customer bootstrap. A separate guarded IAM apply path or customer-owned
-approved definitions are candidates to test; neither is implemented here. Any
-replacement must pass the same runtime-identity self-grant probe, protected
-bootstrap probes, and a real module lifecycle before acceptance.
+in a customer bootstrap. A December 9 sandbox probe showed that Azure Policy
+can reject the tested unsafe role-definition permissions without relying on the
+role name, while
+allowing ordinary role edits. Assignment conditions and Policy cannot inspect
+the referenced definition when a new assignment is requested, so the native
+controls tested do not provide a dynamic assignment gate. A separately
+protected assignment controller is the candidate to validate next. See the
+[dynamic IAM decision](dynamic-runtime-iam.md) for evidence and acceptance
+criteria. No replacement is implemented or accepted yet.
 
 ## Sandbox proof and acceptance
 
@@ -171,6 +176,6 @@ separate acceptance.
 | Configuration validation | Formatting/schema checks and 9 mock tests passed with Terraform 1.17.2 / AzureRM 5.16.0; no Azure evidence is implied |
 | AWS outbound token smoke | RS256 signature, exact issuer/role/audience, and wrong-audience/algorithm/lifetime denials passed December 9; temporary role removed and original disabled account setting restored |
 | Azure authentication, state, runtime lifecycle | Chunks 3–6 passed within the [recorded scope](validation.md); runtime fixture and experimental delegation removed, temporary AWS roles deleted and federation restored disabled |
-| Protected IAM and credential lifecycle | Chunk 7 failed acceptance on a workload-scope transitive grant. Chunk 8 measured assertion renewal/expiry, trust and grant removal, and interrupted-run recovery; full Azure-token expiry and automatic renewal remain open |
+| Protected IAM and credential lifecycle | Chunk 7 failed acceptance on a workload-scope transitive grant. A later policy probe denied tested role-content escalations, but assignment eligibility remains unsolved. Chunk 8 measured assertion renewal/expiry, trust and grant removal, and interrupted-run recovery; full Azure-token expiry and automatic renewal remain open |
 | Full substrate/AKS, Helm, Loop | Not run |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; no implemented customer profiles |

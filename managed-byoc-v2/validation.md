@@ -89,6 +89,30 @@ with changes; only status 0 proves an empty plan. See the
 [Terraform plan reference](https://developer.hashicorp.com/terraform/cli/commands/plan#detailed-exitcode).
 This distinction does not justify accepting a persistent difference.
 
+## Dynamic runtime-IAM guardrail experiment
+
+On December 9, a separate administrator-run policy probe tested the role-content
+side of AZIAM-003. A disposable subscription policy targeting one test role name
+allowed ordinary DNS-read role creation (201) and denied a later
+`roleAssignments/write` edit (403 `RequestDisallowedByPolicy`). A second policy
+assigned at the workload group removed the name filter: role creation and a
+renamed DNS-read update returned 201, while exact IAM write,
+`Microsoft.Authorization/*`, and `*` actions returned three policy denials.
+All probe definitions and assignments were deleted and read back as
+absent; the disposable roles were deleted and read back as absent. The append-only journal and scripts are retained locally under ignored
+`.local-validation/2026-12-09-dynamic-runtime-iam/`.
+
+This proves a useful Azure Policy mechanism for the tested requests, not a
+complete runtime-IAM boundary. The probe used the sandbox administrator;
+Deployment-token enforcement, policy tampering, broader role content, and a
+real Terraform run under policy remain untested. More decisively, role-assignment
+policy aliases and ABAC conditions expose role IDs and principal attributes but
+not the referenced role definition's permissions. Raw assignment write access
+therefore cannot be accepted for Deployment under the dynamic-role requirement.
+Chunk 7 remains failed. The [dynamic IAM decision](dynamic-runtime-iam.md)
+records the candidate split and acceptance gates. Experimental runtime
+delegation remains off and no Terraform grants were widened.
+
 ## Repeat the small fixture
 
 Use the [bootstrap example](../examples/byoc-bootstrap/README.md) and
