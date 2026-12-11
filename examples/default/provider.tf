@@ -12,3 +12,23 @@ provider "azurerm" {
   # Required when disabling Shared Key Authorisation
   storage_use_azuread = true
 }
+
+# The Sandbox Service cluster, used only with create_sandbox_service = true. The
+# module creates the Sandbox Service installer Job there with this provider.
+# Its API server accepts Entra ID tokens for the AKS server application.
+# kubelogin renews the token from your Azure CLI sign-in, because an apply can
+# create the cluster and then wait up to 50 minutes for the installer Job.
+# Install kubelogin with `az aks install-cli` or `brew install Azure/kubelogin/kubelogin`.
+# For a service principal or managed identity runner, use `--login spn` or
+# `--login msi`, or `--login azd`/`--login workloadidentity` as appropriate.
+provider "kubernetes" {
+  alias                  = "sandbox_service"
+  host                   = try(module.braintrust.sandbox_service_kubernetes.host, null)
+  cluster_ca_certificate = try(base64decode(module.braintrust.sandbox_service_kubernetes.cluster_ca_certificate), null)
+  exec {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "kubelogin"
+    # 6dae42f8-... is the Entra server application shared by every AKS cluster.
+    args = ["get-token", "--login", "azurecli", "--server-id", "6dae42f8-4368-4678-94ff-3960e28e3630"]
+  }
+}

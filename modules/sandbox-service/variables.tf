@@ -43,18 +43,7 @@ variable "vnet_resource_group_name" {
 variable "nodes_subnet_cidr" {
   nullable    = false
   type        = string
-  description = "Dedicated CIDR for Sandbox Service nodes and the private Kubernetes API endpoint. Must be inside the VNet address space and unused."
-}
-
-variable "installer_subnet_cidr" {
-  nullable    = false
-  type        = string
-  description = "Dedicated CIDR (at least /27) for the in-VNet installer (Azure deployment script container). Delegated to Microsoft.ContainerInstance/containerGroups."
-
-  validation {
-    condition     = tonumber(split("/", var.installer_subnet_cidr)[1]) <= 27
-    error_message = "installer_subnet_cidr must be /27 or larger."
-  }
+  description = "Dedicated CIDR for Sandbox Service nodes. Must be inside the VNet address space and unused."
 }
 
 variable "pod_cidr" {
@@ -89,7 +78,7 @@ variable "private_endpoint_subnet_id" {
 variable "private_endpoint_subnet_cidr" {
   nullable    = false
   type        = string
-  description = "CIDR of private_endpoint_subnet_id. Nodes and the installer reach Key Vault and checkpoint storage there on 443."
+  description = "CIDR of private_endpoint_subnet_id. Nodes, including the installer Job, reach Key Vault and checkpoint storage there on 443."
 }
 
 variable "blob_private_dns_zone_id" {
@@ -131,7 +120,7 @@ variable "worker_max_count" {
 
 variable "system_vm_size" {
   type        = string
-  description = "VM size for the single system node (cluster DNS, controller, external-dns)."
+  description = "VM size for the single system node (cluster DNS, controller, external-dns, installer Job). Must be amd64, because the installer's Helm binary is."
   default     = "Standard_D2s_v5"
 }
 
@@ -155,12 +144,6 @@ variable "loop_runtime_principal_id" {
   nullable    = false
   type        = string
   description = "Object ID of the managed identity Loop Runtime uses in the main AKS cluster. Receives read access to the three client TLS secrets only."
-}
-
-variable "azure_cli_version" {
-  type        = string
-  description = "Azure CLI version for the installer deployment script. Must be a version Azure deployment scripts support."
-  default     = "2.67.0"
 }
 
 variable "operator_principal_ids" {
@@ -203,4 +186,18 @@ variable "checkpoint_delete_lock" {
   type        = bool
   description = "Put a CanNotDelete lock on the checkpoint storage account. The lock blocks deletion outside Terraform; destroying the module removes the lock and then the account."
   default     = true
+}
+
+variable "api_authorized_ip_ranges" {
+  type        = list(string)
+  description = "CIDRs allowed to reach the sandbox cluster's API server, which accepts Entra ID tokens only. Include the Terraform runner's egress. Empty allows any address. AKS also allows the cluster's own outbound IP."
+  default     = []
+  nullable    = false
+}
+
+variable "grant_terraform_cluster_admin" {
+  type        = bool
+  description = "Grant the identity running Terraform Azure Kubernetes Service RBAC Cluster Admin on the sandbox cluster, which it needs to create the installer Job. Set false if another tool grants it; the grant must exist before the apply creates the Job."
+  default     = true
+  nullable    = false
 }

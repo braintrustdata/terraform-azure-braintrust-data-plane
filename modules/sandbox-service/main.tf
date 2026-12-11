@@ -141,8 +141,11 @@ resource "azurerm_role_assignment" "cluster_kubelet_operator" {
   principal_type       = "ServicePrincipal"
 }
 
-# Private cluster with Entra ID + Azure RBAC only (no local accounts), the
-# equivalent of EKS's private endpoint and API authentication mode.
+# Entra ID + Azure RBAC only (no local accounts). Nodes stay in the VNet with
+# no public addresses. The API server has a public endpoint, like the GKE
+# worker cluster's IAM-authenticated DNS endpoint, so Terraform can create the
+# installer Job from outside the VNet; it accepts Entra ID tokens only.
+# api_authorized_ip_ranges limits it further.
 resource "azurerm_kubernetes_cluster" "sandbox" {
   name                = local.cluster_name
   location            = var.location
@@ -151,10 +154,16 @@ resource "azurerm_kubernetes_cluster" "sandbox" {
   kubernetes_version  = var.kubernetes_version
   sku_tier            = "Standard"
 
-  private_cluster_enabled             = true
-  private_dns_zone_id                 = "System"
-  private_cluster_public_fqdn_enabled = false
-  local_account_disabled              = true
+  private_cluster_enabled = false
+  local_account_disabled  = true
+
+  dynamic "api_server_access_profile" {
+    for_each = length(var.api_authorized_ip_ranges) > 0 ? [1] : []
+    content {
+      # AKS also allows the cluster's own outbound IP, which the installer Job uses.
+      authorized_ip_ranges = var.api_authorized_ip_ranges
+    }
+  }
 
   azure_active_directory_role_based_access_control {
     azure_rbac_enabled = true
@@ -193,7 +202,7 @@ resource "azurerm_kubernetes_cluster" "sandbox" {
   }
 
   # Single system node, like the AWS system node group: cluster DNS, the
-  # worker controller and external-dns.
+  # worker controller, external-dns and the installer Job.
   default_node_pool {
     name                        = "system"
     vm_size                     = var.system_vm_size

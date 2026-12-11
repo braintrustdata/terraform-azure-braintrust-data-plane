@@ -3,6 +3,7 @@ mock_provider "azurerm" {
     defaults = {
       tenant_id       = "00000000-0000-0000-0000-000000000001"
       subscription_id = "00000000-0000-0000-0000-000000000002"
+      object_id       = "00000000-0000-0000-0000-0000000000ee"
     }
   }
   mock_resource "azurerm_storage_account" {
@@ -15,6 +16,10 @@ mock_provider "azurerm" {
     defaults = {
       id              = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ContainerService/managedClusters/demo-dp-sandbox"
       oidc_issuer_url = "https://oidc.example/"
+      kube_config = [{
+        host                   = "https://demo-dp-sandbox-abc.hcp.eastus2.azmk8s.io:443"
+        cluster_ca_certificate = "Q0EtUEVN" # base64("CA-PEM")
+      }]
     }
   }
   mock_resource "azurerm_key_vault_secret" {
@@ -50,16 +55,6 @@ mock_provider "azurerm" {
       id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/mock"
     }
   }
-  mock_resource "azurerm_nat_gateway" {
-    defaults = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/natGateways/mock"
-    }
-  }
-  mock_resource "azurerm_public_ip" {
-    defaults = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/publicIPAddresses/mock"
-    }
-  }
   mock_resource "azurerm_network_security_group" {
     defaults = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/networkSecurityGroups/mock"
@@ -85,6 +80,8 @@ mock_provider "azapi" {
   }
 }
 mock_provider "random" {}
+mock_provider "time" {}
+mock_provider "kubernetes" {}
 
 mock_provider "http" {
   mock_data "http" {
@@ -113,7 +110,6 @@ variables {
   vnet_id                          = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main"
   vnet_name                        = "demo-main"
   nodes_subnet_cidr                = "10.175.12.0/22"
-  installer_subnet_cidr            = "10.175.9.0/27"
   data_plane_subnet_cidrs          = ["10.175.0.0/21"]
   private_endpoint_subnet_id       = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/pe"
   private_endpoint_subnet_cidr     = "10.175.8.0/26"
@@ -136,12 +132,40 @@ run "defaults" {
     error_message = "TLS secrets must be created through ARM, which never returns their values to Terraform state."
   }
   assert {
-    condition     = azapi_resource.install.body.properties.storageAccountSettings.storageAccountKey != ""
-    error_message = "Deployment scripts need the installer storage account key."
+    condition     = kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["braintrust.io/workload"] == "sandbox-system" && kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["kubernetes.io/arch"] == "amd64"
+    error_message = "The installer Job runs on the amd64 system node."
   }
   assert {
-    condition     = azurerm_subnet_nat_gateway_association.installer.subnet_id == azurerm_subnet.installer.id
-    error_message = "The installer subnet needs the NAT gateway for outbound access."
+    condition     = kubernetes_job_v1.install.spec[0].backoff_limit == 0 && !kubernetes_job_v1.install.spec[0].template[0].spec[0].automount_service_account_token && kubernetes_job_v1.install.wait_for_completion
+    error_message = "The installer Job runs once, mounts no API token, and Terraform waits for it."
+  }
+  assert {
+    condition     = kubernetes_job_v1.install.spec[0].template[0].metadata[0].labels["azure.workload.identity/use"] == "true" && kubernetes_service_account_v1.installer.metadata[0].annotations["azure.workload.identity/client-id"] == azurerm_user_assigned_identity.installer.client_id
+    error_message = "The installer Job uses the installer identity through Workload Identity."
+  }
+  assert {
+    condition     = azurerm_federated_identity_credential.installer.subject == "system:serviceaccount:braintrust-sandbox-installer:sandbox-installer" && azurerm_federated_identity_credential.installer.issuer == azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
+    error_message = "The installer identity trusts only the installer service account on the sandbox cluster."
+  }
+  assert {
+    condition     = startswith(kubernetes_job_v1.install.spec[0].template[0].spec[0].container[0].image, "mcr.microsoft.com/azure-cli:") && strcontains(kubernetes_job_v1.install.spec[0].template[0].spec[0].container[0].image, "@sha256:")
+    error_message = "The installer image is pinned by digest."
+  }
+  assert {
+    condition     = local.installer_config.kubernetes.server == "https://kubernetes.default.svc" && local.installer_config.kubernetes.ca == "CA-PEM"
+    error_message = "The installer reaches the API through the in-cluster Service with the cluster CA."
+  }
+  assert {
+    condition     = kubernetes_config_map_v1.installer.data["installer.py"] == file("${path.module}/installer/installer.py")
+    error_message = "The Job mounts the installer source."
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 1 && azurerm_role_assignment.terraform_cluster_admin[0].principal_id == "00000000-0000-0000-0000-0000000000ee"
+    error_message = "The Terraform caller gets Kubernetes access to create the installer Job."
+  }
+  assert {
+    condition     = output.kubernetes.host == "https://demo-dp-sandbox-abc.hcp.eastus2.azmk8s.io:443"
+    error_message = "The module returns the API endpoint for the caller's kubernetes provider."
   }
 
   assert {
@@ -149,8 +173,8 @@ run "defaults" {
     error_message = "Cluster names replace underscores."
   }
   assert {
-    condition     = azurerm_kubernetes_cluster.sandbox.private_cluster_enabled && azurerm_kubernetes_cluster.sandbox.local_account_disabled
-    error_message = "The cluster must be private with local accounts disabled."
+    condition     = !azurerm_kubernetes_cluster.sandbox.private_cluster_enabled && azurerm_kubernetes_cluster.sandbox.local_account_disabled && azurerm_kubernetes_cluster.sandbox.azure_active_directory_role_based_access_control[0].azure_rbac_enabled
+    error_message = "The API server accepts Entra ID tokens only: local accounts disabled, Azure RBAC on."
   }
   assert {
     condition     = azurerm_kubernetes_cluster.sandbox.node_os_upgrade_channel == "None"
@@ -185,16 +209,12 @@ run "defaults" {
     error_message = "Loop Runtime reads only the three client TLS secrets."
   }
   assert {
-    condition     = azapi_resource.install.body.properties.azCliVersion == "2.67.0" && azapi_resource.install.body.properties.timeout == "PT1H"
-    error_message = "Installer deployment script settings."
-  }
-  assert {
     condition     = length(azurerm_management_lock.checkpoints) == 1
     error_message = "Checkpoints are locked by default."
   }
   assert {
-    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowKubernetesApi"]).source_address_prefixes == toset(["10.175.12.0/22", "10.248.0.0/14", "10.175.9.0/27"])
-    error_message = "Only the cluster and installer may reach the Kubernetes API."
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowPrivateEndpoints"]).source_address_prefixes == toset(["10.175.12.0/22", "10.248.0.0/14"])
+    error_message = "Only the cluster reaches the private endpoints."
   }
   assert {
     condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowWorkersToLoopEgressGateway"]).destination_address_prefix == "10.175.7.250"
@@ -221,12 +241,32 @@ run "rejects_worker_sizes_without_local_nvme" {
   expect_failures = [var.worker_vm_size]
 }
 
-run "rejects_small_installer_subnet" {
+run "authorized_api_ranges_and_operators" {
   command = plan
   variables {
-    installer_subnet_cidr = "10.175.9.0/28"
+    api_authorized_ip_ranges = ["192.0.2.10/32"]
+    operator_principal_ids   = ["00000000-0000-0000-0000-0000000000ee", "00000000-0000-0000-0000-0000000000ff"]
   }
-  expect_failures = [var.installer_subnet_cidr]
+  assert {
+    condition     = azurerm_kubernetes_cluster.sandbox.api_server_access_profile[0].authorized_ip_ranges == toset(["192.0.2.10/32"])
+    error_message = "Authorized ranges limit the API server."
+  }
+  assert {
+    condition     = keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
+    error_message = "The Terraform caller's own grant is not duplicated as an operator grant."
+  }
+}
+
+run "caller_grant_disabled" {
+  command = plan
+  variables {
+    grant_terraform_cluster_admin = false
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee"]
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 0 && length(azurerm_role_assignment.operators) == 1
+    error_message = "Without the caller grant, an operator grant for the caller stays."
+  }
 }
 
 run "rejects_pod_cidr_too_small_for_workers" {

@@ -238,9 +238,9 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
   default     = null
 }
 
-## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated private AKS cluster)
+## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
 variable "create_sandbox_service" {
-  description = "Create the Sandbox Service: a dedicated private AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM, storage and Container Apps costs."
+  description = "Create the Sandbox Service: a dedicated AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM and storage costs. Needs a configured kubernetes.sandbox_service provider; see modules/sandbox-service/README.md."
   type        = bool
   default     = false
 }
@@ -258,12 +258,6 @@ variable "sandbox_service_version_tag" {
 
 variable "sandbox_service_nodes_subnet_cidr" {
   description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
-  type        = string
-  default     = null
-}
-
-variable "sandbox_service_installer_subnet_cidr" {
-  description = "Dedicated, unused CIDR (at least /27) in the VNet for the Sandbox Service installer. Defaults to a free block of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
   type        = string
   default     = null
 }
@@ -333,4 +327,16 @@ variable "sandbox_loop_runtime_client_id" {
     condition     = (var.sandbox_loop_runtime_principal_id == null) == (var.sandbox_loop_runtime_client_id == null)
     error_message = "Set sandbox_loop_runtime_client_id and sandbox_loop_runtime_principal_id together."
   }
+}
+
+variable "sandbox_service_api_authorized_ip_ranges" {
+  description = "CIDRs allowed to reach the Sandbox Service cluster's API server, which accepts Entra ID tokens only. Include the Terraform runner's egress and operator ranges. Empty allows any address."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_service_grant_terraform_cluster_admin" {
+  description = "Grant the identity running Terraform Azure Kubernetes Service RBAC Cluster Admin on the Sandbox Service cluster, which it needs to create the installer Job. Set false if another tool grants it before the apply."
+  type        = bool
+  default     = true
 }

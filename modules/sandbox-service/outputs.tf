@@ -2,7 +2,7 @@ output "endpoint" {
   description = "Private mTLS Sandbox Service discovery URL (loopRuntime.sandbox.dnsUrl)."
   value       = "https://${local.hostname}:9400"
   # Loop must not use the service before the chart is installed.
-  depends_on = [azapi_resource.install]
+  depends_on = [kubernetes_job_v1.install]
 }
 
 output "client_tls_key_vault_secrets" {
@@ -12,21 +12,16 @@ output "client_tls_key_vault_secrets" {
     client_key  = azapi_resource.tls["client_key"].name
     server_ca   = azapi_resource.tls["server_ca"].name
   }
-  depends_on = [azapi_resource.install]
-}
-
-output "tls_revision" {
-  description = "Revision of the installed TLS certificates, reported by the installer."
-  value       = try(azapi_resource.install.output.properties.outputs.tls_revision, null)
+  depends_on = [kubernetes_job_v1.install]
 }
 
 output "cluster_name" {
-  description = "Private Sandbox Service AKS cluster name."
+  description = "Sandbox Service AKS cluster name."
   value       = azurerm_kubernetes_cluster.sandbox.name
 }
 
 output "cluster_id" {
-  description = "Private Sandbox Service AKS cluster ID."
+  description = "Sandbox Service AKS cluster ID."
   value       = azurerm_kubernetes_cluster.sandbox.id
 }
 
@@ -73,4 +68,23 @@ output "loop_egress_gateway_ip" {
 output "loop_egress_gateway_url" {
   description = "Forward-proxy URL workers use (loopRuntime.sandbox.egressGateway.url)."
   value       = "http://${var.loop_egress_gateway_ip}:4002"
+}
+
+output "kubernetes" {
+  description = "Sandbox cluster API endpoint and CA for the kubernetes provider that creates the installer Job. Authenticate with an Entra ID token for the AKS server application (kubelogin)."
+  value = {
+    host                   = nonsensitive(azurerm_kubernetes_cluster.sandbox.kube_config[0].host)
+    cluster_ca_certificate = nonsensitive(azurerm_kubernetes_cluster.sandbox.kube_config[0].cluster_ca_certificate)
+  }
+}
+
+output "installer_revision" {
+  description = "Installer configuration revision, after the installer Job succeeds."
+  value       = local.installer_revision
+  depends_on  = [kubernetes_job_v1.install]
+}
+
+output "installer_execution_token" {
+  description = "Installer Job name suffix, stable until the installer configuration changes or the run is replaced."
+  value       = local.execution_token
 }

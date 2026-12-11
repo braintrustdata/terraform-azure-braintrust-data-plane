@@ -54,8 +54,13 @@ resource "azurerm_role_assignment" "kubelet_checkpoints" {
   principal_type       = "ServicePrincipal"
 }
 
+# The Terraform caller's own grant is in bootstrap.tf; a second assignment of
+# the same role to the same principal would fail.
 resource "azurerm_role_assignment" "operators" {
-  for_each             = toset(var.operator_principal_ids)
+  for_each = toset([
+    for id in var.operator_principal_ids : id
+    if !(var.grant_terraform_cluster_admin && id == data.azurerm_client_config.current.object_id)
+  ])
   scope                = azurerm_kubernetes_cluster.sandbox.id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
   principal_id         = each.value

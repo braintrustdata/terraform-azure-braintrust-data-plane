@@ -1,16 +1,18 @@
-# The installer runs inside the VNet because the cluster API is private. AWS
-# invokes Lambdas with aws_lambda_invocation and GCP runs a Cloud Run job; here
-# an Azure deployment script (Azure CLI container) runs installer/installer.py.
-# ARM waits for the script, so the apply fails if the install fails.
+# The installer runs as a Kubernetes Job on the sandbox cluster's system node,
+# as the GKE module's installer runs on its worker cluster's services pool.
+# Terraform creates the Job through the kubernetes provider the caller passes
+# for this cluster, and waits for it, so the apply fails if the install fails.
+# The Job runs as the installer identity through Workload Identity: it reads
+# and writes Key Vault and installs the chart through Azure RBAC, as the
+# Terraform caller would.
 #
 # TLS: the installer generates persistent CAs and mTLS bundles directly in Key
 # Vault. Terraform creates the secrets with a placeholder only so it can scope
 # access to each one; private keys never enter Terraform state.
 
 locals {
-  key_vault_name           = element(split("/", var.key_vault_id), length(split("/", var.key_vault_id)) - 1)
-  license_key_secret_name  = element(split("/", var.brainstore_license_key_secret_id), length(split("/", var.brainstore_license_key_secret_id)) - 1)
-  installer_script_storage = azurerm_storage_account.installer.name
+  key_vault_name          = element(split("/", var.key_vault_id), length(split("/", var.key_vault_id)) - 1)
+  license_key_secret_name = element(split("/", var.brainstore_license_key_secret_id), length(split("/", var.brainstore_license_key_secret_id)) - 1)
 
   tls_secret_names = {
     seed        = "${local.name_prefix}-sandbox-tls-seed"
@@ -25,15 +27,22 @@ locals {
 
   installer_source = file("${path.module}/installer/installer.py")
 
+  installer_namespace          = "braintrust-sandbox-installer"
+  installer_kubernetes_account = "sandbox-installer"
+  installer_mount              = "/opt/sandbox-installer"
+
   installer_config = {
-    subscription_id         = data.azurerm_client_config.current.subscription_id
-    resource_group          = var.resource_group_name
-    cluster_name            = azurerm_kubernetes_cluster.sandbox.name
+    # The Job reaches the API server through the in-cluster Service. The CA is
+    # public; the Job mounts no service account token.
+    kubernetes = {
+      server = "https://kubernetes.default.svc"
+      ca     = base64decode(nonsensitive(azurerm_kubernetes_cluster.sandbox.kube_config[0].cluster_ca_certificate))
+    }
     namespace               = local.namespace
     hostname                = local.hostname
     chart_url               = local.chart_url
     helm                    = { url = local.installer_versions.helm_url, sha256 = local.installer_versions.helm_sha256 }
-    helm_timeout_seconds    = 780
+    helm_timeout_seconds    = 2400
     helm_values             = local.helm_values
     key_vault_name          = local.key_vault_name
     tls_secrets             = local.tls_secret_names
@@ -45,40 +54,29 @@ locals {
       resource_group  = var.resource_group_name
     }
   }
-  installer_revision = sha256(jsonencode([local.installer_config, sha256(local.installer_source)]))
+  installer_revision = substr(sha256(jsonencode({
+    config = local.installer_config
+    script = sha256(local.installer_source)
+    image  = local.installer_versions.image
+  })), 0, 20)
+  # Stable until the installer configuration changes or the run is replaced for a retry.
+  execution_token = substr(sha256(terraform_data.installer_run.id), 0, 8)
 
-  # Deployment scripts run bash in the Azure CLI image. The Azure CLI's own
-  # Python ships cryptography and PyYAML, which the installer needs.
-  installer_script = <<-EOT
+  # The Azure CLI image runs the system python3 with the CLI's own
+  # site-packages, which include cryptography and PyYAML.
+  installer_command = <<-EOT
     set -euo pipefail
-    work="$(mktemp -d)"
-    echo '${base64gzip(local.installer_source)}' | base64 -d | gunzip > "$work/installer.py"
-    for python in /usr/lib64/az/bin/python3 /usr/lib/az/bin/python3 /opt/az/bin/python3 python3; do
-      if command -v "$python" >/dev/null 2>&1 && "$python" -c 'import cryptography, yaml' 2>/dev/null; then
-        exec "$python" "$work/installer.py" "$SANDBOX_INSTALLER_MODE"
+    for site in /usr/lib64/az/lib/python3*/site-packages /usr/lib/az/lib/python3*/site-packages; do
+      if [ -d "$site" ] && PYTHONPATH="$site" python3 -c 'import cryptography, yaml' 2>/dev/null; then
+        export PYTHONPATH="$site"
+        exec python3 ${local.installer_mount}/installer.py apply
       fi
     done
-    echo "No Python with cryptography and PyYAML in the Azure CLI image" >&2
+    echo "No Python with cryptography and PyYAML in the installer image" >&2
     exit 1
   EOT
 
   tls_placeholder = "pending-installer"
-
-  installer_properties = {
-    azCliVersion      = var.azure_cli_version
-    scriptContent     = local.installer_script
-    timeout           = "PT1H"
-    retentionInterval = "PT1H"
-    # Keep the container and its logs when a run fails.
-    cleanupPreference = "OnSuccess"
-    containerSettings = {
-      subnetIds = [{ id = azurerm_subnet.installer.id }]
-    }
-    storageAccountSettings = {
-      storageAccountName = local.installer_script_storage
-      storageAccountKey  = azurerm_storage_account.installer.primary_access_key
-    }
-  }
 }
 
 # Created through ARM, which never returns secret values, so the keys the
@@ -106,15 +104,21 @@ resource "azurerm_user_assigned_identity" "installer" {
   tags                = local.common_tags
 }
 
+# The installer Job's Kubernetes service account signs in as the installer identity.
+resource "azurerm_federated_identity_credential" "installer" {
+  name = "sandbox-installer"
+
+  user_assigned_identity_id = azurerm_user_assigned_identity.installer.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
+  subject                   = "system:serviceaccount:${local.installer_namespace}:${local.installer_kubernetes_account}"
+}
+
+# Kubernetes administration through Azure RBAC. The chart creates Roles and
+# ClusterRoles, which needs RBAC escalate and bind.
 resource "azurerm_role_assignment" "installer_cluster" {
-  for_each = toset([
-    # Kubernetes administration through Azure RBAC.
-    "Azure Kubernetes Service RBAC Cluster Admin",
-    # Cluster CA and private API address (az aks get-credentials).
-    "Azure Kubernetes Service Cluster User Role",
-  ])
   scope                = azurerm_kubernetes_cluster.sandbox.id
-  role_definition_name = each.value
+  role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
   principal_id         = azurerm_user_assigned_identity.installer.principal_id
   principal_type       = "ServicePrincipal"
 }
@@ -144,105 +148,155 @@ resource "azurerm_role_assignment" "loop_runtime_client_tls" {
   principal_type       = "ServicePrincipal"
 }
 
-# Replace this to re-run an unchanged install after a failure, for example
-# when the worker rollout outlived the installer's wait:
+# The Terraform caller creates the installer namespace, service account and
+# Job. Azure subscription roles such as Owner give no Kubernetes access on a
+# cluster with Azure RBAC, so the module grants it.
+resource "azurerm_role_assignment" "terraform_cluster_admin" {
+  count                = var.grant_terraform_cluster_admin ? 1 : 0
+  scope                = azurerm_kubernetes_cluster.sandbox.id
+  role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# Azure RBAC grants take a few minutes to reach the AKS API server, and the
+# kubernetes provider does not retry a 403.
+resource "time_sleep" "cluster_rbac" {
+  create_duration = "180s"
+  triggers = {
+    cluster   = azurerm_kubernetes_cluster.sandbox.id
+    terraform = try(azurerm_role_assignment.terraform_cluster_admin[0].id, "")
+  }
+}
+
+# A replaced cluster needs the namespace and service account again, although
+# their settings stay the same and Terraform would plan no change.
+resource "terraform_data" "cluster" {
+  triggers_replace = azurerm_kubernetes_cluster.sandbox.id
+}
+
+resource "kubernetes_namespace_v1" "installer" {
+  metadata {
+    name   = local.installer_namespace
+    labels = { "app.kubernetes.io/managed-by" = "terraform" }
+  }
+  lifecycle {
+    replace_triggered_by = [terraform_data.cluster]
+  }
+  depends_on = [time_sleep.cluster_rbac]
+}
+
+resource "kubernetes_service_account_v1" "installer" {
+  metadata {
+    name        = local.installer_kubernetes_account
+    namespace   = kubernetes_namespace_v1.installer.metadata[0].name
+    annotations = { "azure.workload.identity/client-id" = azurerm_user_assigned_identity.installer.client_id }
+  }
+  automount_service_account_token = false
+  lifecycle {
+    replace_triggered_by = [terraform_data.cluster]
+  }
+}
+
+resource "kubernetes_config_map_v1" "installer" {
+  metadata {
+    name      = "sandbox-installer-${local.installer_revision}"
+    namespace = kubernetes_namespace_v1.installer.metadata[0].name
+  }
+  data = { "installer.py" = local.installer_source }
+  lifecycle {
+    replace_triggered_by = [terraform_data.cluster]
+  }
+}
+
+# Replace this to rerun an unchanged install, for example when the worker
+# rollout outlived the installer's wait:
 #   terraform apply -replace='module.sandbox_service[0].terraform_data.installer_run'
 resource "terraform_data" "installer_run" {
   triggers_replace = local.installer_revision
 }
 
-resource "azapi_resource" "install" {
-  type      = "Microsoft.Resources/deploymentScripts@2023-08-01"
-  name      = "${local.cluster_name}-install"
-  parent_id = var.resource_group_id
-  location  = var.location
-  tags      = local.common_tags
-
-  identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.installer.id]
+resource "kubernetes_job_v1" "install" {
+  metadata {
+    name      = "${local.cluster_name}-install-${local.execution_token}"
+    namespace = kubernetes_namespace_v1.installer.metadata[0].name
+    labels    = { "app.kubernetes.io/name" = "sandbox-installer" }
   }
-
-  body = {
-    kind = "AzureCLI"
-    properties = merge(local.installer_properties, {
-      forceUpdateTag = sha256("${local.installer_revision}/${terraform_data.installer_run.id}")
-      environmentVariables = [
-        { name = "SANDBOX_INSTALLER_MODE", value = "apply" },
-        { name = "SANDBOX_INSTALLER_CONFIG", value = jsonencode(local.installer_config) },
-      ]
-    })
+  spec {
+    backoff_limit           = 0
+    active_deadline_seconds = 3000
+    template {
+      metadata {
+        labels = {
+          "app.kubernetes.io/name"      = "sandbox-installer"
+          "azure.workload.identity/use" = "true"
+        }
+      }
+      spec {
+        service_account_name            = kubernetes_service_account_v1.installer.metadata[0].name
+        automount_service_account_token = false
+        restart_policy                  = "Never"
+        # The system node runs the worker controller and DNS. The Helm binary is amd64.
+        node_selector = {
+          "braintrust.io/workload" = "sandbox-system"
+          "kubernetes.io/arch"     = "amd64"
+        }
+        security_context {
+          seccomp_profile { type = "RuntimeDefault" }
+        }
+        container {
+          name    = "install"
+          image   = local.installer_versions.image
+          command = ["/bin/bash", "-c", local.installer_command]
+          env {
+            name  = "SANDBOX_INSTALLER_CONFIG"
+            value = jsonencode(local.installer_config)
+          }
+          env {
+            name  = "AZURE_CORE_COLLECT_TELEMETRY"
+            value = "false"
+          }
+          volume_mount {
+            name       = "installer"
+            mount_path = local.installer_mount
+            read_only  = true
+          }
+          resources {
+            requests = { cpu = "250m", memory = "512Mi" }
+            limits   = { cpu = "1", memory = "1Gi" }
+          }
+          security_context {
+            allow_privilege_escalation = false
+            capabilities { drop = ["ALL"] }
+          }
+        }
+        volume {
+          name = "installer"
+          config_map {
+            name = kubernetes_config_map_v1.installer.metadata[0].name
+          }
+        }
+      }
+    }
   }
-
-  response_export_values = ["properties.outputs"]
-
+  wait_for_completion = true
   timeouts {
-    create = "70m"
-    update = "70m"
-    delete = "30m"
+    create = "60m"
+    update = "60m"
   }
-
+  lifecycle {
+    replace_triggered_by = [terraform_data.installer_run, terraform_data.cluster]
+  }
   depends_on = [
     azurerm_role_assignment.installer_cluster,
     azurerm_role_assignment.installer_tls,
     azurerm_role_assignment.installer_license,
-    azurerm_role_assignment.installer_storage,
     azurerm_role_assignment.dns_zone,
     azurerm_role_assignment.dns_zone_reader,
     azurerm_role_assignment.kubelet_checkpoints,
+    azurerm_federated_identity_credential.installer,
     azurerm_federated_identity_credential.dns,
     azurerm_private_dns_zone_virtual_network_link.sandbox,
     azurerm_private_endpoint.checkpoints,
-    azurerm_subnet_network_security_group_association.installer,
-    azurerm_subnet_nat_gateway_association.installer,
     azurerm_kubernetes_cluster_node_pool.workers,
   ]
-}
-
-# Destroy: drain workers and uninstall the chart before Terraform deletes the
-# pool or cluster (AWS: aws_lambda_invocation lifecycle_scope = "CRUD"). The
-# PUT is a long-running operation that completes when the script does, so a
-# refused drain fails the destroy before anything is deleted.
-resource "azapi_resource_action" "uninstall" {
-  type        = "Microsoft.Resources/deploymentScripts@2023-08-01"
-  resource_id = "${var.resource_group_id}/providers/Microsoft.Resources/deploymentScripts/${local.cluster_name}-uninstall"
-  method      = "PUT"
-  when        = "destroy"
-
-  body = {
-    kind     = "AzureCLI"
-    location = var.location
-    identity = {
-      type                   = "UserAssigned"
-      userAssignedIdentities = { (azurerm_user_assigned_identity.installer.id) = {} }
-    }
-    properties = merge(local.installer_properties, {
-      environmentVariables = [
-        { name = "SANDBOX_INSTALLER_MODE", value = "delete" },
-        { name = "SANDBOX_INSTALLER_CONFIG", value = jsonencode(local.installer_config) },
-      ]
-    })
-  }
-
-  depends_on = [
-    azapi_resource.install,
-    azurerm_role_assignment.installer_cluster,
-    azurerm_role_assignment.installer_tls,
-    azurerm_role_assignment.installer_license,
-    azurerm_role_assignment.installer_storage,
-    azurerm_role_assignment.kubelet_checkpoints,
-    azurerm_subnet_network_security_group_association.installer,
-    azurerm_subnet_nat_gateway_association.installer,
-    azurerm_kubernetes_cluster_node_pool.workers,
-  ]
-}
-
-# Deployment scripts do not re-run an identical PUT. Deleting any earlier
-# uninstall script first makes a retried destroy run the drain again. Destroy
-# actions run in reverse dependency order, so this runs before the PUT above.
-resource "azapi_resource_action" "uninstall_reset" {
-  type        = "Microsoft.Resources/deploymentScripts@2023-08-01"
-  resource_id = azapi_resource_action.uninstall.resource_id
-  method      = "DELETE"
-  when        = "destroy"
 }

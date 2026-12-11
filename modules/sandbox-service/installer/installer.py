@@ -1,11 +1,15 @@
-"""Install Sandbox Service on the private AKS cluster.
+"""Install Sandbox Service on its AKS cluster from a Kubernetes Job.
 
-Terraform runs this file in an Azure deployment script (Azure CLI image) inside
-the VNet, on apply and again on destroy. It is a port of the AWS module's
-installer (terraform-aws-braintrust-data-plane modules/sandbox-service).
+Terraform runs this file as a Job on the sandbox cluster's system node (Azure
+CLI image), with the installer identity through Workload Identity. It is a port
+of the AWS module's installer (terraform-aws-braintrust-data-plane
+modules/sandbox-service).
 
 Usage: installer.py apply | delete | post-render
 Configuration: SANDBOX_INSTALLER_CONFIG (JSON, see bootstrap.tf).
+The delete mode drains the workers and uninstalls the release; Terraform does
+not run it. Run it from a Job like the installer's before removing the service
+if sandboxes may still be active.
 
 Private keys stay in Key Vault and the cluster. The script output contains only
 the release name and a certificate revision.
@@ -96,7 +100,52 @@ def private_file(path, value):
     return str(path)
 
 
+class Login:
+    """Sign the Azure CLI in with the Job's Workload Identity token.
+
+    The CLI cannot refresh a federated sign-in, and an install can outlast the
+    access token, so it signs in again after refresh_seconds. Outside a pod
+    (no AZURE_FEDERATED_TOKEN_FILE) it uses the CLI's existing sign-in.
+    """
+
+    refresh_seconds = 1800
+    # A new federated credential can take minutes to reach Entra ID.
+    wait_seconds = 600
+
+    def __init__(self, environ=None, runner=None, clock=None, sleep=None):
+        self.environ = os.environ if environ is None else environ
+        self.runner = runner or (lambda command: subprocess.run(command, capture_output=True, text=True, check=False))
+        self.clock = clock or time.monotonic
+        self.sleep = sleep or time.sleep
+        self.at = None
+
+    def __call__(self):
+        token_file = self.environ.get("AZURE_FEDERATED_TOKEN_FILE")
+        if not token_file or (self.at is not None and self.clock() - self.at < self.refresh_seconds):
+            return
+        deadline = self.clock() + self.wait_seconds
+        while True:
+            result = self.runner([
+                "az", "login", "--service-principal",
+                "--username", self.environ["AZURE_CLIENT_ID"],
+                "--tenant", self.environ["AZURE_TENANT_ID"],
+                "--federated-token", Path(token_file).read_text().strip(),
+                "--allow-no-subscriptions", "--only-show-errors", "-o", "none",
+            ])
+            if not result.returncode:
+                self.at = self.clock()
+                return
+            if self.clock() >= deadline:
+                raise RuntimeError(f"Azure sign-in with the installer identity failed: {result.stderr[-2000:]}")
+            log("Waiting for the installer's federated credential")
+            self.sleep(10)
+
+
+login = Login()
+
+
 def az(*args, parse=True):
+    login()
     result = subprocess.run(["az", *args, "--only-show-errors", "-o", "json"], capture_output=True, text=True, check=False)
     if result.returncode:
         raise RuntimeError(f"az {args[0]} {args[1] if len(args) > 1 else ''} failed: {result.stderr[-2000:]}")
@@ -115,6 +164,7 @@ class Secrets:
     def _secret(self, *args):
         deadline = time.monotonic() + self.rbac_wait_seconds
         while True:
+            login()
             result = subprocess.run(
                 ["az", "keyvault", "secret", *args, "--vault-name", self.vault, "--only-show-errors", "-o", "json"],
                 capture_output=True, text=True, check=False,
@@ -456,15 +506,9 @@ def external_dns_config(config):
 
 
 def cluster_access(config, directory):
-    kubeconfig_path = directory / "aks-kubeconfig.yaml"
-    az("aks", "get-credentials", "--subscription", config["subscription_id"], "--resource-group", config["resource_group"],
-       "--name", config["cluster_name"], "--file", str(kubeconfig_path), parse=False)
-    import yaml
-
-    cluster = yaml.safe_load(kubeconfig_path.read_text())["clusters"][0]["cluster"]
-    kubeconfig_path.unlink()
-    ca_file = private_file(directory / "cluster-ca.pem", base64.b64decode(cluster["certificate-authority-data"]).decode())
-    return cluster["server"], ca_file
+    """The in-cluster API Service and the cluster CA. The Job mounts no service account token."""
+    kubernetes = config["kubernetes"]
+    return kubernetes["server"], private_file(directory / "cluster-ca.pem", kubernetes["ca"])
 
 
 def uninstall(config, kube, binary, kubeconfig):
@@ -548,7 +592,9 @@ def run(mode, config, secrets=None, token_source=None):
                       "--values", values, "--post-renderer", str(renderer), "--wait", "--atomic",
                       "--timeout", f"{config['helm_timeout_seconds']}s", "--history-max", "5")
         if result.returncode:
-            raise RuntimeError(f"Sandbox Service install failed (exit {result.returncode}): {result.stderr[-2000:]}")
+            # Helm errors name the failed objects and API responses. They contain no chart values.
+            print(result.stderr[-4000:], file=sys.stderr, flush=True)
+            raise RuntimeError(f"Sandbox Service install failed (exit {result.returncode}); inspect worker rollout events")
         try:
             wait_for_workers(kube, namespace, config["helm_values"].get("replicas", 1), deadline)
         except TimeoutError:
@@ -569,9 +615,6 @@ def main(argv):
     if mode not in ("apply", "delete"):
         raise SystemExit(f"Unknown mode {mode}")
     output = run(mode, config)
-    output_path = os.environ.get("AZ_SCRIPTS_OUTPUT_PATH")
-    if output_path:
-        Path(output_path).write_text(json.dumps(output))
     log(json.dumps(output))
     return 0
 

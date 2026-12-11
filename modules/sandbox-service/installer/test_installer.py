@@ -221,5 +221,62 @@ class SecretsTest(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
 
 
+class LoginTest(unittest.TestCase):
+    def setUp(self):
+        self.token_file = Path(self.enterContext(__import__("tempfile").TemporaryDirectory())) / "token"
+        self.token_file.write_text("federated-token\n")
+        self.environ = {"AZURE_FEDERATED_TOKEN_FILE": str(self.token_file), "AZURE_CLIENT_ID": "client", "AZURE_TENANT_ID": "tenant"}
+        self.now = [0.0]
+
+    def login(self, results):
+        commands = []
+
+        def runner(command):
+            commands.append(command)
+            return results.pop(0)
+
+        def sleep(seconds):
+            self.now[0] += seconds
+
+        return installer.Login(self.environ, runner, lambda: self.now[0], sleep), commands
+
+    def test_signs_in_with_the_federated_token_once_until_refresh(self):
+        login, commands = self.login([completed(0), completed(0)])
+        login()
+        login()
+        self.assertEqual(len(commands), 1)
+        self.assertIn("federated-token", commands[0])
+        self.assertEqual(commands[0][commands[0].index("--username") + 1], "client")
+        self.now[0] += installer.Login.refresh_seconds
+        login()
+        self.assertEqual(len(commands), 2)
+
+    def test_waits_for_a_new_federated_credential(self):
+        login, commands = self.login([completed(1, "AADSTS70021: No matching federated identity record"), completed(0)])
+        login()
+        self.assertEqual(len(commands), 2)
+
+    def test_gives_up_after_the_wait(self):
+        login, _ = self.login([completed(1, "AADSTS70021")] * 100)
+        with self.assertRaisesRegex(RuntimeError, "AADSTS70021"):
+            login()
+
+    def test_outside_a_pod_uses_the_existing_sign_in(self):
+        login, commands = self.login([])
+        login.environ = {}
+        login()
+        self.assertEqual(commands, [])
+
+
+class ClusterAccessTest(unittest.TestCase):
+    def test_uses_the_configured_server_and_ca(self):
+        with __import__("tempfile").TemporaryDirectory() as path:
+            server, ca_file = installer.cluster_access(
+                {"kubernetes": {"server": "https://kubernetes.default.svc", "ca": "PEM"}}, Path(path))
+            self.assertEqual(server, "https://kubernetes.default.svc")
+            self.assertEqual(Path(ca_file).read_text(), "PEM")
+            self.assertEqual(os.stat(ca_file).st_mode & 0o777, 0o600)
+
+
 if __name__ == "__main__":
     unittest.main()

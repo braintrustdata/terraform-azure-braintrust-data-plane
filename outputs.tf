@@ -241,12 +241,16 @@ output "sandbox_service" {
     cluster_name                 = module.sandbox_service[0].cluster_name
     worker_node_pool_name        = module.sandbox_service[0].worker_node_pool_name
     checkpoint_store             = module.sandbox_service[0].checkpoint_store
-    tls_revision                 = module.sandbox_service[0].tls_revision
     client_tls_key_vault_secrets = module.sandbox_service[0].client_tls_key_vault_secrets
     loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
     loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
     loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
   } : null
+}
+
+output "sandbox_service_kubernetes" {
+  description = "Sandbox Service cluster API endpoint and CA for the kubernetes.sandbox_service provider, which creates the installer Job. Authenticate with kubelogin. Null unless create_sandbox_service is true."
+  value       = var.create_sandbox_service ? module.sandbox_service[0].kubernetes : null
 }
 
 output "loop_runtime_helm_values" {

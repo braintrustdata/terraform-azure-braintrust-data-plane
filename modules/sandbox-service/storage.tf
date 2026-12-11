@@ -118,34 +118,3 @@ resource "azurerm_private_endpoint" "checkpoints" {
     private_dns_zone_ids = [var.blob_private_dns_zone_id]
   }
 }
-
-# Azure deployment scripts in a VNet need a storage account for their file
-# share. The service mounts it with an account key, so key access stays on,
-# and only the installer subnet can reach it.
-resource "azurerm_storage_account" "installer" {
-  name                            = "btsbi${random_string.storage_suffix.result}"
-  resource_group_name             = var.resource_group_name
-  location                        = var.location
-  account_tier                    = "Standard"
-  account_replication_type        = "LRS"
-  account_kind                    = "StorageV2"
-  min_tls_version                 = "TLS1_2"
-  https_traffic_only_enabled      = true
-  shared_access_key_enabled       = true
-  allow_nested_items_to_be_public = false
-
-  network_rules {
-    default_action             = "Deny"
-    bypass                     = ["AzureServices"]
-    virtual_network_subnet_ids = [azurerm_subnet.installer.id]
-  }
-
-  tags = local.common_tags
-}
-
-resource "azurerm_role_assignment" "installer_storage" {
-  scope                = azurerm_storage_account.installer.id
-  role_definition_name = "Storage File Data Privileged Contributor"
-  principal_id         = azurerm_user_assigned_identity.installer.principal_id
-  principal_type       = "ServicePrincipal"
-}

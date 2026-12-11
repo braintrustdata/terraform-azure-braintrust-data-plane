@@ -190,15 +190,10 @@ locals {
   #   services        10.175.0.0/21   (modules/vnet)
   #   private-endpt   10.175.8.0/26   (modules/vnet)
   #   private-link    10.175.8.64/26  (modules/vnet)
-  #   sandbox install 10.175.9.0/27
   #   sandbox nodes   10.175.12.0/22
   sandbox_nodes_subnet_cidr = try(coalesce(
     var.sandbox_service_nodes_subnet_cidr,
     local.sandbox_managed_vnet ? cidrsubnet(var.vnet_address_space_cidr, 2, 3) : null,
-  ), null)
-  sandbox_installer_subnet_cidr = try(coalesce(
-    var.sandbox_service_installer_subnet_cidr,
-    local.sandbox_managed_vnet ? cidrsubnet(var.vnet_address_space_cidr, 7, 72) : null,
   ), null)
   sandbox_loop_egress_gateway_ip = try(coalesce(
     var.sandbox_service_loop_egress_gateway_ip,
@@ -249,6 +244,12 @@ module "sandbox_service" {
   source = "./modules/sandbox-service"
   count  = var.create_sandbox_service ? 1 : 0
 
+  # The installer Job runs on the sandbox cluster. Configure this provider from
+  # the sandbox_service_kubernetes output.
+  providers = {
+    kubernetes = kubernetes.sandbox_service
+  }
+
   deployment_name     = var.deployment_name
   version_tag         = var.sandbox_service_version_tag
   location            = var.location
@@ -259,7 +260,6 @@ module "sandbox_service" {
   vnet_name                = local.sandbox_vnet_name
   vnet_resource_group_name = local.sandbox_vnet_resource_group
   nodes_subnet_cidr        = local.sandbox_nodes_subnet_cidr
-  installer_subnet_cidr    = local.sandbox_installer_subnet_cidr
   data_plane_subnet_cidrs  = [local.sandbox_services_subnet_cidr]
 
   private_endpoint_subnet_id   = local.private_endpoint_subnet_id
@@ -276,6 +276,8 @@ module "sandbox_service" {
   brainstore_license_key_secret_id = azurerm_key_vault_secret.brainstore_license_key.resource_versionless_id
   loop_runtime_principal_id        = local.sandbox_loop_runtime_principal_id
   operator_principal_ids           = var.sandbox_service_operator_principal_ids
+  api_authorized_ip_ranges         = var.sandbox_service_api_authorized_ip_ranges
+  grant_terraform_cluster_admin    = var.sandbox_service_grant_terraform_cluster_admin
 
   custom_tags = var.custom_tags
 }

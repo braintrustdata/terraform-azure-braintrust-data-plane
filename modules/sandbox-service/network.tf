@@ -5,56 +5,6 @@ resource "azurerm_subnet" "nodes" {
   resource_group_name  = local.vnet_resource_group_name
   virtual_network_name = var.vnet_name
   address_prefixes     = [var.nodes_subnet_cidr]
-  # The private Kubernetes API endpoint lives here; enable NSG enforcement on it.
-  private_endpoint_network_policies = "Enabled"
-}
-
-# Azure deployment scripts run the installer as a container group here.
-resource "azurerm_subnet" "installer" {
-  name                 = "${local.name_prefix}-sandbox-installer"
-  resource_group_name  = local.vnet_resource_group_name
-  virtual_network_name = var.vnet_name
-  address_prefixes     = [var.installer_subnet_cidr]
-  service_endpoints    = ["Microsoft.Storage"]
-  # Container groups in a VNet reach the internet only through a NAT gateway.
-  default_outbound_access_enabled = false
-
-  delegation {
-    name = "container-instances"
-    service_delegation {
-      name    = "Microsoft.ContainerInstance/containerGroups"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
-    }
-  }
-}
-
-# The installer reaches Entra ID, the Azure CLI image registry, Helm, and the
-# release chart through this NAT gateway.
-resource "azurerm_public_ip" "installer_nat" {
-  name                = "${local.name_prefix}-sandbox-installer-nat"
-  location            = var.location
-  resource_group_name = var.resource_group_name
-  allocation_method   = "Static"
-  sku                 = "Standard"
-  tags                = local.common_tags
-}
-
-resource "azurerm_nat_gateway" "installer" {
-  name                = "${local.name_prefix}-sandbox-installer"
-  location            = var.location
-  resource_group_name = var.resource_group_name
-  sku_name            = "Standard"
-  tags                = local.common_tags
-}
-
-resource "azurerm_nat_gateway_public_ip_association" "installer" {
-  nat_gateway_id       = azurerm_nat_gateway.installer.id
-  public_ip_address_id = azurerm_public_ip.installer_nat.id
-}
-
-resource "azurerm_subnet_nat_gateway_association" "installer" {
-  subnet_id      = azurerm_subnet.installer.id
-  nat_gateway_id = azurerm_nat_gateway.installer.id
 }
 
 # Application security groups play the role of the AWS system/worker
@@ -126,18 +76,6 @@ resource "azurerm_network_security_group" "sandbox" {
   }
 
   security_rule {
-    name                       = "AllowKubernetesApi"
-    priority                   = 120
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    destination_port_range     = "443"
-    source_address_prefixes    = concat(local.cluster_cidrs, [var.installer_subnet_cidr])
-    destination_address_prefix = var.nodes_subnet_cidr
-  }
-
-  security_rule {
     name                         = "AllowClusterInternal"
     priority                     = 130
     direction                    = "Inbound"
@@ -186,18 +124,6 @@ resource "azurerm_network_security_group" "sandbox" {
     destination_address_prefixes = local.cluster_cidrs
   }
 
-  security_rule {
-    name                       = "AllowInstallerToKubernetesApi"
-    priority                   = 115
-    direction                  = "Outbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    destination_port_range     = "443"
-    source_address_prefix      = var.installer_subnet_cidr
-    destination_address_prefix = var.nodes_subnet_cidr
-  }
-
   # Key Vault and checkpoint storage private endpoints.
   security_rule {
     name                       = "AllowPrivateEndpoints"
@@ -207,12 +133,12 @@ resource "azurerm_network_security_group" "sandbox" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "443"
-    source_address_prefixes    = concat(local.cluster_cidrs, [var.installer_subnet_cidr])
+    source_address_prefixes    = local.cluster_cidrs
     destination_address_prefix = var.private_endpoint_subnet_cidr
   }
 
-  # Image registries (MCR, public ECR for guests), Entra ID, ARM, get.helm.sh,
-  # the chart bucket and the installer storage account.
+  # Image registries (MCR, public ECR for guests), Entra ID, the Kubernetes API
+  # server, get.helm.sh and the chart bucket.
   security_rule {
     name                       = "AllowPublicInternet"
     priority                   = 130
@@ -240,11 +166,6 @@ resource "azurerm_network_security_group" "sandbox" {
 
 resource "azurerm_subnet_network_security_group_association" "nodes" {
   subnet_id                 = azurerm_subnet.nodes.id
-  network_security_group_id = azurerm_network_security_group.sandbox.id
-}
-
-resource "azurerm_subnet_network_security_group_association" "installer" {
-  subnet_id                 = azurerm_subnet.installer.id
   network_security_group_id = azurerm_network_security_group.sandbox.id
 }
 
