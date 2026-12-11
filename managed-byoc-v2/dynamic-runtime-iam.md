@@ -1,4 +1,4 @@
-# Dynamic runtime IAM: native Azure implementation and open security gate
+# Dynamic runtime IAM: native Azure implementation and accepted workload IAM tradeoff
 
 [Back to overview](README.md) · [Deployment contract](deployment.md) · [Validation record](validation.md)
 
@@ -16,12 +16,14 @@ verified. The
 baseline keeps runtime delegation disabled. When enabled, bootstrap installs
 role authoring, conditioned assignments, workload data/AKS roles, and native
 role-content Policy at each enrolled group. No controller has been restored.
-This is not security acceptance of the remaining workload authority or proof
-of protected-scope containment. A December 11 sandbox pass confirmed transitive
-RBAC Administrator escalation **inside an enrolled group** via an externally
-authored privileged role; tested bootstrap and unrelated-group paths were denied.
-The full gate and customer acceptance remain open. See the
-[functional ledger](functional-qualification.md) and [security gate](security-gate.md).
+**December 11 MVP decision:** Alex accepted the measured workload IAM tradeoff.
+The completed Deployment-only sandbox pass confirmed transitive RBAC
+Administrator escalation **inside an enrolled group** via an externally authored
+privileged role; tested bootstrap and unrelated-group paths were denied. The
+blocked-role list is an additional guardrail, with no general permission ceiling
+inside an enrolled group. See the [accepted decision and Microsoft reference](security-gate.md#accepted-mvp-workload-iam-tradeoff)
+and [functional ledger](functional-qualification.md). Customer approval, human
+access, and remaining credential-lifecycle qualifications are separate.
 
 ## Requirements and scope
 
@@ -46,7 +48,7 @@ The full gate and customer acceptance remain open. See the
 | --- | --- | --- |
 | Environment | Customer-selected workload groups created or referenced by each regional bootstrap; dedicated subscription optional | Deployment receives no subscription-wide group-creation or Owner grant. Shared networks, identities, or services need explicit exceptions and review. |
 | Deployment identity and trust | User-assigned identity and exact AWS federation in the bootstrap group, outside workload management scope | Test direct and transitive identity/trust changes. An operation ID is audit context, not a separate permission limit. |
-| Infrastructure and runtime IAM | Required infrastructure operations plus role-definition and role-assignment management granted at the workload group | Treat the machine as a privileged workload administrator. Role authoring must not let it change definitions usable outside that scope. The opt-in grants now exist; their protected-scope boundary awaits security qualification. |
+| Infrastructure and runtime IAM | Required infrastructure operations plus role-definition and role-assignment management granted at the workload group | Treat the machine as a privileged workload administrator. Role authoring must not let it change definitions usable outside that scope. The opt-in grants now exist; sampled direct and transitive protected-scope tests were denied as recorded in the security gate. |
 | Runtime assignments | Native assignment conditions restrict direct recipients to service principals, exclude known protected identities, and block known privileged role IDs where useful | Role IDs identify definitions, not their current permissions. A blocklist is additional protection, not a complete ceiling for dynamic roles; conditions on Deployment do not automatically constrain another identity. |
 | Role-definition guardrails | Bootstrap-owned Policy restricts unsafe runtime-role contents; evaluate parent-scope assignment and protected exemption authority | Preserve the successful native Policy findings, but qualify targeting, API paths, existing definitions, and tamper resistance. A workload-group Policy can be editable after workload Owner elevation; the lab placement is not a final design. |
 | Protected delegation definitions | If custom bootstrap roles are needed, protect their definitions using assignable scopes requiring bootstrap authority | Test edits that remove protected assignable scopes, deletion, and alternate endpoints. A workload-scoped assignment is still a workload resource and may be mutable after elevation. |
@@ -78,10 +80,11 @@ and [deny-assignment availability](https://learn.microsoft.com/en-us/azure/role-
 | Reach subscription, unrelated groups, protected bootstrap identity/trust, directory administration, or bootstrap state | Intended to remain outside the delegated boundary. Any unexpected path is an isolation failure to resolve, not a workload privilege to accept. The explicitly granted workload state-container access is an exception, not bootstrap-state access. |
 
 The proposed customer contract is privileged automated administration within
-the agreed workload scope, plus explicit state access. It does not promise
-that automation can never acquire more IAM authority inside that scope. Whether
-the measured residual authority is acceptable is the next decision. No customer
-acceptance is implied by this proposal or by the CSP limitation.
+the agreed workload scope, plus explicit state access. Alex accepted the measured
+additional IAM authority inside enrolled groups for the MVP on December 11.
+Microsoft documents the [custom-role gap in role-ID exclusions](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles).
+Protected bootstrap resources and unapproved groups remain outside this accepted
+authority. Customer approval is separate from this MVP design decision.
 
 If a required MVP guarantee cannot be met with this native design, surface that
 conflict as an MVP scope or trust decision. Do not silently introduce either a
@@ -92,15 +95,13 @@ custom controller or customer-managed runtime IAM as a fallback.
 1. Complete the positive infrastructure/application lifecycle, enrollment,
    state/evidence, renewal/recovery and packaging checks. Record compatibility
    failures and upstream Loop limitations separately from IAM authorization.
-2. **Deferred security gate:** after the user starts the cybersecurity stage,
-   repeat direct and transitive probes against existing privileged roles,
-   definition writes and assignable scopes, grant/Policy/exemption mutation,
-   protected bootstrap resources and unapproved groups. Exercise every usable
-   definition endpoint and identities Deployment can control.
-3. Record additional IAM authority inside enrolled groups and any route to
-   alternate human access. Assess the result against the MVP's native trust
-   contract. Do not infer approval isolation or containment from functional
-   success or historical tests of a different grant model.
+2. **Deployment-only sandbox gate complete:** direct and sampled transitive
+   checks are recorded in the [security gate](security-gate.md). Repeat affected
+   checks when grants, guardrails, APIs, or the operation set change; the sampled
+   results are not exhaustive proof of containment.
+3. The additional IAM authority inside enrolled groups is accepted for the MVP.
+   Alternate human access remains a separate qualification. Do not infer human
+   approval isolation from Deployment's direct recipient restrictions.
 4. Qualify actual Observer/Diagnostics profiles and PIM separately. Human
    requests cap at two hours; issued credentials and existing sessions require
    separate cutoff measurements. Full Azure token expiry/provider/backend

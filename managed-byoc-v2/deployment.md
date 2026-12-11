@@ -2,13 +2,13 @@
 
 [Back to overview](README.md#start-here)
 
-**Status, December 10, 2026: opt-in native implementation under functional qualification; security acceptance deferred.**
+**Status, December 11, 2026: functional and Deployment-only sandbox security passes complete; workload IAM tradeoff accepted for the MVP.**
 The assignment-controller experiment is discontinued and removed. Bootstrap now
 supports multiple customer-enrolled workload groups and an optional native
 Deployment package for dynamic role authoring, conditioned role assignments,
 workload data operations, and AKS administration. It remains disabled by default.
-See the [functional qualification ledger](functional-qualification.md) for current
-live results and blockers; historical results do not qualify this implementation.
+See the [functional qualification ledger](functional-qualification.md) and
+[security gate](security-gate.md) for live results and remaining qualifications.
 
 The MVP uses Azure's native scopes, RBAC conditions, Policy, and federation.
 Braintrust's deployment workflow manages dynamic runtime IAM. Customer-managed
@@ -31,7 +31,7 @@ creates or references customer-selected workload groups through the
 separate state/evidence container pair. Adding another group requires a customer
 bootstrap update; Deployment has no subscription-wide group-creation grant.
 A dedicated subscription is optional. Other co-located resources are outside
-the intended delegation, subject to the deferred containment tests.
+the intended delegation; sampled direct and transitive tests denied access there.
 
 Deployment identity/trust, protected definitions and storage configuration sit
 in the bootstrap group. Deployment deliberately has container-scoped workload
@@ -83,16 +83,23 @@ The earlier test showed that Deployment could edit an allowed runtime role and
 use its identity to grant RBAC Administrator back to Deployment in the workload
 group. Native Policy later blocked the tested unsafe edits, but role-assignment
 conditions check role IDs and recipients rather than permission contents. An
-existing privileged role remains a separate path to evaluate. `NotActions` is
-not a deny overriding other grants. See [delegation attributes](https://learn.microsoft.com/en-us/azure/role-based-access-control/conditions-authorization-actions-attributes)
+existing privileged custom role enabled the confirmed transitive grant in the
+December 11 sandbox pass. `NotActions` is not a deny overriding other grants.
+See [delegation attributes](https://learn.microsoft.com/en-us/azure/role-based-access-control/conditions-authorization-actions-attributes)
 and [role-definition semantics](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions#notactions).
 
-The proposal therefore treats Deployment as a privileged workload administrator.
-Additional IAM authority inside that group is a residual exposure to measure
-and assess, not an accepted outcome or a universally prevented operation.
-Subscription, directory, unrelated groups, protected bootstrap identity/trust,
-and bootstrap state remain outside the intended delegation. That containment
-needs direct and transitive tests with the strongest effective workload identity.
+The MVP treats Deployment as a privileged workload administrator. On December
+11, 2026, Alex accepted the measured additional IAM authority inside enrolled
+groups. Microsoft documents the [custom-role gap in blocked-role conditions](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles):
+excluding known role IDs does not reject another role with equivalent IAM
+permissions. The tested path required an administrator-created privileged custom
+role assignable within the group; Deployment's own unsafe role edit was denied.
+
+Subscription administration, directory administration, unrelated groups,
+protected bootstrap identity/trust, and bootstrap state remain outside the
+intended delegation. The [Deployment security gate](security-gate.md) records the
+tested direct and transitive denials and the limits of that evidence. The
+accepted tradeoff provides no general IAM ceiling inside an enrolled group.
 
 Bootstrap-owned role definitions and identity objects must not be confused with
 assignments at the workload group. Elevated workload authority may remove or
@@ -107,16 +114,17 @@ records the tradeoffs and next gates. A conflict with a required MVP guarantee
 must be raised explicitly; neither a custom controller nor customer-managed
 runtime IAM is an implicit fallback.
 
-## Functional checks and deferred security qualification
+## Functional and security qualification
 
 Use the [baseline example](../examples/byoc-bootstrap/README.md) and
 [native runtime fixture](../examples/byoc-runtime-iam-fixture/README.md).
 The fixture requires `enable_deployment_permissions = true`. Normal dynamic-role
 creation and a harmless edit have passed in the functional sandbox. These are
 positive lifecycle checks, not evidence of denied escalation or scope escape.
-Inert support sentinels are test targets, not actual human profiles. The direct
-and transitive adversarial rows below are deferred by the user until the next
-cybersecurity stage; they must not run as part of normal functional validation.
+Inert support sentinels are test targets, not actual human profiles. The
+Deployment-only adversarial pass is complete; see the [results](security-gate.md).
+The table below describes required evidence across qualification stages. Human
+profiles and remaining credential-lifecycle checks need separate qualification.
 
 | Probe | Required evidence |
 | --- | --- |
@@ -171,7 +179,7 @@ also change the required operation set.
 | MVP direction | Native Azure implementation under qualification; dynamic runtime IAM; no custom controller or customer-managed runtime IAM |
 | Code | Multi-group bootstrap, opt-in native delegation/Policy/data grants, independent state/evidence, and a renewable local executor |
 | Historical live evidence | Original delegation failed escalation acceptance; discarded-controller denials do not qualify the current package |
-| Native workload authority | Functional create/edit/delete lifecycle passed in three groups; direct/transitive containment and residual authority acceptance explicitly deferred |
+| Native workload authority | Functional lifecycle passed in three groups; Deployment-only sandbox gate complete; measured workload IAM tradeoff accepted for the MVP, with sampled protected-scope denials |
 | Credential lifecycle | Live AWS assertion refresh and interrupted Terraform recovery passed; full Azure-token/provider/backend renewal and production adapter remain open |
 | Full substrate/AKS, Helm, Loop | Two full planes and no-change plans passed; AKS user access and first-plane Helm install/upgrade/application readback passed; retirement and access cleanup verified; Loop disabled/unqualified |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; request cap two hours; effective expiry and alternate-grant protection unqualified |

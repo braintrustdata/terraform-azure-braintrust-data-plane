@@ -3,8 +3,10 @@
 [Overview](README.md) · [Deployment contract](deployment.md) · [Native IAM model](dynamic-runtime-iam.md) · [Historical validation](validation.md)
 
 **December 10, 2026: functional qualification and cleanup complete for this set. The main security gate was deferred at this checkpoint.**
-The [December 11 security pass](security-gate.md) has since begun and confirmed
-additional workload IAM authority; security acceptance remains open.
+The [December 11 Deployment-only security pass](security-gate.md) has since
+completed. Its measured workload IAM tradeoff was accepted for the MVP; see the
+[decision and Microsoft reference](security-gate.md#accepted-mvp-workload-iam-tradeoff).
+The remainder of this ledger describes the December 10 checkpoint.
 The user authorized implementation and normal functional checks for bootstrap,
 Deployment, storage/evidence, integration, renewal/recovery and packaging.
 Protected-resource mutation, unapproved-scope denial, transitive escalation and

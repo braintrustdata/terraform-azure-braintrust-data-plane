@@ -5,9 +5,11 @@ reference. The proposed identities, permissions, and access lifecycle require
 implementation and live validation before use. An experimental baseline
 Deployment bootstrap and native runtime-IAM fixture are available for sandbox work.
 Native Deployment permissions are implemented behind an explicit opt-in.
-Functional qualification passed in the sandbox; the first direct/transitive
-security pass confirmed additional workload IAM authority and acceptance remains
-open. Human permission profiles remain design work.
+Functional and Deployment-only security passes are complete in the sandbox.
+The measured additional IAM authority inside enrolled groups is an
+[accepted MVP tradeoff](security-gate.md#accepted-mvp-workload-iam-tradeoff), with
+Microsoft's documented limitation linked there. Human permission profiles and
+remaining credential-lifecycle qualifications remain open.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -120,7 +122,9 @@ expiry limits, and open validation questions.
 - **Workload IAM authority:** native runtime delegation can provide additional
   administration inside the workload group and potentially equivalent human
   access outside the intended Diagnostics workflow. Direct recipient restrictions
-  are not a transitive permission ceiling; this exposure requires assessment.
+  are not a transitive permission ceiling. The measured workload IAM tradeoff is
+  [accepted for the MVP](security-gate.md#accepted-mvp-workload-iam-tradeoff); human
+  approval isolation remains unqualified.
 - **Sensitive Diagnostics:** operational access can read or modify application
   data through logs, configuration, and running workloads.
 - **Independent customer control:** customer administrators retain recovery and
@@ -147,3 +151,4 @@ expiry limits, and open validation questions.
 | 2026-12-09 | Removed the assignment-controller prototype and revised the MVP around native Azure controls. | Runtime roles remain dynamic and Braintrust-managed; customer-managed runtime IAM is outside the MVP. The baseline has no runtime delegation. Assess residual workload IAM/human-grant authority and test protected-scope containment before adding native runtime grants. See the [native proposal](dynamic-runtime-iam.md). |
 | 2026-12-10 | Implemented customer-enrolled groups, native functional Deployment grants, separate state/evidence destinations, and a renewable local executor. | Resumed qualification passed runtime lifecycle in three groups, two full infrastructure/no-change plans, and Helm/application install/upgrade/readback. Both planes and all fixtures were retired; bootstrap/state/evidence and empty groups are retained. Direct/transitive security tests remain explicitly deferred. The [pause checkpoint](checkpoint-2026-12-10.md) is historical. Loop remains an unmerged/unqualified integration dependency. See the [functional record](functional-qualification.md). |
 | 2026-12-11 | Began the native Deployment security gate. | Sampled protected bootstrap and unrelated-group probes were denied. A transitive path through an administrator-created privileged role granted RBAC Administrator to Deployment within an approved group; all test grants were removed. Corrected a User Access Administrator role-ID typo in source and three sandbox conditions; effective denial retest remains open. See the [security gate](security-gate.md). |
+| 2026-12-11 | Completed the Deployment-only sandbox gate and accepted the native workload IAM tradeoff for the MVP. | Sampled direct/transitive protected-scope probes and move validation denied access; corrected built-in role exclusions passed live retesting. Privileged custom-role escalation inside an enrolled group remains accepted workload authority. All test resources/access were removed and bootstrap plan had no changes. See the [decision and Microsoft warning](security-gate.md#accepted-mvp-workload-iam-tradeoff); human access and remaining credential-lifecycle qualifications are separate. |

@@ -1,12 +1,14 @@
 # Regional managed BYOC bootstrap
 
-**Functional preview; security acceptance is open.** The first sandbox
-security pass confirmed additional IAM authority inside an enrolled group. See
-the [security gate](../../managed-byoc-v2/security-gate.md). The customer enrolls
-workload resource groups in a regional bootstrap. Deployment manages runtime IAM
-inside those groups. There is no assignment controller or customer runtime-IAM
-pipeline. The native permission package remains opt-in while security qualification
-and acceptance are open.
+**Functional preview; workload IAM tradeoff accepted for the MVP.** The completed
+Deployment-only sandbox pass confirmed additional IAM authority inside an enrolled
+group and denied the tested protected-scope paths. See the [accepted decision and
+Microsoft warning](../../managed-byoc-v2/security-gate.md#accepted-mvp-workload-iam-tradeoff).
+The customer enrolls workload resource groups in a regional bootstrap. Deployment
+manages runtime IAM inside those groups, with no general permission ceiling
+there. There is no assignment controller or customer runtime-IAM pipeline. The
+native permission package remains opt-in. Customer approval, human access, and
+remaining credential-lifecycle qualifications are separate.
 
 ## Resources and inputs
 
