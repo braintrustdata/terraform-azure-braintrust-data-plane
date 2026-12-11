@@ -36,6 +36,26 @@ and assignments; callers do not maintain a second copy of the permissions. The
 JSON outputs passed to deployment contain identity, scope, and backend
 configuration, not role definitions or credentials.
 
+## Bootstrap state
+
+Before the first bootstrap apply, configure a **durable, customer-managed remote
+Terraform state backend**. The customer chooses the backend and either uses an
+existing state service or provisions the required storage, such as an Azure
+Blob storage account and container. Backend provisioning and configuration are
+the customer's responsibility.
+
+Retain the bootstrap state and its backend configuration for future updates,
+including adding workload groups, changing permissions, and updating identity
+trust. Local state is not a supported customer setup: bootstrap must remain
+maintainable beyond the machine or person that first applied it.
+
+Keep this backend separate from data-plane state and outside Deployment's
+administration and access. Observer and Diagnostics should have no bootstrap
+state access either. The storage created by this module holds data-plane state
+and operation records; it is not the bootstrap's own backend. See the
+[bootstrap example](../../examples/byoc-bootstrap/README.md#bootstrap-state-prerequisite)
+for the configuration prerequisite.
+
 ## Inputs and enrollment
 
 Required inputs are `binding_name`, `location`, `aws_token_issuer`,

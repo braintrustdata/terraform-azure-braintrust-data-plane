@@ -38,8 +38,10 @@ For the operating model and shared responsibilities, see
 1. Review the access model with Braintrust. Select the subscription, region,
    workload groups, deployment storage, and network access required for the
    intended configuration. Confirm service registrations and capacity quotas.
+   Choose and configure a customer-managed remote Terraform backend for bootstrap;
+   provision its storage first if an existing backend is not available.
 2. Run the regional bootstrap using customer administrative credentials and
-   separate customer-controlled Terraform state. It creates the protected
+   its separate remote state backend. It creates the protected
    Deployment identity, federation trust, storage, and initial scoped grants,
    and creates or enrolls the selected workload groups.
 3. Provide the non-secret bootstrap outputs to Braintrust for registration and
@@ -139,9 +141,13 @@ profile needs subscription-wide assignment merely to cover multiple regions.
 | Defines support procedures and the planned human access profiles | Authorizes directory integration and configures applicable customer access and audit policies |
 
 The bootstrap provisions per-plane state and operation-record containers in a
-regional storage account. Its own Terraform state must remain in a separate
-customer-controlled backend outside Deployment's access. Workload state can
-contain credentials and encryption material and must be treated as sensitive.
+regional storage account. Its own Terraform state must remain in a separate,
+durable customer-managed remote backend outside Deployment's administration and
+access. Customers choose and provision that backend and retain the state for
+future bootstrap updates; local state is not a supported customer setup. See
+the [bootstrap state requirements](../modules/byoc-bootstrap/README.md#bootstrap-state).
+Workload state can contain credentials and encryption material and must be
+treated as sensitive.
 
 The current storage profile uses Entra authorization and a public HTTPS endpoint
 with shared-key access disabled. Private connectivity requires its own reviewed

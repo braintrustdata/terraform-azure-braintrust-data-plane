@@ -62,8 +62,11 @@ review when the environment changes.
 ## State and operation records
 
 Bootstrap creates one regional storage account with separate per-plane state
-and operation-record containers. Its own Terraform backend must live elsewhere
-under customer control, outside Deployment's workload access.
+and operation-record containers. Its own state uses a separate durable remote
+backend chosen, provisioned, and controlled by the customer, outside Deployment's
+administration and access. Retain it for future bootstrap updates, including new
+group enrollment and permission changes. Local state is not a supported customer
+setup. See the [bootstrap state requirements](../modules/byoc-bootstrap/README.md#bootstrap-state).
 
 The account uses Entra authorization, disabled shared keys, versioning, and
 30-day Blob/container soft deletion. Its current network profile exposes a

@@ -6,9 +6,29 @@ customer rollout and human-access qualifications remain open. See the
 [qualification record](../../managed-byoc-v2/development/functional-qualification.md).
 
 Run bootstrap as the customer administrator before any Deployment operation.
-Use separate customer-controlled bootstrap state. Configure the exact AWS
-outbound-federation issuer and source role; enable outbound federation in the
-Braintrust source account independently. This example does not manage AWS.
+Configure the exact AWS outbound-federation issuer and source role; enable
+outbound federation in the Braintrust source account independently. This example
+does not manage AWS.
+
+## Bootstrap state prerequisite
+
+Choose and configure a **customer-managed remote Terraform state backend** in
+this Terraform root before running `terraform init`. Use an existing durable
+backend or provision the required state bucket/container first. For Azure Blob,
+the storage account and container must already exist. Backend selection and
+provisioning are left to the customer.
+
+This example leaves backend configuration to you; running it without configuring
+a remote backend uses Terraform's local-state default. **Local state is not a
+supported customer setup.** Preserve the remote state and backend configuration
+so a future administrator can update the same bootstrap when groups,
+permissions, or trust change.
+
+The bootstrap backend must remain separate from the data-plane state containers
+this module creates and outside Deployment's administration and access. See the
+[bootstrap state requirements](../../modules/byoc-bootstrap/README.md#bootstrap-state).
+
+## Configuration and apply
 
 ```hcl
 subscription_id            = "<subscription-guid>"
@@ -51,6 +71,7 @@ Additional optional features, such as Loop deployment scripts, require their
 own prerequisites.
 
 ```bash
+# Configure your customer-managed remote backend in this root first.
 terraform init
 terraform plan -out=bootstrap.tfplan
 terraform apply bootstrap.tfplan
