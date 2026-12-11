@@ -2,9 +2,10 @@
 
 [Permission guide and assignment map](../../../managed-byoc-v2/permissions.md) · [Bootstrap module](../README.md)
 
-These files are the permission sources consumed by the Terraform bootstrap.
-They ship with this submodule; customers do not copy or edit a second set of
-policy documents to install it.
+The files in the table below are consumed by the Terraform bootstrap. They ship
+with this submodule; customers do not copy or edit a second set of policy
+documents to install it. The separate [human review drafts](drafts/human/README.md)
+are not consumed or installed.
 
 | File | Purpose |
 | --- | --- |
@@ -29,3 +30,12 @@ copy of the custom action lists or Policy rule.
 Microsoft built-in roles remain references to their Microsoft-owned definitions.
 Their identities, scopes, and conditions are part of the assignment map; the
 custom JSON files alone are not the complete effective-access reference.
+
+## Human review drafts
+
+The [Observer and Diagnostics permission bodies](drafts/human/README.md) follow
+the same JSON format, with separate Azure management and AKS data permissions.
+They are first-pass review material only. Terraform loads the installed files
+by explicit filename; adding these drafts does not create roles or assignments.
+See the [capability and intended assignment map](../../../managed-byoc-v2/permissions.md#human-profiles-review-drafts)
+for profile composition, scopes, exclusions, and remaining qualification.

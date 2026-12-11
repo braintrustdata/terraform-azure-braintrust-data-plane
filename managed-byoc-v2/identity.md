@@ -53,10 +53,12 @@ Diagnostics for one engineer should not elevate the entire support group.
 Approved support scope should include the enrolled data planes across regions;
 new regions and groups must be covered by their bootstrap configuration.
 
-The workforce lifecycle, group provisioning, exact human permissions, and
-applicable licensing remain under development. Directory integration does not
-itself grant Azure resource or Kubernetes permissions. See the
-[Diagnostics guide](diagnostics.md) for the planned operational lifecycle.
+First-pass [human permission definitions and intended scopes](permissions.md#human-profiles-review-drafts)
+are available for review. Their installation and role qualification, the
+workforce lifecycle, group provisioning, and applicable licensing remain under
+development. Directory integration does not itself grant Azure resource or
+Kubernetes permissions. See the [Diagnostics guide](diagnostics.md) for the
+planned operational lifecycle.
 
 ## Onboarding and authorization
 

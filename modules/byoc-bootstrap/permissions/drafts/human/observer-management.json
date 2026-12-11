@@ -1,0 +1,35 @@
+{
+  "permissions": [
+    {
+      "actions": [
+        "Microsoft.Resources/subscriptions/resourceGroups/read",
+        "Microsoft.Resources/resources/read",
+        "Microsoft.ResourceHealth/AvailabilityStatuses/read",
+        "Microsoft.ResourceHealth/AvailabilityStatuses/current/read",
+        "Microsoft.Insights/MetricDefinitions/Read",
+        "Microsoft.Insights/Metricnamespaces/Read",
+        "Microsoft.Insights/Metrics/Read",
+        "Microsoft.ContainerService/managedClusters/read",
+        "Microsoft.ContainerService/managedClusters/agentPools/read",
+        "Microsoft.DBforPostgreSQL/flexibleServers/read",
+        "Microsoft.DBforPostgreSQL/flexibleServers/databases/read",
+        "Microsoft.Storage/storageAccounts/read",
+        "Microsoft.Storage/storageAccounts/blobServices/read",
+        "Microsoft.KeyVault/vaults/read",
+        "Microsoft.Network/virtualNetworks/read",
+        "Microsoft.Network/virtualNetworks/subnets/read",
+        "Microsoft.Network/networkSecurityGroups/read",
+        "Microsoft.Network/networkSecurityGroups/securityRules/read",
+        "Microsoft.Network/privateEndpoints/read",
+        "Microsoft.Network/privateLinkServices/read",
+        "Microsoft.Network/privateDnsZones/read",
+        "Microsoft.Network/privateDnsZones/virtualNetworkLinks/read",
+        "Microsoft.Cdn/profiles/read",
+        "Microsoft.Cdn/profiles/afdendpoints/read"
+      ],
+      "notActions": [],
+      "dataActions": [],
+      "notDataActions": []
+    }
+  ]
+}

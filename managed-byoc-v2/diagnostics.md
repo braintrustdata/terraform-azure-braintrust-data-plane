@@ -3,8 +3,10 @@
 [Back to overview](README.md#start-here)
 
 **Planned capability:** the Azure bootstrap does not yet install the human
-Observer or Diagnostics profiles or their activation workflow. This guide
-states the intended access model and the limits that require qualification.
+Observer or Diagnostics profiles or their activation workflow. First-pass
+[permission files and intended scopes](permissions.md#human-profiles-review-drafts)
+are available for review; they have not been role-tested. This guide states the
+intended access model and the limits that require qualification.
 
 Diagnostics provides named engineers with temporary operational and
 troubleshooting access. Logs, sensitive configuration, and workload sessions can
@@ -45,10 +47,25 @@ identities and PIM settings alone do not resolve that limit. See
 
 ## Permissions and scope
 
-Diagnostics is intended for defined recovery operations, application logs,
-sensitive configuration, and approved workload sessions. It has no intended
-bootstrap or runtime IAM administration or direct deployment-state grant.
-Exact Azure and Kubernetes permissions still need implementation and validation.
+Diagnostics retains the Observer baseline and adds the [draft service,
+Kubernetes, and log permissions](permissions.md#human-profiles-review-drafts).
+These cover application configuration and events, pod exec, pod deletion,
+Deployment/StatefulSet changes, PostgreSQL restart/parameter changes, and legacy
+Redis force reboot. Workload writes allow creating/changing workloads, not just
+restarting or scaling them. Legacy Redis force reboot can cause data loss.
+
+There is no direct grant to Secrets, service keys, Blob content, deployment
+state, bootstrap administration, or IAM writes. Exec and workload changes can
+still expose or modify customer data and use workload identities. This is not
+a data-blind profile or an independent guarantee against indirect IAM access.
+
+The collected-log draft is limited to resource-context `ContainerLogV2` queries
+for approved AKS clusters, subject to the collection/access prerequisites in
+the permission guide. It includes all namespaces associated with the cluster;
+it does not follow the namespace restriction on Kubernetes operations. AKS
+audit tables and workspace-wide log access are not included. Pod-log command
+mapping, other collection layouts, AKS node-pool changes, and Azure Managed
+Redis recovery remain open before operational qualification.
 
 The planned scope spans enrolled data planes across regions. It does not imply
 access to unrelated customer groups, directory administration, or the protected

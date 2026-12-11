@@ -45,6 +45,11 @@ not a new assertion that the cloud has not changed since completion.
   earlier deferred-acceptance wording. Align these metadata strings during the
   packaging pass; they are not authoritative evidence of the current decision.
 
+First-pass [Observer and Diagnostics definitions](human-permissions.md) now
+exist as review-only JSON with a capability/intended-scope map. Terraform does
+not load them. Human installation, role qualification, federation, activation,
+and expiry remain deferred; this does not expand Deployment's tested scope.
+
 The [permission extraction record](permission-extraction.md) captures the
 permissions-preserving refactor: required local checks passed and the retained
 bootstrap's read-only plans had identical values for all 46 resources, with zero

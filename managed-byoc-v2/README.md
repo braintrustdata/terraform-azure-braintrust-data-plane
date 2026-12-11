@@ -6,8 +6,9 @@ bootstrap is a separate Terraform module distributed in this repository.
 
 **Preview:** Deployment is implemented and has been exercised in a sandbox.
 Customer rollout qualification is still in progress. Observer, Diagnostics,
-and their workforce integration are planned; their descriptions below are the
-intended access model, not installed human permissions.
+and their workforce integration are planned. First-pass [human permission
+definitions](permissions.md#human-profiles-review-drafts) are available for review;
+they are not installed or role-tested.
 
 Braintrust operates the data plane; the customer owns the Azure tenant,
 subscription, bootstrap, deployment state, and audit destinations. The customer
@@ -86,7 +87,8 @@ flowchart TD
 ### Effective access
 
 This table describes the Deployment package when enabled. The human columns are
-planned profiles and require separate implementation and validation.
+review drafts and require separate installation and role validation. See the
+[human capability and scope map](permissions.md#human-profiles-review-drafts).
 
 | Capability | Deployment | Planned Observer | Planned Diagnostics |
 | --- | --- | --- | --- |
@@ -94,7 +96,7 @@ planned profiles and require separate implementation and validation.
 | Infrastructure and application changes | Privileged lifecycle management | No | Defined operational changes |
 | Deployment state | Read/write/delete in designated workload state containers | No | No direct grant |
 | Workload secrets, keys, and Blob data | Broad access within enrolled workload groups | No | Through approved operational paths |
-| AKS application administration | Cluster administration for Terraform/Helm operations | Approved inspection only | Defined troubleshooting and sessions |
+| AKS application administration | Cluster administration for Terraform/Helm operations | Node/namespace metadata and metrics only | Configuration, workload changes, and sessions in approved namespaces |
 | Runtime identities, federation, roles, and grants | Dynamic management within enrolled groups; see IAM limits below | No | No intended IAM administration |
 | Protected bootstrap identity, trust, and storage configuration | No management grant | No intended management grant | No intended management grant |
 | New workload-group enrollment or subscription administration | Customer bootstrap operation | No | No |
@@ -207,3 +209,4 @@ Understand these boundaries:
 | 2026-12-11 | Aligned the customer guides with the AWS managed BYOC documentation. | Ownership, onboarding, effective access, customer controls, and material limits; detailed engineering records are maintained separately. |
 | 2026-12-11 | Published reviewable bootstrap permission files consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment-condition template, and the complete role/scope map, including Microsoft built-in definitions. |
 | 2026-12-11 | Validated fresh regional bootstrap creation with the bundled permission files. | Multiple workload groups were created/enrolled and the bootstrap converged without follow-up changes. Final customer rollout qualification remains separate. |
+| 2026-12-11 | Added first-pass Observer and Diagnostics permission definitions for review. | Profile composition, exact JSON, intended resource/cluster/namespace scopes, operational authority, and gaps; no human roles are installed or role-tested. |

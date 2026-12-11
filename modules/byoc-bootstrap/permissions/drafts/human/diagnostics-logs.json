@@ -1,0 +1,12 @@
+{
+  "permissions": [
+    {
+      "actions": [
+        "Microsoft.Insights/logs/ContainerLogV2/read"
+      ],
+      "notActions": [],
+      "dataActions": [],
+      "notDataActions": []
+    }
+  ]
+}

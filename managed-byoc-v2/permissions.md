@@ -4,8 +4,10 @@
 
 Review the assignment map together with the custom permission files, built-in
 role definitions, and conditions below. The customer-applied Terraform bootstrap
-consumes these files directly and supplies customer-specific identity and scope
-values. Customers do not maintain a separate copy of the permission documents.
+consumes the installed Deployment files directly and supplies customer-specific
+identity and scope values. Customers do not maintain a separate copy of those
+permission documents. The [human profiles](#human-profiles-review-drafts) are
+review drafts and are not consumed by Terraform or installed yet.
 
 ## Deployment assignment map
 
@@ -100,6 +102,108 @@ Provider-specific wildcards remain possible.
 This rule checks definition writes, not the permission contents of an existing
 role during assignment. It is an additional safeguard, not a general ceiling
 on every identity or grant inside a workload group.
+
+## Human profiles (review drafts)
+
+**First-pass definitions, not installed or role-tested.** Observer is the
+standing inspection baseline. Diagnostics retains that baseline and adds
+temporary troubleshooting and recovery access, following the composition of the
+[AWS managed BYOC profiles](https://github.com/braintrustdata/terraform-aws-braintrust-data-plane/tree/main/managed-byoc).
+These files describe permissions; federation, human assignments, activation,
+and expiry remain separate work.
+
+### Capability map
+
+| Capability | Observer | Diagnostics, including Observer |
+| --- | --- | --- |
+| Azure resource inventory, selected platform properties, health, and metrics | Yes, in enrolled workload groups | Same |
+| Kubernetes node/namespace metadata and CPU/memory metrics | Yes, at approved clusters | Same |
+| Pod/controller specifications, ConfigMaps, events, and service routing | No | Read in approved namespaces; these can contain sensitive configuration |
+| Restart or scale application workloads | No | Delete pods; create/update Deployments and StatefulSets in approved namespaces |
+| Interactive workload sessions | No | Pod exec in approved namespaces |
+| PostgreSQL recovery | No | Restart and read/update server parameters on approved servers |
+| Redis service settings | No | Read settings for legacy Redis and Azure Managed Redis |
+| Redis recovery | No | Legacy Redis force reboot only; can cause data loss |
+| Historical application logs | No | `ContainerLogV2` resource-context queries for approved AKS clusters, where collection/access prerequisites are met |
+| Direct Secret, Key Vault secret/key, Blob content, or deployment-state access | No | No direct grant; workload access can reach credentials and customer data |
+| Azure IAM, Kubernetes RBAC, cluster-admin credentials, or bootstrap administration | No | No direct grant |
+| AKS node-pool changes or general infrastructure lifecycle | No | Not included in this draft |
+
+### Permission files and intended assignments
+
+The table is an intended assignment map, not an installed grant map. Repeat the
+approved assignments for enrolled data planes in each region. Covering multiple
+regions does not require a subscription-wide grant. Each row represents a
+separate role with its own assignment scope.
+
+| Profile component | Permission source | Intended assignment scope |
+| --- | --- | --- |
+| Observer: Azure inspection | [observer-management.json](../modules/byoc-bootstrap/permissions/drafts/human/observer-management.json) | Each enrolled workload resource group |
+| Observer: AKS connection and metadata | [observer-kubernetes.json](../modules/byoc-bootstrap/permissions/drafts/human/observer-kubernetes.json) | Each approved AKS cluster |
+| Diagnostics: service settings and recovery | [diagnostics-management.json](../modules/byoc-bootstrap/permissions/drafts/human/diagnostics-management.json) | Individually approved PostgreSQL, Redis, and Front Door resources |
+| Diagnostics: workload troubleshooting | [diagnostics-kubernetes.json](../modules/byoc-bootstrap/permissions/drafts/human/diagnostics-kubernetes.json) | Each approved application namespace under its AKS cluster |
+| Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/drafts/human/diagnostics-logs.json) | Each approved AKS cluster, not the shared Log Analytics workspace |
+
+AKS permission bodies use Azure `dataActions` for Kubernetes resources, in
+addition to management `actions` for retrieving user connection configuration.
+The intended configuration requires Entra-integrated AKS, Azure RBAC for
+Kubernetes authorization, and disabled local accounts. The JSON does not enforce
+those cluster settings. The connection action retrieves user configuration;
+it does not itself grant Kubernetes cluster-admin. See [Microsoft's custom-role
+and namespace-scope guidance](https://learn.microsoft.com/en-us/azure/aks/entra-id-authorization#create-custom-roles-definitions).
+
+Cluster metadata access includes all namespace names and node metadata at the
+approved cluster. Application troubleshooting is intended for explicitly
+approved namespaces; it does not include `kube-system` by default. Infrastructure
+in AKS-managed node groups or shared customer networks needs a separately
+reviewed scope; enrollment of the main workload group does not include it.
+
+### Permission choices and limits
+
+Observer uses enumerated operations rather than generic Reader, Monitoring
+Reader, or a wildcard Kubernetes reader. Broad Azure read permissions can include
+log queries; pod and controller reads can disclose literal environment values
+and workload configuration. Those reads belong to Diagnostics. See [Azure log
+access permissions](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-access#resource-permissions)
+and the [Kubernetes Pod API](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/).
+Resource names, tags, labels, annotations, and metric dimensions can still carry
+customer-supplied text; Observer is not a guarantee that metadata contains no
+sensitive information.
+
+Diagnostics workload writes are broader than restart/scale commands: they allow
+creating or changing Deployments and StatefulSets, including images, environment,
+and service-account selection. Exec and changed workloads can use credentials
+and network paths available to the workload. Namespace assignments and omission
+of direct Secret or RBAC operations do not establish data isolation or prevent
+use of a more privileged workload identity. Pod admission controls and workload
+credentials affect the resulting authority. PostgreSQL parameter changes can
+also affect security, logging, and availability. These are operational powers,
+not a data-blind support profile.
+
+Historical log access uses Microsoft's documented table-specific resource
+permission for `ContainerLogV2`, which Microsoft labels a legacy table-scoping
+method. Its supported replacement needs review before operational use. The draft
+requires a workspace that permits resource-context access, the Analytics table
+plan, and records associated with the approved cluster through `_ResourceId`. It can read
+records from **all namespaces associated with that cluster**; a Kubernetes
+namespace assignment does not filter historical logs. It grants neither
+workspace-wide queries nor AKS audit tables. Shared-cluster log access therefore
+needs an explicit review. See [Microsoft's access-mode requirements](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-access)
+and the [ContainerLogV2 table reference](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/containerlogv2).
+
+Live pod-log commands still need authorization qualification. Legacy
+`ContainerLog` collection, other log backends, custom-resource APIs, Azure
+Managed Redis recovery, and AKS node-pool scaling are not covered by the current
+additions. Node-pool write authority also allows creation and configuration
+changes, so it must not be described as scaling-only. These gaps require review before the profiles are operational.
+
+These files have no bootstrap, directory, IAM-write, state-container, or direct
+service-key grants. Other grants remain additive. The accepted [Deployment
+workload IAM authority](dynamic-runtime-iam.md#human-access-and-customer-governance)
+also remains relevant; these human profiles do not create an independent
+customer-approval boundary. The [Diagnostics guide](diagnostics.md) describes
+the intended two-hour request cap and why it is separate from token/session
+expiry.
 
 ## Review and permission changes
 
