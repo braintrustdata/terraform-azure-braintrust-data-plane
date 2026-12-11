@@ -312,6 +312,13 @@ run "human_profiles_preserve_the_inspection_content_boundary" {
   variables { enable_human_permissions = true }
 
   assert {
+    condition = contains(azurerm_role_definition.human["diagnostics-logs"].permissions[0].actions, "Microsoft.OperationalInsights/workspaces/query/ContainerLogV2/read") && alltrue([
+      for action in azurerm_role_definition.human["diagnostics-logs"].permissions[0].actions : !startswith(lower(action), "microsoft.insights/logs/")
+    ]) && length(azurerm_role_definition.human["diagnostics-logs"].permissions[0].data_actions) == 0
+    error_message = "Collected logs must retain the registered workspace table-query action, not the resource-context action rejected by live role creation."
+  }
+
+  assert {
     condition = alltrue(flatten([for key in ["observer-management", "observer-kubernetes"] : [
       for action in concat(tolist(azurerm_role_definition.human[key].permissions[0].actions), tolist(azurerm_role_definition.human[key].permissions[0].data_actions)) :
       !strcontains(action, "*") && (endswith(lower(action), "/read") || action == "Microsoft.ContainerService/managedClusters/listClusterUserCredential/action")

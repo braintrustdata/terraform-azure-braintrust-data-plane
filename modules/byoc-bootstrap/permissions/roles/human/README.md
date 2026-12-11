@@ -3,8 +3,8 @@
 [Capabilities and assignment map](../../../../../managed-byoc-v2/permissions.md#human-profiles)
 
 Terraform consumes these permission bodies when
-`enable_human_permissions=true`. They are review-stage definitions; live human
-authorization has not been qualified.
+`enable_human_permissions=true`. Role creation and a group-bound Observer test
+principal have a limited sandbox pass; named human access remains unqualified.
 
 Observer combines `observer-management.json` and `observer-kubernetes.json`.
 When `observer_groups` supplies existing customer-tenant Entra group object IDs,
@@ -13,7 +13,9 @@ resource group. An empty map creates definitions without granting human access.
 
 Diagnostics retains Observer and adds `diagnostics-management.json`,
 `diagnostics-kubernetes.json`, and, where the log prerequisites are met,
-`diagnostics-logs.json`. Bootstrap creates their definitions and exposes their
+`diagnostics-logs.json`. The log role is scoped to the `ContainerLogV2` table
+in an approved dedicated Log Analytics workspace; it is not an AKS resource-log
+or namespace-filtered grant. Bootstrap creates definitions and exposes their
 IDs, but creates no Diagnostics assignments. Temporary activation, expiry, and
 workforce integration remain separate work.
 

@@ -2,7 +2,16 @@
 
 [Maintainer records](README.md) · [Customer permission guide](../permissions.md#human-profiles)
 
-## Current implementation, December 11, 2026
+## Current status, December 11, 2026
+
+The [routine Observer pass](observer-routine.md) created/read back all five
+definitions after correcting the rejected log action to workspace table-query
+permissions. Group-only ARM/AKS reads and expected denials passed, and all test
+access/resources were removed. The live record supersedes the role-creation and
+log-action assumptions in the earlier checkpoints below. Named human sign-in,
+Diagnostics execution/log access and security escalation probes remain separate.
+
+## Bootstrap wiring checkpoint, 9984c20
 
 Bootstrap now consumes five canonical human JSON bodies under
 `modules/byoc-bootstrap/permissions/roles/human/`. Independent opt-in

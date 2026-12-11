@@ -2,7 +2,9 @@
   "permissions": [
     {
       "actions": [
-        "Microsoft.Insights/logs/ContainerLogV2/read"
+        "Microsoft.OperationalInsights/workspaces/read",
+        "Microsoft.OperationalInsights/workspaces/query/read",
+        "Microsoft.OperationalInsights/workspaces/query/ContainerLogV2/read"
       ],
       "notActions": [],
       "dataActions": [],

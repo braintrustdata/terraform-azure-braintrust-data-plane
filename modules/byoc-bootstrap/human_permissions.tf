@@ -19,7 +19,7 @@ locals {
       permissions = jsondecode(file("${path.module}/permissions/roles/human/diagnostics-kubernetes.json")).permissions
     }
     diagnostics-logs = {
-      description = "Temporary resource-context ContainerLogV2 reads; assignments require a separate activation workflow."
+      description = "Temporary ContainerLogV2 table reads in an approved Log Analytics workspace; activation is separate."
       permissions = jsondecode(file("${path.module}/permissions/roles/human/diagnostics-logs.json")).permissions
     }
   }

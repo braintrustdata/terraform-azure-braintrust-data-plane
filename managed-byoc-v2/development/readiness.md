@@ -46,10 +46,13 @@ not a new assertion that the cloud has not changed since completion.
   packaging pass; they are not authoritative evidence of the current decision.
 
 The [reviewed Observer and Diagnostics definitions](human-permissions.md) are
-now wired into a separate bootstrap opt-in. Five JSON-backed definitions and
-optional enrolled-group Observer bindings have local configuration checks.
-Diagnostics assignments, live human-role qualification, federation, activation,
-and expiry remain deferred; this does not expand Deployment's live-tested scope.
+now wired into a separate bootstrap opt-in. The [routine Observer pass](observer-routine.md)
+created/read back all five corrected definitions and exercised group-only ARM,
+AKS, metrics and expected denials using a disposable service principal. The
+collected-log role now uses workspace table query permissions after Azure
+rejected the earlier resource-log action. Named human sign-in, Diagnostics
+operations/log queries, activation/expiry, and escalation tests remain deferred;
+this does not expand Deployment's live-tested scope.
 
 The [permission extraction record](permission-extraction.md) captures the
 permissions-preserving refactor: required local checks passed and the retained

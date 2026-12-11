@@ -44,8 +44,11 @@ and optional Observer assignment identifiers.
 Provider registrations are an administrator prerequisite, not a subscription
 grant to Deployment. The main functional module uses Resources, Authorization,
 ManagedIdentity, Storage, Network, Compute, ContainerService,
-KubernetesConfiguration, KeyVault, Cache, and DBforPostgreSQL. Additional optional
-features, such as Loop deployment scripts, require their own prerequisites.
+KubernetesConfiguration, KeyVault, Cache, and DBforPostgreSQL. Human inspection
+also requires Insights and ResourceHealth registrations. These are customer
+administrator prerequisites, not new grants to Observer or Deployment.
+Additional optional features, such as Loop deployment scripts, require their
+own prerequisites.
 
 ```bash
 terraform init

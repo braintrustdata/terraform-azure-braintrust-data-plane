@@ -91,6 +91,10 @@ human package is disabled is rejected.
 Bootstrap runs before AKS: no cluster IDs or namespace inventory is required for
 these Observer bindings. Cluster use still requires Entra integration, Azure
 RBAC authorization, disabled local accounts, and the appropriate network path.
+These AKS prerequisites apply to every current/future cluster in an enrolled
+group; a non-Entra cluster must not be exposed through group-level Observer
+credential retrieval. `Microsoft.ResourceHealth` and `Microsoft.Insights`
+registration are customer-administrator prerequisites for inspection.
 Observer does not include pod specifications, ConfigMaps, logs, or exec. See the
 [capability/scope map](../../managed-byoc-v2/permissions.md#human-profiles) for the
 included metadata and limits.
@@ -99,13 +103,17 @@ Diagnostics gets **definitions only**. This module accepts no Diagnostics
 principal and installs no permanent Diagnostics grant. The future temporary
 activation workflow must enforce the approved resource/namespace scopes,
 authorization, the two-hour maximum request, and grant removal. JSON and
-ordinary role definitions do not implement expiry.
+ordinary role definitions do not implement expiry. The log role targets the
+`ContainerLogV2` table in an approved dedicated Log Analytics workspace; it grants
+no AKS resource-context or namespace-based log isolation. Shared-workspace
+filtering remains separate qualification.
 
 All human definitions retain the bootstrap group in their assignable scopes;
 no human assignment is made there. Deployment's direct assignment condition
 excludes those role IDs when enabled. The accepted indirect workload IAM limit
-still applies. Live creation, effective access, and expiry require separate
-qualification before operational use.
+still applies. Role creation and group-bound Observer permissions have a limited
+sandbox pass. Named human sign-in, Diagnostics operations/log queries, activation,
+and expiry require separate qualification before operational use.
 
 ## Outputs and deployment
 

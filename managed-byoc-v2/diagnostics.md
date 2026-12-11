@@ -59,13 +59,14 @@ state, bootstrap administration, or IAM writes. Exec and workload changes can
 still expose or modify customer data and use workload identities. This is not
 a data-blind profile or an independent guarantee against indirect IAM access.
 
-The collected-log definition is limited to resource-context `ContainerLogV2` queries
-for approved AKS clusters, subject to the collection/access prerequisites in
-the permission guide. It includes all namespaces associated with the cluster;
-it does not follow the namespace restriction on Kubernetes operations. AKS
-audit tables and workspace-wide log access are not included. Pod-log command
-mapping, other collection layouts, AKS node-pool changes, and Azure Managed
-Redis recovery remain open before operational qualification.
+The collected-log definition permits `ContainerLogV2` table queries in an
+approved dedicated Log Analytics workspace inside enrolled scopes. It covers
+all records in that table, potentially from multiple clusters and namespaces;
+Kubernetes namespace restrictions do not filter those logs. Effective log access
+and shared-workspace isolation remain unqualified. It includes no audit-table
+grant or all-table wildcard. Pod-log command mapping for Diagnostics, other log
+layouts, AKS node-pool changes, and Azure Managed Redis recovery also remain open.
+See the [log permission scope and limits](permissions.md#permission-choices-and-limits).
 
 The planned scope spans enrolled data planes across regions. It does not imply
 access to unrelated customer groups, directory administration, or the protected

@@ -12,7 +12,8 @@ ownership are described in the [access model](../README.md),
 | [Deployment readiness](readiness.md) | Current assessment, packaging differences, dependencies, and repeat qualifications |
 | [Fresh bootstrap provisioning](bootstrap-provisioning.md) | Fresh JSON-backed create, readback, convergence, and cleanup |
 | [Permission extraction](permission-extraction.md) | JSON/template refactor and read-only plan equivalence |
-| [Human permissions and bootstrap wiring](human-permissions.md) | Review decisions, opt-in definitions/Observer bindings, local checks, and deferred live qualification |
+| [Human permissions and bootstrap wiring](human-permissions.md) | Review decisions, opt-in definitions/Observer bindings, local checks, and deferred qualification |
+| [Routine Observer live pass](observer-routine.md) | Role-creation correction, group-only reads/denials, provider prerequisite, scope limits, and cleanup |
 | [Deployment security gate](security-gate.md) | December 11 direct/transitive results, accepted tradeoff, limits, and cleanup |
 | [Functional qualification](functional-qualification.md) | December 10–11 infrastructure, Helm/application, state/recovery, and retirement evidence |
 | [Historical validation](validation.md) | Earlier fixtures, failures, and discarded controller experiment |

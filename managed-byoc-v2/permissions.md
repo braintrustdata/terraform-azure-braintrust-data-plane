@@ -105,7 +105,7 @@ on every identity or grant inside a workload group.
 
 ## Human profiles
 
-**Opt-in implementation; live human authorization is not yet qualified.**
+**Opt-in implementation; named human access is not yet qualified.**
 `enable_human_permissions=true` creates five custom role definitions. Supplying
 `observer_groups` also creates standing Observer assignments for existing
 customer-tenant Entra groups; an empty map creates definitions only. Bootstrap
@@ -130,7 +130,7 @@ to review the installation choices.
 | PostgreSQL recovery | No | Restart and read/update server parameters on approved servers |
 | Redis service settings | No | Read legacy Redis and Azure Managed Redis settings |
 | Redis recovery | No | Legacy Redis force reboot only; can cause data loss |
-| Historical application logs | No | Resource-context `ContainerLogV2` queries for approved AKS clusters, subject to collection/access prerequisites |
+| Historical application logs | No | `ContainerLogV2` table queries in an approved dedicated Log Analytics workspace; effective access remains unqualified |
 | Direct Secret, Key Vault secret/key, Blob content, or deployment-state access | No | No direct grant; workload access can reach credentials and customer data |
 | Azure IAM, Kubernetes RBAC, cluster-admin credentials, or bootstrap administration | No | No direct grant |
 | AKS node-pool changes or general infrastructure lifecycle | No | Excluded from the current definitions |
@@ -147,7 +147,7 @@ each regional bootstrap to cover enrolled data planes across regions.
 | Observer: AKS connection and metadata | [observer-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/observer-kubernetes.json) | Every enrolled workload group, inherited by its AKS clusters | Standing assignment to each supplied Observer group |
 | Diagnostics: service settings and recovery | [diagnostics-management.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-management.json) | Intended activation scope: individually approved PostgreSQL, Redis, and Front Door resources | Definition only |
 | Diagnostics: workload troubleshooting | [diagnostics-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-kubernetes.json) | Intended activation scope: approved application namespaces under an AKS cluster | Definition only |
-| Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-logs.json) | Intended activation scope: approved AKS cluster, not a shared Log Analytics workspace | Definition only |
+| Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-logs.json) | Intended activation scope: approved dedicated Log Analytics workspace inside an enrolled group; shared-workspace isolation is unqualified | Definition only |
 
 Observer's group-level assignments cover current and future matching resources,
 including every AKS cluster created later in an enrolled group. Bootstrap can
@@ -181,11 +181,20 @@ Names, tags, labels, annotations, and metric dimensions can still carry
 customer-supplied text. Observer does not guarantee metadata is free of sensitive
 information.
 
-The AKS components require Entra integration, Azure RBAC for Kubernetes
+The AKS prerequisites must hold for **every cluster in an enrolled group**,
+including future clusters: Entra integration, Azure RBAC for Kubernetes
 authorization, and disabled local accounts. Permission definitions do not
-configure these cluster settings or network access. The connection action
-retrieves user configuration; it does not itself grant cluster-admin. See
-[Microsoft's custom-role guidance](https://learn.microsoft.com/en-us/azure/aks/entra-id-authorization#create-custom-roles-definitions).
+enforce those settings or provide network access. On compatible clusters the
+connection action returns configuration that requires Entra authentication.
+On a non-Entra cluster, Microsoft documents that cluster-user credentials have
+the same effect as cluster-admin credentials. Such clusters must not be exposed
+through these group-level Observer assignments. See [Microsoft's kubeconfig
+access guidance](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access).
+
+Health and metrics inspection also require the applicable service providers,
+including `Microsoft.ResourceHealth` and `Microsoft.Insights`, to be registered
+by the customer administrator. Provider registration is outside Observer's
+delegated scope.
 
 Diagnostics workload writes allow creating/changing Deployments and StatefulSets,
 including images, environment, and service-account selection. These permissions
@@ -196,15 +205,20 @@ workload identity. Admission controls and workload credentials affect resulting
 authority. PostgreSQL parameter changes can affect security, logging, and
 availability.
 
-Collected-log access uses Microsoft's documented table-specific resource
-permission for `ContainerLogV2`, labeled a legacy method. Live compatibility
-and the supported replacement still require review. It needs resource-context
-access, the Analytics table plan, and `_ResourceId` association with the cluster.
-It can include **all namespaces logged against that cluster**; a Kubernetes
-namespace assignment does not filter these logs. The role grants no
-workspace-wide queries or AKS audit-table access. See [Microsoft's access-mode
-requirements](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-access)
-and [ContainerLogV2](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/containerlogv2).
+The collected-log definition uses registered workspace permissions: workspace
+metadata, query execution, and the specific `ContainerLogV2` table read. This is
+Microsoft's legacy table-access method. Bootstrap creates the definition only;
+log query behavior has not been qualified. See [Microsoft's table-access
+guidance](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-table-access#configure-table-level-access-legacy-method).
+
+An eventual assignment would cover **all records in that workspace's
+`ContainerLogV2` table**, including every cluster and namespace sending logs
+there. A Kubernetes namespace assignment does not filter them. Use only an
+approved dedicated workload log workspace inside enrolled scopes; shared
+workspaces need separately qualified isolation. The definition grants no
+all-table wildcard, audit-table read, or collection/export administration.
+Do not treat this as a resource-scoped AKS log grant or independently enforced
+row filtering.
 
 Live pod-log commands, legacy `ContainerLog`, other log backends, custom-resource
 APIs, Managed Redis recovery, and node-pool scaling still need permission review

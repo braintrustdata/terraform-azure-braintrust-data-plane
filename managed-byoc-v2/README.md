@@ -8,8 +8,9 @@ bootstrap is a separate Terraform module distributed in this repository.
 Customer rollout qualification is still in progress. Observer/Diagnostics
 definitions and optional standing Observer group assignments are available
 through a separate opt-in. Live human authorization, workforce integration,
-and Diagnostics activation/expiry remain unqualified. See the [human permission
-map](permissions.md#human-profiles).
+and Diagnostics activation/expiry remain unqualified. Observer's permission
+definitions and group delivery have a limited sandbox test-principal pass.
+See the [human permission map](permissions.md#human-profiles).
 
 Braintrust operates the data plane; the customer owns the Azure tenant,
 subscription, bootstrap, deployment state, and audit destinations. The customer
@@ -215,3 +216,4 @@ Understand these boundaries:
 | 2026-12-11 | Validated fresh regional bootstrap creation with the bundled permission files. | Multiple workload groups were created/enrolled and the bootstrap converged without follow-up changes. Final customer rollout qualification remains separate. |
 | 2026-12-11 | Added first-pass Observer and Diagnostics permission definitions for review. | Profile composition, exact JSON, intended resource/cluster/namespace scopes, operational authority, and gaps; no human roles are installed or role-tested. |
 | 2026-12-11 | Wired the reviewed human permission files into an independent bootstrap opt-in. | Five definitions, optional standing Observer group bindings across enrolled groups, named-role delegation exclusions, and definition-only Diagnostics; live human qualification remains open. |
+| 2026-12-11 | Exercised human-role creation and routine Observer access in a sandbox. | Allowed metadata/metrics and sampled denials; corrected collected-log definition to workspace table permissions, provider-registration prerequisites, and group-wide AKS authentication requirements. Named human activation remains unqualified. |
