@@ -9,6 +9,10 @@ Terraform consumes those files and retains the existing resource addresses,
 IDs, names, descriptions, scopes, assignments, and dependencies. This does not
 introduce a fixed inventory of workload runtime roles.
 
+The subsequent [fresh provisioning test](bootstrap-provisioning.md) also passed;
+its create, convergence, and cleanup results are recorded separately from this
+earlier extraction checkpoint.
+
 ## Verification
 
 | Check | Result |

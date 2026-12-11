@@ -12,7 +12,7 @@ a custom controller.
 
 | Area | Evidence and limit |
 | --- | --- |
-| Bootstrap and enrollment | Multiple customer-enrolled groups, independent per-plane backends/record destinations, exact source federation, and customer-controlled bootstrap state separation |
+| Bootstrap and enrollment | Fresh JSON-backed bootstrap at `9bc0463` created 46 resources across two managed groups and one existing-group enrollment; cloud readbacks matched and the first subsequent plan had no changes. All test resources were removed; see the [fresh provisioning record](bootstrap-provisioning.md) |
 | Runtime IAM | Dynamic role/identity/assignment lifecycle in three groups without a fixed role-ID inventory |
 | Infrastructure and application | Two infrastructure lifecycles and no-change plans; first-plane AKS/Helm/application checks. Some runs required recovery/retries; these are not fresh qualification of the final catch-up PR heads |
 | Protected scopes | Sampled direct and transitive probes denied bootstrap and unrelated-group reads/writes; role-scope expansion and async move validation denied destination access |
