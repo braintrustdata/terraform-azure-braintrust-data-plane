@@ -15,6 +15,8 @@ consuming deployments retain their own root constraints and lockfiles.
 
 - Private DNS VNet links reference `private_dns_zone_id` instead of the removed
   resource-group/name arguments. Resource addresses and DNS-link names are preserved.
+- Storage uses the supported `public_network_access = "Enabled"` argument, retaining
+  the earlier `public_network_access_enabled = true` setting.
 - AKS declares `node_provisioning_profile { mode = "Manual" }`, retaining the module's
   Terraform-managed node pools under the newly required provider schema.
 - AzureRM 5 defaults to no automatic resource-provider registration. The default
