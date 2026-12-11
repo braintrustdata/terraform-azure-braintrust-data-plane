@@ -75,12 +75,58 @@ baseline branch alone has no mocked cases until those AKS test suites land.
 A reusable module's lock file does not control provider selection in a consuming
 configuration. Customers control that through their root constraints and lockfile.
 
-## Current AzureRM 5 qualification
+## AzureRM 5 qualification — December 11, 2026
 
-Root/default-example/AKS validation passed on Terraform 1.10.0 and 1.17.3 with
-AzureRM 5.15.0. Combined AKS mock tests, latest-head CI, a live 4.81.0-to-5.15.0
-upgrade, fresh creation and teardown qualification are in progress. The earlier
-4.x results below do not establish 5.x lifecycle compatibility.
+The tested source combines this PR's Terraform configuration at `24ee88b` with
+#43 at `0560eb2`, #45 at `a9a68a0`, and #46 at `84e8bd1`. The combined source
+merges cleanly; its Terraform files match the frozen live-test source.
+
+| Check | Result |
+| --- | --- |
+| Terraform 1.10.0 and 1.17.3: formatting, TFLint, root/example/AKS validation | Passed with AzureRM 5.15.0 and Random 3.9.1 |
+| Existing combined mocked tests | 12 passed per CLI version |
+| CI version matrix | Both jobs passed |
+| Fresh AzureRM 5.15.0 deployment on Terraform 1.10.0 | Completed after one PostgreSQL configuration recovery apply |
+| Fresh fixture with the final supported Storage argument | All 64 managed instances unchanged |
+| Live AzureRM 4.81.0 → 5.15.0 upgrade on Terraform 1.17.3 | 63 unchanged, one in-place AKS profile update; zero additions, deletions, or replacements; apply passed |
+| Plan after the upgrade | All 64 managed instances unchanged |
+| Teardown and independent absence checks | Both first-attempt destroys passed; both states empty and all four fixture/AKS-managed resource groups absent |
+
+The AKS update set `node_provisioning_profile.default_node_pools` from an empty
+value to the provider default `Auto`; `mode` remained `Manual`. Azure confirmed
+Manual provisioning, the same three pools (three system nodes and zero minimum
+user nodes), managed Entra/Azure RBAC, and disabled local accounts after the update.
+DNS-link and storage resources were unchanged in the upgrade plan.
+
+Fresh 5.x creation initially used the compatible, deprecated Storage boolean.
+The equivalent supported `public_network_access = "Enabled"` form was then
+qualified by the fresh fixture's zero-change plan and the 4.x upgrade plan.
+
+The 4.81.0 comparison create hit `ServerIsBusy` setting
+`metrics.autovacuum_diagnostics`; the fresh 5.15.0 create hit it setting
+`azure.extensions`. Each recovery plan contained 63 unchanged instances and
+only the failed configuration; recovery succeeded. **The provider upgrade does
+not resolve PostgreSQL configuration lifecycle reliability.** Earlier 4.x tests
+also encountered busy responses resetting settings during teardown. Investigation
+of readiness and private-endpoint/configuration timing remains separate work;
+an observed overlap is not proof of causation. No sleeps, retry resources, or
+blanket serialization were added to this provider upgrade.
+
+These disposable East US 2 tests used local state, an existing fixture resource
+group/vault, module-managed VNet/PostgreSQL SameZone HA/Standard C0 Redis/Blob
+storage, a synthetic license, and an existing sandbox administrator. The fresh
+fixture exercised the example registration list against pre-registered service
+namespaces. `Microsoft.AlertsManagement` was registered as a prerequisite and is
+retained for sandbox use. Both teardown runs succeeded without a recovery apply.
+Azure retains the two soft-deleted test vaults through December 18 under their
+seven-day purge-protected retention policy; no active fixture resources remain.
+
+The tests do not qualify a subscription with no prior registrations, remote-state
+backends, least-privilege Deployment or human-support identities, application
+secret mounts/Blob I/O, active Brainstore storage, Helm, Front Door, or other
+networking/sizing profiles. PostgreSQL extension activation after the separately
+documented first restart was not tested. Raw state, plans, and credentials are
+private local artifacts and were not committed.
 
 ## Upstream references
 
@@ -90,56 +136,8 @@ upgrade, fresh creation and teardown qualification are in progress. The earlier
 - [Terraform 1.17.3 release notes](https://github.com/hashicorp/terraform/releases/tag/v1.17.3)
 - [Dependency lock files](https://developer.hashicorp.com/terraform/language/files/dependency-lock)
 
-## Earlier 4.x qualification — December 11, 2026
+## Earlier 4.x baseline evidence
 
-Qualification on December 11, 2026 used AzureRM 4.81.0 and Random 3.9.1 for the
-new baseline. The integration source combines this change with #43 (AKS auth),
-#45 (platform grants), and #46 (prerequisite ordering); those Terraform changes
-merge cleanly. The tested code combines baseline `c9b6f54` with #43 at
-`0560eb2`, #45 at `a9a68a0`, and #46 at `84e8bd1`. The version-only change does not alter resource addresses or
-resource configuration.
-
-| Check | Result |
-| --- | --- |
-| Terraform 1.10.0 and 1.17.3: formatting, TFLint, root/default-example/AKS validation | Passed |
-| Existing mocked tests in the combined AKS source, on both CLI versions | 12 passed per version |
-| CI with locked providers, on both CLI versions | Passed |
-| Previously advertised AzureRM 4.27.0 against the existing module | Failed: seven Key Vault/federation schema errors |
-| Live comparison deployment: Terraform 1.10.5 / AzureRM 4.80.0 | Completed after one PostgreSQL configuration recovery apply |
-| Upgrade that deployment to Terraform 1.17.3 / AzureRM 4.81.0 | Plan: all 64 managed instances unchanged; no-change apply passed |
-| Fresh deployment: Terraform 1.10.0 / AzureRM 4.81.0 | Completed after the same PostgreSQL configuration recovery apply |
-| Steady-state plan after the fresh deployment/recovery | All 64 managed instances unchanged |
-| Teardown and independent absence verification | Completed after PostgreSQL reset recovery; both states empty and all four fixture/AKS-managed resource groups absent |
-
-Both initial create attempts failed setting `shared_preload_libraries` with
-Azure's `ServerIsBusy` response after HA server creation. Each recovery plan
-contained 63 unchanged instances and only that one missing configuration; its
-recovery apply succeeded. The provider/CLI alignment does **not** resolve this
-configuration lifecycle reliability issue. Its root cause and a supported fix
-remain follow-up work; neither initial apply is a clean first-attempt success.
-Initial destroy also failed resetting PostgreSQL configuration: `cron.database_name`
-in the upgraded fixture, and `azure.extensions` plus `cron.database_name` in the
-fresh fixture. Both recovery destroy runs succeeded. Activity Log timing shows one
-failed reset overlapping private-endpoint deletion; that is an investigation
-lead rather than proof of causation. No new sleeps, retry resources, or blanket
-configuration serialization were added to this dependency change.
-
-The disposable East US 2 profile used an existing fixture resource group/vault,
-module-managed VNet, PostgreSQL with SameZone HA, Standard C0 Redis, Blob storage
-with three containers, and a new AKS cluster. AKS used three system nodes and
-zero-node user pools. Actual ARM settings confirmed managed Entra/Azure RBAC and
-disabled local accounts. Both storage-extension installs followed the user pools
-and completed without the earlier AKS operation-conflict retry.
-
-Azure retains the two soft-deleted, purge-protected test vaults for their configured
-seven-day retention period. No active fixture resource group or managed resource
-remains. Raw state, plans, and credentials were not committed.
-
-The fixtures used the sandbox administrator and a synthetic license. They do not
-qualify the least-privilege Deployment identity, human support roles, application
-secret mounts/Blob I/O, active Brainstore cache workloads, Front Door, Helm, or
-other networking/sizing profiles. PostgreSQL extension activation after the
-separately documented first restart was not tested.
-
-The baseline PR alone has no mocked test cases until the AKS tests land; the
-12-test results above are from the explicit combined integration.
+The earlier 4.80.0 → 4.81.0 comparison and its PostgreSQL create/destroy recovery
+findings are preserved in the [4.x qualification record](https://github.com/braintrustdata/terraform-azure-braintrust-data-plane/blob/1cf2387aa0530aef36c3ddedbf0dc5d1200a20f2/docs/version-compatibility.md#qualification).
+Those results describe the earlier candidate rather than the current 5.x baseline.
