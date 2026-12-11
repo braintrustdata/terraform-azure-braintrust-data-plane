@@ -1,95 +1,105 @@
 # Regional managed BYOC bootstrap
 
-**Functional preview; workload IAM tradeoff accepted for the MVP.** The completed
-Deployment-only sandbox pass confirmed additional IAM authority inside an enrolled
-group and denied the tested protected-scope paths. See the [accepted decision and
-Microsoft warning](../../managed-byoc-v2/security-gate.md#accepted-mvp-workload-iam-tradeoff).
-The customer enrolls workload resource groups in a regional bootstrap. Deployment
-manages runtime IAM inside those groups, with no general permission ceiling
-there. There is no assignment controller or customer runtime-IAM pipeline. The
-native permission package remains opt-in. Customer approval, human access, and
-remaining credential-lifecycle qualifications are separate.
+[Access model](../../managed-byoc-v2/README.md) · [Deployment permissions](../../managed-byoc-v2/deployment.md)
 
-## Resources and inputs
+This Terraform submodule creates the customer-owned regional bootstrap used by
+Braintrust Deployment. It is distributed in the Azure data-plane repository and
+runs separately, before the data-plane root module, with customer administrative
+credentials and its own state.
 
-Bootstrap creates a separate protected group, Deployment managed identity and
-exact AWS federation, one regional state/evidence storage account, independent
-state and operation-evidence containers per plane, and scoped grants. Its own
-Terraform state must live in a different customer-controlled backend outside
-Deployment access. The initial default key preserves the original single-plane
-group name, state container, backend key, and grant IDs through moved blocks.
+**Preview:** Deployment has sandbox functional and security evidence, including
+accepted additional IAM authority inside enrolled workload groups. Customer
+rollout and final infrastructure qualification remain in progress. The native
+Deployment package is an explicit opt-in. Human support profiles are not
+installed by this module.
+
+## Created resources
+
+- A protected bootstrap resource group and Deployment managed identity with
+  exact source federation trust.
+- Customer-selected workload resource groups, either created by bootstrap or
+  enrolled by reference to existing groups.
+- One regional storage account with separate state and operation-record
+  containers for each data plane.
+- Workload infrastructure, container data, and operation-record grants; enabling
+  the Deployment package adds runtime IAM, workload data/AKS grants, and native
+  role-content Policy.
+
+The root data-plane module does not call this bootstrap. Its own Terraform state
+must stay in a different customer-controlled backend outside Deployment access.
+Role definitions and conditions are defined in the module's Terraform; callers
+do not supply separate JSON role files. The JSON outputs passed to deployment
+contain identity, scope, and backend configuration, not role definitions or
+credentials.
+
+## Inputs and enrollment
 
 Required inputs are `binding_name`, `location`, `aws_token_issuer`,
-`aws_deployment_role_arn`, and `state_storage_account_name`. Use a distinct binding
-per region. Supply `workload_resource_groups` as a map keyed by stable data-plane
-ID; each value accepts `name` and `create` (default true). Existing groups require
-`create=false` and their name. Duplicate groups and bootstrap-group enrollment
-are rejected. With no map supplied, the legacy `default` plane is retained.
+`aws_deployment_role_arn`, and `state_storage_account_name`. Braintrust supplies
+the exact federation values. Use a distinct binding for each regional bootstrap.
+
+`workload_resource_groups` is keyed by stable data-plane IDs. Each entry accepts
+`name` and `create` (default `true`). Existing groups need their exact name and
+`create=false`. Each plane must use a distinct group; enrolling the bootstrap
+group is rejected. The default map retains one plane named `default`.
 
 ```hcl
 workload_resource_groups = {
   default = {}
   staging = { name = "customer-braintrust-staging", create = false }
 }
-enable_deployment_permissions = true # isolated functional preview only
+enable_deployment_permissions = true
 ```
 
 Customer bootstrap updates enroll additional groups. Runtime roles remain
-dynamic; there is no expected runtime-role ID allowlist. The `workloads` output
-contains each group's ID/name, state backend, and evidence destination. Singular
-scope/backend outputs are legacy aliases for the `default` key and are null
-when that key is absent. Inputs and outputs contain no credentials.
+dynamic and do not require a bootstrap inventory of expected role IDs.
+`protected_principal_ids` adds exclusions from direct Deployment role assignments;
+it does not constrain every indirect grant available through workload authority.
 
-## Native Deployment grants
+## Outputs and deployment
 
-Always installed: Contributor at each enrolled workload group; Blob Data
-Contributor at each designated state container; and a custom evidence-writer
-grant at each operation container. Evidence grants allow blob write/add, with
-no blob read/delete grant. They can still overwrite records; this is not WORM.
+The `deployment_identity` output describes the configured identity and trust.
+The `workloads` map supplies each plane's group, backend, and operation-record
+destination. Singular scope/backend outputs are compatibility aliases for the
+`default` key and are null when it is absent.
 
-`enable_deployment_permissions` additionally installs:
+Run the [bootstrap example](../../examples/byoc-bootstrap/README.md) and retain
+its non-secret outputs in a trusted location. Braintrust uses the selected
+plane's outputs for the separate [deployment configuration](../../examples/byoc-deployment/README.md).
+The output file determines the approved identity and targets and should be
+protected from unauthorized modification.
 
-- Custom role-definition authoring and conditioned role-assignment management,
-  assigned at each workload group. Their definitions include protected bootstrap
-  assignable scope. Conditions restrict direct recipients to service principals,
-  exclude Deployment/additional protected IDs, and block known privileged and
-  bootstrap delegation role IDs. This is not a transitive ceiling.
-- Workload-group Blob Data Contributor, Key Vault Crypto Officer, Key Vault
-  Secrets Officer, and AKS RBAC Cluster Admin for the normal Terraform/Helm path.
-- Native role-content Policy that blocks Authorization permissions and wildcard
-  provider namespaces while allowing provider-specific wildcards. This is a
-  limited guardrail, not a complete classification of escalation paths.
+## Permissions and important limits
 
-No infrastructure or runtime IAM grant is assigned at subscription scope. The
-role definitions themselves are subscription resources; their grant scopes are
-the enrolled groups. Policy is currently assigned at those groups. Effective
-workload authority, Policy tampering, protected definitions/grants, and shared
-subscription containment still require further security tests.
+The [Deployment permission reference](../../managed-byoc-v2/deployment.md#permission-reference)
+is the grant map. Baseline infrastructure and state grants are installed
+independently of `enable_deployment_permissions`; the complete runtime IAM and
+workload data/AKS package requires that opt-in.
 
-## State, retention, and retirement
+Deployment receives no subscription-wide infrastructure/IAM assignment. It can
+administer all enrolled groups and their designated state containers. The native
+role-ID exclusions and content Policy are safeguards, with no general IAM ceiling
+inside an enrolled group. See the [accepted workload IAM limit and Microsoft reference](../../managed-byoc-v2/dynamic-runtime-iam.md#workload-iam-limits).
+Shared-subscription use and dependencies outside enrolled groups require review
+and qualification of inherited access and any additional grants.
 
 Storage uses Entra authorization, disabled shared keys, versioning, and 30-day
-blob/container soft deletion. The current network profile is a public HTTPS
-endpoint. Deployment deliberately writes/deletes its workload state; it cannot
-be described as immutable. It writes structured evidence through the
-[executor](../../scripts/deployment_executor.py); unique event names and
-conditional creation do not prevent another authorized writer from overwriting.
+Blob/container soft deletion. The current profile exposes a public HTTPS
+endpoint. Deployment can modify/delete its state and overwrite operation records;
+these destinations are not immutable audit storage.
 
-Managed workload groups and state/evidence resources use `prevent_destroy`.
-Removing a map entry intentionally fails while retained resources remain owned
-by this configuration. Retirement is an administrator operation: destroy/retain
-the data plane deliberately, preserve required backend/evidence history, review
-the resources to retain outside Terraform ownership, then remove enrollment and
-review the resulting grant removals. Do not delete the bootstrap group, move
-bootstrap state into a workload container, or use blanket group deletion.
-Switching a managed group to `create=false` also requires explicit state/ownership
-handoff rather than an ordinary variable change.
+## Retirement and maintenance
 
-## Verification
+Managed workload groups and state/record resources use Terraform destruction
+protection. Removing a map entry requires an explicit retirement and retention
+review. Retire the data plane, preserve required history, and then review grant
+removal and retained resource ownership before updating enrollment. Switching a
+managed group to `create=false` requires an ownership/state handoff.
 
-Use the [example](../../examples/byoc-bootstrap/README.md) and
-[functional qualification record](../../managed-byoc-v2/functional-qualification.md).
-Run `TFENV_TERRAFORM_VERSION=1.17.2 bash scripts/validate-byoc-bootstrap.sh` for
-formatting, schema validation, Terraform configuration tests, and executor tests.
-Mock checks make no Azure authorization claims. Bootstrap pins AzureRM 5.16.0;
-the integrated infrastructure example separately pins AzureRM 4.81.0.
+Use customer administrative access for bootstrap maintenance. Provider/service
+registrations, quota changes, and changes to approved scopes are not delegated
+to Deployment. Contributor and data grants remain broad within workload scopes;
+their acceptance does not imply data isolation from deployment automation.
+
+Developer checks and sandbox evidence are indexed in the
+[maintainer guide](../../managed-byoc-v2/development/README.md).

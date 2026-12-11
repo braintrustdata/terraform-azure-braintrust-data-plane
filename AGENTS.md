@@ -40,9 +40,12 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
 
 ## Managed BYOC preview
 
-- `managed-byoc-v2/` is the public design-preview entry point. Keep architecture
-  and validation status prominent; update its bottom change table for published
-  checkpoints. Separate intended controls, local checks, and live Azure proof.
+- `managed-byoc-v2/` is the customer-facing design-preview entry point. Follow
+  the AWS managed BYOC reading flow: ownership, onboarding, effective access,
+  customer controls, and material limits. Keep availability clear; use the bottom
+  change table for customer-relevant checkpoints. Implementation history, test
+  matrices, and exact sandbox evidence belong in `managed-byoc-v2/development/`.
+  Preserve those records and distinguish intended controls from live proof.
 - `modules/byoc-bootstrap/` is an experimental standalone bootstrap, not a call
   from the existing data-plane root. Its state must remain outside workload state.
 - `examples/byoc-bootstrap/` and `examples/byoc-runtime-iam-fixture/` use separate
@@ -53,8 +56,11 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   access and creates the workload group for data-plane/AKS infrastructure.
   The MVP uses native Azure controls; do not add a custom assignment controller
   or customer-managed runtime IAM fallback. Dynamic runtime roles must not require
-  a fixed role-ID inventory in bootstrap. The user authorized functional sandbox
-  grants and implementation while explicitly deferring direct/transitive security
-  probes until the later cybersecurity stage. Keep those grants opt-in and mark
-  security acceptance open; do not run that probe matrix until authorized.
-  Do not claim AWS permissions-boundary equivalence or human approval isolation.
+  a fixed role-ID inventory in bootstrap. The Deployment-only sandbox security
+  pass is complete. The user accepted additional IAM authority inside enrolled
+  workload groups as an MVP tradeoff on December 11, 2026; protected bootstrap
+  resources and unapproved scopes remain outside the delegation. Keep grants
+  opt-in for the preview. Human profiles, full credential lifecycle, production
+  execution, and the final infrastructure integration require separate
+  qualification. Do not claim AWS permissions-boundary equivalence, exhaustive
+  scope containment, or human approval isolation from the sampled tests.

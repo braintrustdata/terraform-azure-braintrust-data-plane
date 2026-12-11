@@ -2,206 +2,81 @@
 
 [Back to overview](README.md#start-here)
 
-**Status: design preview · Work in progress.** PIM scheduling is the preferred
-design to validate. Ordinary RBAC remains an alternative. Neither pattern is an
-implemented access contract in this package.
+**Planned capability:** the Azure bootstrap does not yet install the human
+Observer or Diagnostics profiles or their activation workflow. This guide
+states the intended access model and the limits that require qualification.
 
-Diagnostics permits approved operational changes and troubleshooting. It can
-expose or modify application data through logs, configuration, or running
-workloads, including interactive sessions.
+Diagnostics provides named engineers with temporary operational and
+troubleshooting access. Logs, sensitive configuration, and workload sessions can
+expose or modify customer data, including without an interactive shell.
 
-## Common access lifecycle
+## Activation and closure
 
-- Braintrust verifies the named engineer's current support eligibility, the need
-  for deeper troubleshooting, and the selected authorization and notification
-  requirements.
-- The grant connects that engineer's customer Entra identity, the predefined
-  Diagnostics permission set, and the approved resource scope. The proposed
-  maximum request duration is two hours. Any extension is a new explicit request
-  subject to the same cap and authorization checks; participant changes are explicit.
-- The permission definition stays fixed. Activation changes the assignment, not
-  the role's permissions or the engineer's workforce membership.
-- Braintrust records the authorizing actor, participant, reason, scope, approval
-  reference where applicable, start, expiry, extensions, and closure result.
-- Standing Observer remains assigned before, during, and after Diagnostics.
+1. Braintrust checks the engineer's current eligibility, the operational need,
+   requested scope and duration, and applicable notification or approval rules.
+2. Access is assigned to that engineer's customer-tenant identity using the
+   predefined Diagnostics permissions. The maximum requested duration is two
+   hours; an extension requires a new authorized request subject to the same cap.
+3. The engineer connects using their individual Entra session. Standing Observer
+   remains available before, during, and after the Diagnostics window.
+4. Braintrust records the authorizing actor, participant, reason, scope, start,
+   deadline, extensions, and closure result, including any approval reference.
+5. Early closure or expiry removes the temporary grant and verifies the result.
+   Failed removal must remain visible and recoverable.
 
-## Who authorizes activation
+The preferred expiry mechanism is Azure PIM resource-role scheduling. It requires
+appropriate customer licensing, policy configuration, and a qualified removal
+and recovery path. Ordinary RBAC with Braintrust-managed removal remains a
+candidate where suitable; an ordinary assignment has no native deadline. The
+activation mechanism is not a completed service in this preview.
 
-The authorization mode is separate from the mechanism that creates and expires
-the grant:
+## Authorization
 
-| Mode | Proposed authorization |
+| Mode | Intended behavior |
 | --- | --- |
-| Braintrust-managed, default | Braintrust activates access as needed for deeper troubleshooting and follows the operating agreement's notification requirements. Per-incident customer approval is not required by default. |
-| Customer approval required, optional | The named engineer requests activation of an eligible PIM assignment. Customer-designated approvers must approve before Diagnostics becomes active. |
+| Braintrust-managed, default design | Braintrust activates eligible named access for troubleshooting and follows the agreed customer notification requirements |
+| Customer approval required, proposed option | A customer-controlled approval is required before activation; offering this mode depends on qualifying the approval gate and alternate access paths |
 
-The optional mode requires a customer-controlled approval boundary, including
-restrictions on alternate grants and policy changes. That boundary remains to be
-implemented and validated. It is not established by recording consent in
-Braintrust's workflow.
+The optional approval mode is not an independent security guarantee today.
+Deployment is privileged within enrolled groups, and equivalent workload grants
+may bypass a restriction on the named Diagnostics role. Protected support
+identities and PIM settings alone do not resolve that limit. See
+[workload IAM authority](dynamic-runtime-iam.md#human-access-and-customer-governance).
 
-## Preferred pattern: PIM scheduling
+## Permissions and scope
 
-### Default: Braintrust-managed activation
+Diagnostics is intended for defined recovery operations, application logs,
+sensitive configuration, and approved workload sessions. It has no intended
+bootstrap or runtime IAM administration or direct deployment-state grant.
+Exact Azure and Kubernetes permissions still need implementation and validation.
 
-Braintrust's support access service requests an active, time-limited Azure
-resource-role assignment for the approved engineer. The engineer uses their
-existing Entra sign-in; no separate PIM self-activation is required in this mode.
+The planned scope spans enrolled data planes across regions. It does not imply
+access to unrelated customer groups, directory administration, or the protected
+bootstrap. A grant to the whole subscription is not required merely to cover
+multiple regional bootstraps.
 
-```mermaid
-flowchart TB
-    G[Support-group eligibility]
-    B[Braintrust support access service]
-    E[Named engineer]
-    subgraph CUSTOMER[Customer Azure environment]
-        P[Azure PIM scheduling]
-        D[Named Diagnostics assignment]
-        O[Standing Observer assignment]
-        R[Approved resource scope]
-        P -->|create and expire| D
-        D -->|temporary operational access| R
-        O -->|approved health and metadata| R
-    end
-    G -.->|eligibility check| B
-    B -->|permitted participant, scope and deadline| P
-    B -.->|early removal and reconciliation| P
-    E -->|individual Entra session| D
-    E -->|individual Entra session| O
-```
+## Expiry and licensing limits
 
-With valid licensing and assignment policy, Azure enforces the accepted schedule
-even if Braintrust's access service is unavailable. Braintrust still handles
-notification, early removal, authorized extensions, and reconciliation of the
-resulting grant state. License-expiry behavior needs separate safeguards, as
-described [below](#licensing-and-expiry-dependencies).
-This uses PIM for Azure resource roles, separate from directory-role or group
-membership administration. PIM licensing and assignment policy must support the
-selected pattern. See [time-bound Azure roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/pim-integration)
-and [the PIM API model](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-apis).
+A two-hour access request is not a guaranteed two-hour cutoff for every issued
+token or active connection. Assignment expiry and removal can take time to affect
+authorization. Existing credentials and sessions require separate measurement;
+routine closure is not immediate session termination.
 
-Adoption requires proving that activation authority is limited to the intended
-Diagnostics role and scopes, without general access administration. Azure RBAC
-delegation, customer-owned Azure Policy, and PIM assignment-expiration settings
-are being evaluated together. Ordinary role-assignment restrictions cannot be
-assumed to protect scheduling requests identically. Their exact enforcement
-remains an open security question. Microsoft documents
-[Policy restrictions on scheduling](https://learn.microsoft.com/en-us/azure/role-based-access-control/pim-integration#how-to-limit-the-creation-of-eligible-or-time-bound-role-assignments),
-but that does not establish this design's complete permission boundary.
-
-### Optional: customer-approved activation
-
-For customers requiring approval of each activation, the proposed flow uses PIM
-eligibility and engineer-requested activation. Customer-designated approvers
-approve or deny the request under customer-owned role settings. Braintrust
-provides incident context and tracks the window. Standing Observer remains
-available while a request is pending or denied.
-
-```mermaid
-flowchart TB
-    B[Braintrust support access service]
-    E[Eligible named engineer]
-    subgraph CUSTOMER[Customer Azure environment]
-        C[Customer-designated approver]
-        P[PIM eligible-role activation]
-        D[Named Diagnostics assignment]
-        O[Standing Observer assignment]
-        R[Approved resource scope]
-        C -->|required approval| P
-        P -->|approved time-limited grant| D
-        D -->|temporary operational access| R
-        O -->|approved health and metadata| R
-    end
-    B -.->|incident and window context| E
-    E -->|request activation| P
-    E -->|individual Entra session| D
-    E -->|individual Entra session| O
-```
-
-PIM approval applies to activation of an eligible assignment. It must not be
-assumed to gate the administrator-created active schedule used by the default
-mode. The optional mode therefore requires different grant authority: Braintrust
-identities must not be able to bypass approval through direct assignments,
-approval-policy changes, or equivalent human-access grants. Pending, denied,
-and expired requests must leave Diagnostics inactive. These controls require
-live validation. See [PIM approval and assignment settings](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-resource-roles-configure-role-settings).
-
-The native Deployment proposal does not yet establish that effective workload
-IAM authority cannot create equivalent direct human grants. This optional
-approval mode remains unqualified until that bypass assessment passes; PIM
-settings and protected support identities alone do not establish it. See the
-[native authority assessment](dynamic-runtime-iam.md#remaining-workload-authority-to-assess).
-
-The intended gate controls human Diagnostics. Deployment automation remains privileged
-because it can change workloads that access data; see the
-[deployment trust boundary](README.md#customer-controls-and-important-limits).
-
-## Alternative: ordinary RBAC
-
-For Braintrust-managed activation, Braintrust creates the named engineer's
-Diagnostics assignment and removes it at the recorded deadline or on early
-closure. The identity path, permissions, access evidence, and standing Observer
-assignment remain the same.
-
-Ordinary assignments have no native scheduled expiry. Durable timers, retries,
-and overdue-grant monitoring therefore belong to Braintrust. Loss of the access
-service or its authority can leave a grant active beyond its intended window.
-
-An independent customer-approval gate is not established by this assignment path.
-Offering that combination would require a separately validated customer-controlled
-grant mechanism.
-
-| Boundary | PIM scheduling | Ordinary RBAC |
-| --- | --- | --- |
-| Active participant | Named engineer | Named engineer |
-| Deadline enforcement | Azure schedule, subject to licensing and policy | Braintrust removes the assignment |
-| Early closure | Request removal and verify state | Delete assignment and verify state |
-| Main validation question | Narrow scheduling authority and effective expiry | Narrow assignment authority and reliable removal |
-
-Both designs require a current eligibility check. A direct grant does not
-automatically disappear when an engineer leaves the support group; lifecycle
-reconciliation must account for active windows. Azure-enforced restriction to a
-changing support cohort remains a separate design question.
-
-## Licensing and expiry dependencies
-
-Standard PIM resource-role scheduling requires the applicable Microsoft Entra ID
-P2 or Governance entitlement; advanced Governance features are not inherently
-required for this scheduling pattern. Confirm coverage for the relevant guest
-engineers and approvers, separately from workforce provisioning requirements.
-See [PIM licensing](https://learn.microsoft.com/en-us/entra/id-governance/licensing-fundamentals#privileged-identity-management)
+PIM scheduling depends on applicable Microsoft Entra licensing. Microsoft
+states that active time-bound assignments become permanent if the PIM license
+or trial expires. License monitoring and a tested recovery/removal path are
+therefore required before offering this design. See
+[PIM licensing and license-expiry behavior](https://learn.microsoft.com/en-us/entra/id-governance/licensing-fundamentals#what-happens-to-pim-when-a-license-expires)
 and [guest licensing](https://learn.microsoft.com/en-us/entra/id-governance/microsoft-entra-id-governance-licensing-for-guest-users).
 
-Microsoft documents that active time-bound assignments become permanent if the
-PIM license or trial expires. License health, overdue-grant detection, and a
-tested removal/recovery path are therefore part of the proposed operating model.
-PIM does not remove Braintrust's reconciliation responsibility. See
-[license-expiry behavior](https://learn.microsoft.com/en-us/entra/id-governance/licensing-fundamentals#what-happens-to-pim-when-a-license-expires).
+## Audit and customer revocation
 
-## Expiry, evidence, and customer revocation
+Customer-owned Azure Activity Log, configured service and AKS audit logs, and
+Braintrust operation records provide complementary evidence. API logs are not
+complete command/output transcripts. Interactive access requires separately
+qualified audit and any agreed session-recording controls.
 
-Assignment removal or expiry can take time to affect authorization. Existing
-credentials and established connections follow native service behavior. Routine
-closure does not proactively invalidate tokens or terminate sessions; a two-hour
-grant is not a guaranteed two-hour maximum shell duration.
-See [Azure authorization propagation](https://learn.microsoft.com/en-us/azure/role-based-access-control/troubleshooting).
-
-We strongly recommend customer-controlled audit collection and retention for
-activations and subsequent privileged activity. Customer-visible assignments,
-Azure Activity Log, configured service audit logs, and Braintrust operation
-records provide complementary evidence. API audit logs are not complete
-command/output transcripts. AKS audit coverage and any required session recording
-must be validated before enabling interactive access.
-
-Customers retain independent authority to remove grants and revoke Braintrust's
-ability to recreate them. Emergency cutoff must account for active credentials,
-connections, and authorization propagation, using a customer recovery path that
-does not depend on Braintrust access.
-
-## Review priorities
-
-Validate named-engineer isolation, Observer exclusions, restricted activation
-authority, expiry during service outages and license changes, early removal,
-offboarding, audit coverage, and customer revocation. For the optional approval
-mode, also prove that unapproved requests and alternate grant paths cannot
-activate Diagnostics. PIM remains preferred, with ordinary RBAC available as an
-alternative, subject to these checks establishing the intended boundaries.
+Customers retain independent access to remove grants, prevent their recreation,
+and recover from failed closure. Emergency cutoff must account for issued
+credentials, active connections, propagation, and the effective Deployment
+permissions, as well as the named Diagnostics assignment.

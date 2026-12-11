@@ -1,8 +1,9 @@
 # Regional bootstrap example
 
-**Isolated functional preview. Security acceptance remains deferred.** See the
+**Bootstrap preview.** The native workload IAM tradeoff is accepted for the MVP;
+customer rollout and human-access qualifications remain open. See the
 [module contract](../../modules/byoc-bootstrap/README.md) and
-[qualification record](../../managed-byoc-v2/functional-qualification.md).
+[qualification record](../../managed-byoc-v2/development/functional-qualification.md).
 
 Run bootstrap as the customer administrator before any Deployment operation.
 Use separate customer-controlled bootstrap state. Configure the exact AWS
@@ -47,6 +48,6 @@ enrollment or changing resource ownership requires the module's explicit
 retirement process and a reviewed plan.
 
 Inert Observer/Diagnostics/Support Activation fixtures remain optional test
-targets. They are not implemented human profiles. Their cloud mutation/denial
-matrix is explicitly deferred; creating ordinary resources as Deployment does
-not qualify that security boundary.
+targets. They are not implemented human profiles. The Deployment-only security
+pass used inert protected targets; this does not qualify actual human access
+profiles or their expiry behavior.

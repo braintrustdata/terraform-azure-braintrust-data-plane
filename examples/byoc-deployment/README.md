@@ -5,7 +5,8 @@ enrolled group, uses its independent Blob backend, and runs the actual
 infrastructure module as Deployment. It includes AKS Entra authentication and
 Azure RBAC with local accounts disabled. It uses small functional sizing, not
 production capacity guidance. It does not change the organization's hosted API
-routing. Native security acceptance remains deferred.
+routing. The native workload IAM tradeoff is accepted for the MVP; the final
+infrastructure baseline and production execution still require qualification.
 
 The locally integrated Azure Loop Terraform dependency is optional and remains
 unmerged/unqualified. It is disabled by default. Its installer image pin is still
@@ -65,7 +66,7 @@ Retirement requires a saved destroy plan scoped only to this test plane and the
 agreed retain-data settings. The example disables automatic Key Vault purging;
 soft-deleted vaults/keys/secrets follow Azure retention. Bootstrap storage/groups
 are not destroyed with the data plane. See the
-[qualification record](../../managed-byoc-v2/functional-qualification.md).
+[qualification record](../../managed-byoc-v2/development/functional-qualification.md).
 
 ## Initial database setup
 
@@ -76,9 +77,11 @@ with `restartWithFailover=false`, await completion/Ready state, and confirm no
 pending restart before installing Helm. The module does not restart an existing
 server automatically when static parameters change.
 
-Terraform sequences database/configuration and private-endpoint operations,
-and AKS pool/extension operations, because Azure can reject overlaps as
-`ServerIsBusy` or `AnotherOperationInProgress`. On a transient failure, reconcile
+Terraform retains explicit permission prerequisites and AKS extension ordering;
+resource arguments supply other dependencies. PostgreSQL configuration-lifecycle
+`ServerIsBusy` failures remain under investigation, and the final ordering changes
+need a fresh lifecycle test. Azure can also reject concurrent AKS operations as
+`AnotherOperationInProgress`. On a transient failure, reconcile
 state, wait for the accepted service operation to finish, and review a fresh
 plan for remaining changes. Native `terraform apply -parallelism=1` is a
 sequential recovery option when Azure rejects overlapping operations, including

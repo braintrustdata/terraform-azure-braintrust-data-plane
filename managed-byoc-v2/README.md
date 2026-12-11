@@ -1,154 +1,206 @@
 # Azure managed BYOC access model
 
-**Status: design preview · Work in progress.** This is an architecture review
-reference. The proposed identities, permissions, and access lifecycle require
-implementation and live validation before use. An experimental baseline
-Deployment bootstrap and native runtime-IAM fixture are available for sandbox work.
-Native Deployment permissions are implemented behind an explicit opt-in.
-Functional and Deployment-only security passes are complete in the sandbox.
-The measured additional IAM authority inside enrolled groups is an
-[accepted MVP tradeoff](security-gate.md#accepted-mvp-workload-iam-tradeoff), with
-Microsoft's documented limitation linked there. Human permission profiles and
-remaining credential-lifecycle qualifications remain open.
+This package describes Braintrust's Azure access model and customer controls
+for managed BYOC. It is a security and architecture reference. The regional
+bootstrap is a separate Terraform module distributed in this repository.
 
-For the operating model, data flows, and shared responsibilities, see
+**Preview:** Deployment is implemented and has been exercised in a sandbox.
+Customer rollout qualification is still in progress. Observer, Diagnostics,
+and their workforce integration are planned; their descriptions below are the
+intended access model, not installed human permissions.
+
+Braintrust operates the data plane; the customer owns the Azure tenant,
+subscription, bootstrap, deployment state, and audit destinations. The customer
+selects the resource groups that Braintrust may administer. A regional bootstrap
+can support multiple data planes; each additional region requires its own
+bootstrap. An Azure subscription is not inherently a regional resource.
+
+For the operating model and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
-This package focuses on the proposed Azure deployment and access patterns.
-We welcome infrastructure and security feedback on these boundaries.
 
 ## Start here
 
 | To review | Read |
 | --- | --- |
-| Access model and trust limits | This page |
-| Deployment identity, engineer sign-in, and onboarding | [Identity guide](identity.md) |
-| Deployment permissions, bootstrap ownership, and experiment status | [Deployment contract](deployment.md) |
-| Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
-| Sandbox results, findings, repeat procedure, and retained resources | [Validation record](validation.md) |
-| Native runtime-IAM boundary and remaining authority to assess | [Dynamic IAM decision](dynamic-runtime-iam.md) |
-| Functional qualification and retirement | [Functional record](functional-qualification.md) |
-| Deployment security gate and confirmed workload escalation | [Security gate](security-gate.md) |
-| Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
+| Role capabilities and trust limits | This page |
+| Deployment permissions, state, and bootstrap ownership | [Deployment guide](deployment.md) |
+| Trusted automation identity and named engineer access | [Identity guide](identity.md) |
+| Azure scopes and runtime IAM safeguards | [Workload IAM guide](dynamic-runtime-iam.md) |
+| Planned temporary human operations | [Diagnostics guide](diagnostics.md) |
+| Terraform inputs, outputs, and setup | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
 
-## Deployment boundary
+## From review to deployment
 
-The model enrolls explicit workload resource groups in the customer's Entra
-tenant/subscription. A dedicated subscription is the current live qualification
-environment; shared-subscription support remains to be qualified. Permissions
-are scoped to enrolled resource groups, cluster resources,
-and deployment storage. The existing Terraform module provides the infrastructure
-foundation, including AKS, networking, and data services; Helm configures the
-application layer. The managed access model described here is additional work.
-Use of an existing network or AKS cluster requires separate access and
-connectivity validation.
+1. Review the access model with Braintrust. Select the subscription, region,
+   workload groups, deployment storage, and network access required for the
+   intended configuration. Confirm service registrations and capacity quotas.
+2. Run the regional bootstrap using customer administrative credentials and
+   separate customer-controlled Terraform state. It creates the protected
+   Deployment identity, federation trust, storage, and initial scoped grants,
+   and creates or enrolls the selected workload groups.
+3. Provide the non-secret bootstrap outputs to Braintrust for registration and
+   verification. The outputs identify the trusted identity, approved scopes,
+   and per-plane state and operation-record destinations.
+4. Braintrust deploys and operates each data plane using a reviewed Terraform
+   module and Helm chart version through the registered Deployment identity.
 
-The MVP uses native Azure controls and keeps dynamic runtime roles/assignments
-in Braintrust's deployment workflow. Customer-managed runtime IAM and a separate
-customer IAM pipeline are outside the MVP. The custom assignment-controller
-experiment is discontinued. Deployment is a privileged workload administrator;
-an AWS-style runtime permission ceiling is not promised. See the
-[native boundary proposal](dynamic-runtime-iam.md) for the remaining authority
-and qualification gates.
-
-The onboarding goal is a standard customer-applied bootstrap backed by a reusable
-Braintrust identity integration. Directory trust and Azure resource setup require
-separate administrative authority, even when presented as one guided process.
-See the [identity guide](identity.md#onboarding-and-authorization).
+Bootstrap must run first. Applying the data-plane module does not create or
+update its own bootstrap. New workload groups require a customer bootstrap
+update; ordinary releases manage runtime identities and roles within enrolled
+groups. Changes to bootstrap permissions require customer review and application.
 
 ## Roles and access
 
-The following are proposed access profiles, not published Azure role definitions.
-
-| Access profile | Purpose | Intended access |
+| Profile | Purpose | Access and availability |
 | --- | --- | --- |
-| Deployment | Automated infrastructure and application lifecycle | Privileged management of the deployment, required state, and service configuration |
-| Observer | Standing human inspection | Approved health, metrics, and metadata; excludes application content, sensitive configuration, secrets, state, and shell access |
-| Diagnostics | Temporary human operations and troubleshooting | Approved operational changes, application logs, sensitive configuration, and workload sessions |
+| Deployment | Automated infrastructure and application lifecycle | Privileged workload administration, required service data, deployment state, and operation-record delivery; implemented in the preview |
+| Observer | Standing human inspection | Planned access to approved health, metrics, and metadata, excluding application content, secrets, state, sensitive configuration, and shells |
+| Diagnostics | Temporary human operations and troubleshooting | Planned named access to operational changes, logs, sensitive configuration, and workload sessions |
+
+Deployment trusts one designated Braintrust source identity through Microsoft
+Entra workload identity federation. It uses Azure access tokens without storing
+a customer client secret. Engineers will use individual customer-tenant Entra
+identities rather than Deployment credentials. See the [identity guide](identity.md).
 
 ```mermaid
-flowchart TB
-    subgraph BT[Braintrust]
-        M[Deployment service]
-        H[Named engineers]
-        A[Support access service]
+flowchart TD
+    B[Braintrust deployment automation] -->|federated authentication| E[Customer Entra token service]
+    E --> D[Deployment identity]
+    subgraph CUSTOMER["Customer Azure subscription"]
+        P[Protected bootstrap group]
+        W1[Enrolled workload group: data plane A]
+        W2[Enrolled workload group: data plane B]
+        S[(Per-plane deployment state)]
+        L[(Operation records)]
+        P --- D
+        P --- S
+        P --- L
     end
-    subgraph CUSTOMER[Customer Azure environment]
-        D[Deployment identity]
-        O[Standing Observer assignment]
-        P[Temporary named Diagnostics assignment]
-        W[Selected Diagnostics workflow]
-        C[Customer approver<br/>optional approval-required mode]
-        I[Data plane infrastructure and AKS]
-        S[(Deployment state and operation records)]
-    end
-    M -->|federated short-lived credentials| D
-    D -->|provision and update| I
-    D -->|scoped access| S
-    H -->|individual Entra sessions| O
-    H -->|individual Entra sessions| P
-    A -.->|request named access window| W
-    C -.->|approval when required| W
-    W -.->|temporary grant| P
-    O -->|approved health and metadata| I
-    P -->|operations and troubleshooting| I
+    D -->|provision and operate| W1
+    D -->|provision and operate| W2
+    D -->|read and write| S
+    D -->|write records| L
 ```
 
-Deployment and human support use separate identities. Runtime workload identities
-remain distinct from both. The preferred Diagnostics design uses Azure Privileged
-Identity Management (PIM) to expire named assignments; ordinary RBAC with
-Braintrust-managed removal remains an alternative. Observer stays assigned in
-either pattern.
+### Effective access
 
-Diagnostics authorization is a separate choice from the grant mechanism:
+This table describes the Deployment package when enabled. The human columns are
+planned profiles and require separate implementation and validation.
 
-| Authorization mode | Proposed behavior |
+| Capability | Deployment | Planned Observer | Planned Diagnostics |
+| --- | --- | --- | --- |
+| Infrastructure health and metadata | Yes, within enrolled scopes | Approved inspection | Approved inspection |
+| Infrastructure and application changes | Privileged lifecycle management | No | Defined operational changes |
+| Deployment state | Read/write/delete in designated workload state containers | No | No direct grant |
+| Workload secrets, keys, and Blob data | Broad access within enrolled workload groups | No | Through approved operational paths |
+| AKS application administration | Cluster administration for Terraform/Helm operations | Approved inspection only | Defined troubleshooting and sessions |
+| Runtime identities, federation, roles, and grants | Dynamic management within enrolled groups; see IAM limits below | No | No intended IAM administration |
+| Protected bootstrap identity, trust, and storage configuration | No management grant | No intended management grant | No intended management grant |
+| New workload-group enrollment or subscription administration | Customer bootstrap operation | No | No |
+
+Deployment deliberately has access to sensitive workload configuration and data.
+It can also change workloads that use application credentials. Removing a
+particular direct data grant would not establish that the operator cannot reach
+data through those workloads. The [Deployment guide](deployment.md) identifies
+the granted role families and storage scopes.
+
+## Resource groups and regions
+
+Each data plane has a primary enrolled workload resource group. AKS also creates
+a service-managed [node resource group](https://learn.microsoft.com/en-us/azure/aks/faq#why-are-two-resource-groups-created-with-aks) for its infrastructure. The protected
+bootstrap group is separate and must never be enrolled as a workload group.
+
+Deployment administers every enrolled group under its regional bootstrap.
+Separate groups, state containers, or resource names do not isolate data planes
+from that shared identity. Access to unrelated groups, shared networks, or other
+subscriptions requires a separately reviewed exception. Using explicit groups
+permits a design for shared subscriptions; that configuration still requires
+qualification of existing inherited grants and dependencies.
+
+The planned Observer and Diagnostics model covers enrolled data planes across
+regions through assignments established by each regional bootstrap. It does not
+require subscription-wide human access merely to include future clusters.
+
+## Customer controls and responsibilities
+
+| Braintrust | Customer |
 | --- | --- |
-| Braintrust-managed, default | Braintrust activates named access when deeper troubleshooting is needed, with notification according to the operating agreement. Per-incident customer approval is not the default prerequisite. |
-| Customer approval required, optional | An eligible engineer requests activation and customer-designated approvers approve through PIM. Customer ownership of the approval gate and protection against alternate grants require validation. |
+| Supplies the bootstrap and operates reviewed infrastructure and application releases | Applies and maintains the regional bootstrap and approved group enrollment |
+| Uses the registered Deployment identity and records deployment operations | Owns deployment storage, independent recovery access, and retention decisions |
+| Identifies changes that need broader permissions | Reviews and applies bootstrap permission changes |
+| Defines support procedures and the planned human access profiles | Authorizes directory integration and configures applicable customer access and audit policies |
 
-Human access requests have a maximum duration of two hours; effective token and
-session cutoff require separate qualification. The optional approval mode uses a distinct
-activation flow; ordinary RBAC is an alternative for Braintrust-managed access.
-The [Diagnostics guide](diagnostics.md) describes the proposed flows, licensing,
-expiry limits, and open validation questions.
+The bootstrap provisions per-plane state and operation-record containers in a
+regional storage account. Its own Terraform state must remain in a separate
+customer-controlled backend outside Deployment's access. Workload state can
+contain credentials and encryption material and must be treated as sensitive.
 
-## Customer controls and important limits
+The current storage profile uses Entra authorization and a public HTTPS endpoint
+with shared-key access disabled. Private connectivity requires its own reviewed
+network and DNS configuration. Customer-owned audit collection should cover
+Azure control-plane activity and the required service and AKS logs. Operation
+records complement those logs; they are not complete command/output transcripts.
 
-- **Reviewable access:** customer-approved onboarding establishes the trusted
-  identities, scopes, deployment storage, and audit requirements. New permission
-  requirements need a reviewed update.
-- **Privileged deployment:** automation can change workloads that access data.
-  Narrow permissions do not eliminate that trust relationship.
-- **Workload IAM authority:** native runtime delegation can provide additional
-  administration inside the workload group and potentially equivalent human
-  access outside the intended Diagnostics workflow. Direct recipient restrictions
-  are not a transitive permission ceiling. The measured workload IAM tradeoff is
-  [accepted for the MVP](security-gate.md#accepted-mvp-workload-iam-tradeoff); human
-  approval isolation remains unqualified.
-- **Sensitive Diagnostics:** operational access can read or modify application
-  data through logs, configuration, and running workloads.
-- **Independent customer control:** customer administrators retain recovery and
-  revocation authority. Durable revocation must also prevent automation from
-  recreating grants.
-- **Separate safeguards:** scoped Azure permissions, customer-owned policy,
-  retention, and audit controls need service-specific validation. Azure Policy
-  and resource locks are not universal data-access or deletion barriers.
-- **Explicit isolation:** deployments sharing identities or access scopes share
-  that permission boundary. Names and resource prefixes alone do not isolate them.
+## IAM delegation and permission changes
+
+Deployment manages runtime identities, federation, custom roles, and assignments
+as workloads change. Customers do not maintain an expected inventory of runtime
+role IDs or apply a separate runtime IAM package for each release.
+
+Azure's native assignment conditions can restrict recipients and known role
+IDs. They cannot generally reject an assigned role by inspecting its permission
+contents. An existing privileged custom role available at an enrolled group can
+therefore provide additional IAM administration inside that group. **The MVP
+accepts this workload authority.** The blocked-role list is an additional
+safeguard, not a general permissions ceiling. See the [workload IAM limits](dynamic-runtime-iam.md#workload-iam-limits)
+and [Microsoft's documented limitation](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles).
+
+Protected bootstrap administration, unapproved resource groups, subscription
+administration, and directory administration are outside the delegated scope.
+Additional inherited or external grants can change effective access and must
+be reviewed. Updating the data-plane module does not automatically update these
+bootstrap permissions.
+
+## Temporary Diagnostics
+
+The planned Diagnostics workflow activates access for named engineers, with a
+maximum requested duration of two hours. Braintrust-managed activation is the
+default design. Customer-approved activation is a proposed option that still
+requires proof that equivalent workload grants cannot bypass its approval gate.
+It is not an available independent security guarantee in this preview.
+
+Operational access can expose or modify customer data. Assignment expiry or
+removal does not guarantee immediate token revocation or termination of an
+existing connection. See the [Diagnostics guide](diagnostics.md) for the planned
+lifecycle and its limits.
+
+## Data retention and important limits
+
+Data-plane retirement and bootstrap retirement are separate operations. Agree
+on retained application data, backups, state history, and operation records
+before deprovisioning. Do not remove a resource-group enrollment as a substitute
+for retiring its data plane. Customers retain independent recovery and final
+retirement authority.
+
+Understand these boundaries:
+
+- **Privileged deployment:** automation can access data and acquire additional
+  IAM authority inside enrolled workload groups.
+- **Shared access:** data planes under one bootstrap share Deployment authority;
+  separate names and state files do not create separate operator identities.
+- **Retention is not immutability:** Deployment can modify its workload state,
+  and operation-record write access permits overwriting. Versioning and soft
+  deletion aid recovery but do not prevent every destructive change.
+- **Revocation takes coordination:** customer cutoff must address new token
+  issuance, effective grants, issued credentials, active sessions, and the
+  authority to recreate access.
+- **Preview scope:** shared-subscription operation, the final infrastructure
+  baseline, production execution, human profiles, and full credential-lifetime
+  behavior need further qualification before customer rollout.
 
 ## Preview change history
 
 | Date | Change | What to review |
 | --- | --- | --- |
-| 2026-11-06 | Initial Azure architecture preview. | Federated deployment identity, group-managed human eligibility, standing Observer, named Diagnostics, and PIM versus ordinary RBAC. Implementation and effective access remain unvalidated. |
-| 2026-12-03 | Clarified Diagnostics authorization, reusable onboarding, and licensing/expiry conditions. | Braintrust-managed activation by default; optional customer-approved PIM activation; group-driven B2B lifecycle; revocation and license-expiry recovery. The proposed flows still require implementation and live validation. |
-| 2026-12-08 | Added the experimental Deployment bootstrap, role JSON, and runtime-IAM fixture. | Separate bootstrap/workload scopes, provisional Contributor and state grants, opt-in runtime-role authoring/conditional assignments, protected support sentinels, Loop dependencies, and local mock checks. Federation, Azure authorization, editable-role escalation resistance, and full module deployment remain unvalidated. |
-| 2026-12-09 | Updated the standalone bootstrap toolchain to Terraform 1.17.2 and AzureRM 5.16.0. | Previous-patch Terraform policy, exact provider pins, scoped tfenv selection, and reviewed example dependency locks. The data-plane root upgrade is separate work. AWS-only token/signature/policy smoke passed with cleanup; Entra exchange and Azure IAM acceptance remain open. |
-| 2026-12-09 | Recorded isolated Azure IAM/state validation for chunks 3–6. | Bootstrap, exact-source AWS-to-Entra exchange, wrong-source/audience rejections, OIDC state/locking/isolation, and runtime-IAM create/update/refresh/eventual no-change/removal passed. Runtime fixture/delegation and temporary AWS access removed; Azure bootstrap/state/support sentinels retained. Protected-IAM/escalation and credential lifecycle remain untested. |
-| 2026-12-09 | Tested protected IAM, transitive escalation, credential revocation, and interrupted Terraform recovery. | Direct protected changes were denied, but an editable runtime role let its identity grant RBAC administrator to Deployment within the workload group. Temporary access was removed and experimental delegation retired. Trust removal blocked new exchange while an issued token still worked; Contributor removal cut off an existing token after about 77 seconds in this run. Runtime IAM delegation needs redesign before customer use; actual 24-hour token expiry and automatic renewal remain open. |
-| 2026-12-09 | Probed dynamic runtime-role permission policy in the isolated sandbox. | Azure Policy allowed ordinary role creation/renaming and denied exact IAM write plus tested wildcards. Role-assignment rules cannot inspect referenced role contents, so end-to-end runtime IAM remains unaccepted; see the [decision](dynamic-runtime-iam.md). |
-| 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. This was a software-gate experiment, subsequently discontinued; its results do not qualify the native proposal. See the [record](dynamic-runtime-iam.md). |
-| 2026-12-09 | Removed the assignment-controller prototype and revised the MVP around native Azure controls. | Runtime roles remain dynamic and Braintrust-managed; customer-managed runtime IAM is outside the MVP. The baseline has no runtime delegation. Assess residual workload IAM/human-grant authority and test protected-scope containment before adding native runtime grants. See the [native proposal](dynamic-runtime-iam.md). |
-| 2026-12-10 | Implemented customer-enrolled groups, native functional Deployment grants, separate state/evidence destinations, and a renewable local executor. | Resumed qualification passed runtime lifecycle in three groups, two full infrastructure/no-change plans, and Helm/application install/upgrade/readback. Both planes and all fixtures were retired; bootstrap/state/evidence and empty groups are retained. Direct/transitive security tests remain explicitly deferred. The [pause checkpoint](checkpoint-2026-12-10.md) is historical. Loop remains an unmerged/unqualified integration dependency. See the [functional record](functional-qualification.md). |
-| 2026-12-11 | Began the native Deployment security gate. | Sampled protected bootstrap and unrelated-group probes were denied. A transitive path through an administrator-created privileged role granted RBAC Administrator to Deployment within an approved group; all test grants were removed. Corrected a User Access Administrator role-ID typo in source and three sandbox conditions; effective denial retest remains open. See the [security gate](security-gate.md). |
-| 2026-12-11 | Completed the Deployment-only sandbox gate and accepted the native workload IAM tradeoff for the MVP. | Sampled direct/transitive protected-scope probes and move validation denied access; corrected built-in role exclusions passed live retesting. Privileged custom-role escalation inside an enrolled group remains accepted workload authority. All test resources/access were removed and bootstrap plan had no changes. See the [decision and Microsoft warning](security-gate.md#accepted-mvp-workload-iam-tradeoff); human access and remaining credential-lifecycle qualifications are separate. |
+| 2026-12-11 | Established the regional bootstrap and Deployment access model. | Customer-enrolled groups, separate bootstrap state, dynamic runtime IAM, and accepted workload IAM authority under native Azure controls. |
+| 2026-12-11 | Aligned the customer guides with the AWS managed BYOC documentation. | Ownership, onboarding, effective access, customer controls, and material limits; detailed engineering records are maintained separately. |

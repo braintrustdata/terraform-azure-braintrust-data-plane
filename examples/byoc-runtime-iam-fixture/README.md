@@ -16,11 +16,12 @@ without changing bootstrap. Inspect `plan -detailed-exitcode`: status 2 is a
 difference to review, and only status 0 proves convergence. Use bounded read-only
 retries for expected IAM propagation rather than reapplying to hide drift.
 
-Direct/transitive escalation, protected-resource mutations, and unapproved-group
-denial probes are explicitly deferred by the user until the cybersecurity stage.
-No normal create/update result proves those denials. Preserve the historical
-findings and follow the separate security matrix once authorized.
+The separate [Deployment-only security pass](../../managed-byoc-v2/development/security-gate.md)
+records direct/transitive escalation, protected-resource, and unapproved-group
+results and the accepted workload IAM tradeoff. Normal fixture create/update
+success does not prove scope denials. Repeat affected security checks only within
+the authorized sandbox task scope when the implementation changes.
 
-The [functional record](../../managed-byoc-v2/functional-qualification.md) tracks
-the new native run; the [historical record](../../managed-byoc-v2/validation.md)
+The [functional record](../../managed-byoc-v2/development/functional-qualification.md) tracks
+the new native run; the [historical record](../../managed-byoc-v2/development/validation.md)
 retains earlier escalation and retired-controller results.
