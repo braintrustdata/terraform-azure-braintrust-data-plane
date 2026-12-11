@@ -4,6 +4,12 @@ module "braintrust" {
   source = "github.com/braintrustdata/terraform-azure-braintrust-data-plane"
   # Append '?ref=<version_tag>' to lock to a specific version of the module.
 
+  # Required even without the Sandbox Service. See provider.tf.
+  providers = {
+    azurerm                    = azurerm
+    kubernetes.sandbox_service = kubernetes.sandbox_service
+  }
+
   ### Examples below are set to production-sized defaults. Feel free to change them to your needs.
 
   # This is primarily used for tagging and naming resources in your Azure account.
@@ -61,4 +67,11 @@ module "braintrust" {
 
   # CIDR block for the VNet. The core Braintrust services will be deployed in this VNet.
   vnet_address_space_cidr = "10.185.0.0/20"
+
+  ### Loop sandboxes (Sandbox Service)
+  # A dedicated AKS cluster of Firecracker workers for Loop. Requires kubelogin; see provider.tf.
+  # create_sandbox_service      = true
+  # sandbox_service_version_tag = "<braintrust-release-tag>" # same release as the Loop Runtime image
+  # Limit the sandbox cluster API to your Terraform runner and operators.
+  # sandbox_service_api_authorized_ip_ranges = ["<terraform-runner-egress-cidr>"]
 }

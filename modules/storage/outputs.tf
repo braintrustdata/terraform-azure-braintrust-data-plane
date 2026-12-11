@@ -47,3 +47,8 @@ output "connection_string_secret_name" {
   description = "The name of the secret containing the connection string"
   value       = azurerm_key_vault_secret.azure-storage-connection-string.name
 }
+
+output "blob_private_dns_zone_id" {
+  value       = var.existing_blob_private_dns_zone_id != "" ? var.existing_blob_private_dns_zone_id : azurerm_private_dns_zone.blob[0].id
+  description = "privatelink.blob.core.windows.net zone linked to the VNet"
+}

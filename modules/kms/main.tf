@@ -25,3 +25,23 @@ resource "azurerm_key_vault" "main" {
 }
 
 data "azurerm_client_config" "current" {}
+
+# The vault uses Azure RBAC, and Azure subscription roles such as Owner give no
+# access to its secrets and keys. Terraform creates both, so the identity that
+# runs it needs a data role on the vault.
+resource "azurerm_role_assignment" "terraform_key_vault_administrator" {
+  count                = var.grant_terraform_key_vault_administrator ? 1 : 0
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Administrator"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# Key Vault data roles take a few minutes to apply, and the azurerm provider
+# does not retry a 403.
+resource "time_sleep" "terraform_key_vault_administrator" {
+  count           = var.grant_terraform_key_vault_administrator ? 1 : 0
+  create_duration = "120s"
+  triggers = {
+    role_assignment = azurerm_role_assignment.terraform_key_vault_administrator[0].id
+  }
+}

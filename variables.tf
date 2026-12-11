@@ -45,6 +45,12 @@ variable "key_vault_id" {
   default     = null
 }
 
+variable "grant_terraform_key_vault_administrator" {
+  description = "Grant the identity running Terraform Key Vault Administrator on the Key Vault this module creates, which it needs to create secrets and keys there. Set false if another tool grants it. If the identity already has this exact assignment on the vault, import it or set false. Unused with key_vault_id."
+  type        = bool
+  default     = true
+}
+
 variable "brainstore_license_key" {
   type        = string
   description = "The license key for the Brainstore instance. You can find this in the Braintrust UI under Settings > Data Plane > Brainstore License Key."
@@ -236,4 +242,107 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
   description = "Resource ID of the AKS internal load balancer frontend IP configuration (required if enable_front_door is true)."
   type        = string
   default     = null
+}
+
+## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
+variable "create_sandbox_service" {
+  description = "Create the Sandbox Service: a dedicated AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM and storage costs. Needs a configured kubernetes.sandbox_service provider; see modules/sandbox-service/README.md."
+  type        = bool
+  default     = false
+}
+
+variable "sandbox_service_version_tag" {
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. Keep it compatible with the Loop Runtime image in the Helm chart."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.sandbox_service_version_tag != null
+    error_message = "Set sandbox_service_version_tag when create_sandbox_service is true."
+  }
+}
+
+variable "sandbox_service_nodes_subnet_cidr" {
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_loop_egress_gateway_ip" {
+  description = "Static private IP in the services subnet for Loop's internal forward-proxy load balancer (TCP 4002). Defaults to a high address of the managed services subnet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_existing_vnet_cidrs" {
+  description = "With existing_vnet: CIDRs of the services and private endpoint subnets."
+  type = object({
+    services_subnet_cidr         = string
+    private_endpoint_subnet_cidr = string
+  })
+  default = null
+}
+
+variable "sandbox_worker_vm_size" {
+  description = "Sandbox worker VM size: an Intel Ddsv6, Dldsv6, Edsv6 or Lsv3 size, which support nested virtualization and have local NVMe disks."
+  type        = string
+  default     = "Standard_D16ds_v6"
+}
+
+variable "sandbox_checkpoint_delete_lock" {
+  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling create_sandbox_service, removes the lock and then the account."
+  type        = bool
+  default     = true
+}
+
+variable "sandbox_service_pod_cidr" {
+  description = "Azure CNI Overlay pod CIDR for the Sandbox Service cluster. Leave null for the module default (10.248.0.0/14). Must not overlap the VNet or any peered network."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_worker_max_count" {
+  description = "Maximum number of Sandbox Service worker nodes."
+  type        = number
+  default     = 400
+}
+
+variable "sandbox_service_operator_principal_ids" {
+  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_loop_runtime_principal_id" {
+  description = "Object ID of an existing managed identity for Loop Runtime. Leave null to create a dedicated identity federated to the module's AKS cluster; required when create_aks_cluster is false."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
+    error_message = "Set sandbox_loop_runtime_principal_id when create_sandbox_service is true and create_aks_cluster is false."
+  }
+}
+
+variable "sandbox_loop_runtime_client_id" {
+  description = "Client ID of the identity in sandbox_loop_runtime_principal_id, returned in loop_runtime_helm_values. Required with sandbox_loop_runtime_principal_id."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = (var.sandbox_loop_runtime_principal_id == null) == (var.sandbox_loop_runtime_client_id == null)
+    error_message = "Set sandbox_loop_runtime_client_id and sandbox_loop_runtime_principal_id together."
+  }
+}
+
+variable "sandbox_service_api_authorized_ip_ranges" {
+  description = "CIDRs allowed to reach the Sandbox Service cluster's API server, which accepts Entra ID tokens only. Include the Terraform runner's egress and operator ranges. Empty allows any address."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_service_grant_terraform_cluster_admin" {
+  description = "Grant the identity running Terraform Azure Kubernetes Service RBAC Cluster Admin on the Sandbox Service cluster, which it needs to create the installer Job. Set false if another tool grants it before the apply."
+  type        = bool
+  default     = true
 }

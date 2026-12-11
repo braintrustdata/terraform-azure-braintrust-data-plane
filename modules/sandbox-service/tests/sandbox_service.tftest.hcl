@@ -1,0 +1,290 @@
+mock_provider "azurerm" {
+  mock_data "azurerm_client_config" {
+    defaults = {
+      tenant_id       = "00000000-0000-0000-0000-000000000001"
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+      object_id       = "00000000-0000-0000-0000-0000000000ee"
+    }
+  }
+  mock_resource "azurerm_storage_account" {
+    defaults = {
+      id                    = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/btsbxtest"
+      primary_blob_endpoint = "https://btsbxtest.blob.core.windows.net/"
+    }
+  }
+  mock_resource "azurerm_kubernetes_cluster" {
+    defaults = {
+      id              = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ContainerService/managedClusters/demo-dp-sandbox"
+      oidc_issuer_url = "https://oidc.example/"
+      kube_config = [{
+        host                   = "https://demo-dp-sandbox-abc.hcp.eastus2.azmk8s.io:443"
+        cluster_ca_certificate = "Q0EtUEVN" # base64("CA-PEM")
+      }]
+    }
+  }
+  mock_resource "azurerm_key_vault_secret" {
+    defaults = {
+      resource_versionless_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/secrets/mock"
+    }
+  }
+  mock_resource "azurerm_key_vault_key" {
+    defaults = {
+      resource_versionless_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/keys/mock"
+      versionless_id          = "https://demo-kv.vault.azure.net/keys/mock"
+    }
+  }
+  mock_resource "azurerm_storage_container" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/btsbxtest/blobServices/default/containers/sandbox-filesystems"
+    }
+  }
+  mock_resource "azurerm_user_assigned_identity" {
+    defaults = {
+      id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/mock"
+      principal_id = "00000000-0000-0000-0000-0000000000bb"
+      client_id    = "00000000-0000-0000-0000-0000000000cc"
+    }
+  }
+  mock_resource "azurerm_private_dns_zone" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/demo-dp.sandbox.internal"
+    }
+  }
+  mock_resource "azurerm_subnet" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/mock"
+    }
+  }
+  mock_resource "azurerm_network_security_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/networkSecurityGroups/mock"
+    }
+  }
+  mock_resource "azurerm_application_security_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/applicationSecurityGroups/mock"
+    }
+  }
+  mock_resource "azurerm_role_definition" {
+    defaults = {
+      role_definition_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000002/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-0000000000dd"
+    }
+  }
+}
+
+mock_provider "azapi" {
+  mock_resource "azapi_resource" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/secrets/mock"
+    }
+  }
+}
+mock_provider "random" {}
+mock_provider "time" {}
+mock_provider "kubernetes" {}
+
+mock_provider "http" {
+  mock_data "http" {
+    defaults = {
+      status_code   = 200
+      response_body = <<-YAML
+        Outputs:
+          SandboxServiceChartUrl:
+            Value: https://braintrust-cf-us-east-1.s3.amazonaws.com/sandbox-service/a7357c8608ae8cc4fcce96af000393722aaa3d3633da569d6ff49f757d367c51/sandbox-service-0.1.0.tgz
+          SandboxServiceHelmValues:
+            Value:
+              Fn::Sub:
+                - '{"image": "public.ecr.aws/braintrust/sandbox-service:abc", "replicas": 1, "prewarmTemplates": [{"image": "public.ecr.aws/braintrust/codex-runtime@sha256:def", "resources": {"vcpu_count": $${LoopRuntimeSandboxVcpuCount}}}]}'
+                - {}
+      YAML
+    }
+  }
+}
+
+variables {
+  deployment_name                  = "demo_dp"
+  version_tag                      = "v2.26.0"
+  location                         = "eastus2"
+  resource_group_name              = "demo"
+  resource_group_id                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo"
+  vnet_id                          = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main"
+  vnet_name                        = "demo-main"
+  nodes_subnet_cidr                = "10.175.12.0/22"
+  data_plane_subnet_cidrs          = ["10.175.0.0/21"]
+  private_endpoint_subnet_id       = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/pe"
+  private_endpoint_subnet_cidr     = "10.175.8.0/26"
+  blob_private_dns_zone_id         = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
+  loop_egress_gateway_ip           = "10.175.7.250"
+  key_vault_id                     = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv"
+  brainstore_license_key_secret_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/secrets/brainstore-license-key"
+  loop_runtime_principal_id        = "00000000-0000-0000-0000-0000000000aa"
+}
+
+run "defaults" {
+  command = apply
+
+  assert {
+    condition     = length(azurerm_network_security_group.sandbox.security_rule) == length(distinct([for r in azurerm_network_security_group.sandbox.security_rule : r.name]))
+    error_message = "Azure requires NSG rule names to be unique across both directions."
+  }
+  assert {
+    condition     = alltrue([for secret in azapi_resource.tls : secret.type == "Microsoft.KeyVault/vaults/secrets@2023-07-01"])
+    error_message = "TLS secrets must be created through ARM, which never returns their values to Terraform state."
+  }
+  assert {
+    condition     = kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["braintrust.io/workload"] == "sandbox-system" && kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["kubernetes.io/arch"] == "amd64"
+    error_message = "The installer Job runs on the amd64 system node."
+  }
+  assert {
+    condition     = kubernetes_job_v1.install.spec[0].backoff_limit == 0 && !kubernetes_job_v1.install.spec[0].template[0].spec[0].automount_service_account_token && kubernetes_job_v1.install.wait_for_completion
+    error_message = "The installer Job runs once, mounts no API token, and Terraform waits for it."
+  }
+  assert {
+    condition     = kubernetes_job_v1.install.spec[0].template[0].metadata[0].labels["azure.workload.identity/use"] == "true" && kubernetes_service_account_v1.installer.metadata[0].annotations["azure.workload.identity/client-id"] == azurerm_user_assigned_identity.installer.client_id
+    error_message = "The installer Job uses the installer identity through Workload Identity."
+  }
+  assert {
+    condition     = azurerm_federated_identity_credential.installer.subject == "system:serviceaccount:braintrust-sandbox-installer:sandbox-installer" && azurerm_federated_identity_credential.installer.issuer == azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
+    error_message = "The installer identity trusts only the installer service account on the sandbox cluster."
+  }
+  assert {
+    condition     = startswith(kubernetes_job_v1.install.spec[0].template[0].spec[0].container[0].image, "mcr.microsoft.com/azure-cli:") && strcontains(kubernetes_job_v1.install.spec[0].template[0].spec[0].container[0].image, "@sha256:")
+    error_message = "The installer image is pinned by digest."
+  }
+  assert {
+    condition     = local.installer_config.kubernetes.server == "https://kubernetes.default.svc" && local.installer_config.kubernetes.ca == "CA-PEM"
+    error_message = "The installer reaches the API through the in-cluster Service with the cluster CA."
+  }
+  assert {
+    condition     = kubernetes_config_map_v1.installer.data["installer.py"] == file("${path.module}/installer/installer.py")
+    error_message = "The Job mounts the installer source."
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 1 && azurerm_role_assignment.terraform_cluster_admin[0].principal_id == "00000000-0000-0000-0000-0000000000ee"
+    error_message = "The Terraform caller gets Kubernetes access to create the installer Job."
+  }
+  assert {
+    condition     = output.kubernetes.host == "https://demo-dp-sandbox-abc.hcp.eastus2.azmk8s.io:443"
+    error_message = "The module returns the API endpoint for the caller's kubernetes provider."
+  }
+
+  assert {
+    condition     = azurerm_kubernetes_cluster.sandbox.name == "demo-dp-sandbox"
+    error_message = "Cluster names replace underscores."
+  }
+  assert {
+    condition     = !azurerm_kubernetes_cluster.sandbox.private_cluster_enabled && azurerm_kubernetes_cluster.sandbox.local_account_disabled && azurerm_kubernetes_cluster.sandbox.azure_active_directory_role_based_access_control[0].azure_rbac_enabled
+    error_message = "The API server accepts Entra ID tokens only: local accounts disabled, Azure RBAC on."
+  }
+  assert {
+    condition     = azurerm_kubernetes_cluster.sandbox.node_os_upgrade_channel == "None"
+    error_message = "Node image upgrades would reimage workers running sandboxes."
+  }
+  assert {
+    condition     = azurerm_kubernetes_cluster_node_pool.workers.vm_size == "Standard_D16ds_v6"
+    error_message = "Workers default to a local NVMe size."
+  }
+  assert {
+    condition     = azurerm_kubernetes_cluster_node_pool.workers.node_taints == tolist(["braintrust.io/sandbox=true:NoSchedule"]) && azurerm_kubernetes_cluster_node_pool.workers.node_labels["braintrust.io/workload"] == "sandbox-service"
+    error_message = "Workers carry the chart's label and taint."
+  }
+  assert {
+    condition     = local.checkpoint_store == "https://btsbxtest.blob.core.windows.net/sandbox-filesystems/sandbox-filesystems"
+    error_message = "Checkpoint store must be an Azure Blob URL the worker's object_store parses."
+  }
+  assert {
+    condition     = local.helm_values.externalDns.provider == "azure-private-dns" && !local.helm_values.nodeAutoscaler.enabled && local.helm_values.workerNodeReaderGroup == ""
+    error_message = "Helm values must use Azure DNS and AKS's own autoscaler."
+  }
+  assert {
+    condition     = local.helm_values.image == "public.ecr.aws/braintrust/sandbox-service:abc" && local.helm_values.prewarmTemplates[0].image == "public.ecr.aws/braintrust/codex-runtime@sha256:def"
+    error_message = "Images come from the release metadata."
+  }
+  assert {
+    condition     = local.installer_config.key_vault_name == "demo-kv" && local.installer_config.license_key_secret_name == "brainstore-license-key"
+    error_message = "Installer config derives Key Vault and license names."
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.loop_runtime_client_tls) == 3 && !contains(keys(azurerm_role_assignment.loop_runtime_client_tls), "server")
+    error_message = "Loop Runtime reads only the three client TLS secrets."
+  }
+  assert {
+    condition     = length(azurerm_management_lock.checkpoints) == 1
+    error_message = "Checkpoints are locked by default."
+  }
+  assert {
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowPrivateEndpoints"]).source_address_prefixes == toset(["10.175.12.0/22", "10.248.0.0/14"])
+    error_message = "Only the cluster reaches the private endpoints."
+  }
+  assert {
+    condition = alltrue([
+      for rule in azurerm_network_security_group.sandbox.security_rule :
+      length(coalesce(rule.source_application_security_group_ids, [])) == 0 && length(coalesce(rule.destination_application_security_group_ids, [])) == 0
+    ])
+    error_message = "AKS ignores node pool ASGs without a preview feature, so NSG rules must not depend on them."
+  }
+  assert {
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowLoopRuntimeToWorkers"]).destination_address_prefix == "10.175.12.0/22"
+    error_message = "Loop Runtime reaches workers on the nodes subnet."
+  }
+  assert {
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowWorkersToLoopEgressGateway"]).destination_address_prefix == "10.175.7.250"
+    error_message = "Workers reach only Loop's forward proxy in the data plane."
+  }
+}
+
+run "unlocked_checkpoints" {
+  command = plan
+  variables {
+    checkpoint_delete_lock = false
+  }
+  assert {
+    condition     = length(azurerm_management_lock.checkpoints) == 0
+    error_message = "The lock can be removed before disabling the service."
+  }
+}
+
+run "rejects_worker_sizes_without_local_nvme" {
+  command = plan
+  variables {
+    worker_vm_size = "Standard_D16ds_v5"
+  }
+  expect_failures = [var.worker_vm_size]
+}
+
+run "authorized_api_ranges_and_operators" {
+  command = plan
+  variables {
+    api_authorized_ip_ranges = ["192.0.2.10/32"]
+    operator_principal_ids   = ["00000000-0000-0000-0000-0000000000ee", "00000000-0000-0000-0000-0000000000ff"]
+  }
+  assert {
+    condition     = azurerm_kubernetes_cluster.sandbox.api_server_access_profile[0].authorized_ip_ranges == toset(["192.0.2.10/32"])
+    error_message = "Authorized ranges limit the API server."
+  }
+  assert {
+    condition     = keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
+    error_message = "The Terraform caller's own grant is not duplicated as an operator grant."
+  }
+}
+
+run "caller_grant_disabled" {
+  command = plan
+  variables {
+    grant_terraform_cluster_admin = false
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee"]
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 0 && length(azurerm_role_assignment.operators) == 1
+    error_message = "Without the caller grant, an operator grant for the caller stays."
+  }
+}
+
+run "rejects_pod_cidr_too_small_for_workers" {
+  command = plan
+  variables {
+    pod_cidr         = "10.248.0.0/16"
+    worker_max_count = 400
+  }
+  expect_failures = [azurerm_kubernetes_cluster_node_pool.workers]
+}

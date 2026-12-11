@@ -45,6 +45,8 @@ terraform apply
 
 Deployment takes approximately **15-20 minutes**.
 
+The Key Vault uses Azure RBAC, so Owner or Contributor on the subscription does not let Terraform create its secrets and keys. The module grants the identity running Terraform `Key Vault Administrator` on the vault it creates, then waits two minutes for the grant to apply. Set `grant_terraform_key_vault_administrator = false` if another tool grants it. If you already granted that role on the vault by hand, import the assignment or set the variable to false; Azure rejects a duplicate assignment.
+
 ### 3.1. Restart PostgreSQL (first deploy only)
 
 The Terraform module configures PostgreSQL static parameters (`shared_preload_libraries`, `cron.database_name`) that require a server restart to take effect. The Azure provider does not restart the server automatically to avoid unintended downtime on subsequent applies.
@@ -112,11 +114,13 @@ After the Helm chart is deployed, you will need to enable Front Door to allow ex
 lb_ip_address=$(
   kubectl get service braintrust-api -n braintrust -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 )
-# Find the resource ID of the internal load balancer frontend IP configuration
+# Find the resource ID of the internal load balancer frontend IP configuration.
+# Select the frontend by its IP: the load balancer can have other frontends, such as
+# Loop's egress gateway when create_sandbox_service is true.
 az network lb list \
-  --query "[?frontendIPConfigurations[?privateIPAddress=='$lb_ip_address']].{
-     LB_IPAddress: frontendIPConfigurations[0].privateIPAddress,
-     LB_FrontendIPConfigId: frontendIPConfigurations[0].id
+  --query "[].frontendIPConfigurations[?privateIPAddress=='$lb_ip_address'][].{
+     LB_IPAddress: privateIPAddress,
+     LB_FrontendIPConfigId: id
   }" -o table
 ```
 

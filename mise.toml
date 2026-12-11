@@ -15,8 +15,12 @@ run = """
 #!/usr/bin/env bash
 set -e
 echo "Validating module"
+# Callers pass kubernetes.sandbox_service. A temporary empty configuration stands in for it.
+trap 'rm -f validate_providers.tf' EXIT
+echo 'provider "kubernetes" { alias = "sandbox_service" }' > validate_providers.tf
 terraform init
 terraform validate
+rm -f validate_providers.tf
 
 echo "Validating example code"
 cd examples/default
