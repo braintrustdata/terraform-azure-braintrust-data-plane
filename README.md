@@ -114,11 +114,13 @@ After the Helm chart is deployed, you will need to enable Front Door to allow ex
 lb_ip_address=$(
   kubectl get service braintrust-api -n braintrust -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 )
-# Find the resource ID of the internal load balancer frontend IP configuration
+# Find the resource ID of the internal load balancer frontend IP configuration.
+# Select the frontend by its IP: the load balancer can have other frontends, such as
+# Loop's egress gateway when create_sandbox_service is true.
 az network lb list \
-  --query "[?frontendIPConfigurations[?privateIPAddress=='$lb_ip_address']].{
-     LB_IPAddress: frontendIPConfigurations[0].privateIPAddress,
-     LB_FrontendIPConfigId: frontendIPConfigurations[0].id
+  --query "[].frontendIPConfigurations[?privateIPAddress=='$lb_ip_address'][].{
+     LB_IPAddress: privateIPAddress,
+     LB_FrontendIPConfigId: id
   }" -o table
 ```
 
