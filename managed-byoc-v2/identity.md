@@ -1,131 +1,92 @@
-# Deployment and identity
+# Identity and trust
 
 [Back to overview](README.md#start-here)
 
-**Status: design preview · Work in progress.** These are proposed trust and
-deployment patterns. Permission definitions and bootstrap implementation are
-outside this preview.
+Deployment uses a customer-owned managed identity and Microsoft Entra workload
+identity federation. Bootstrap can separately create human role definitions and
+bind already-provisioned customer-tenant Entra groups to Observer. Named workforce
+integration and temporary Diagnostics activation remain planned.
 
-## Deployment identity
+## Deployment trust
 
-The proposed model uses a customer-owned user-assigned managed identity dedicated
-to the customer deployment boundary. Microsoft Entra workload identity federation
-exchanges proof of an approved Braintrust workload identity for short-lived Azure
-access tokens. This avoids storing a customer client secret in Braintrust's
-deployment service.
+Bootstrap creates a user-assigned managed identity in the protected bootstrap
+group. Its federation trust accepts the exact designated Braintrust AWS source
+role through the account-specific outbound issuer and Azure exchange audience.
+Braintrust supplies those identifiers for customer review during onboarding.
+The trust does not admit the entire Braintrust account or arbitrary engineers.
+
+Entra exchanges the signed source assertion for Azure access tokens associated
+with Deployment. Braintrust does not store a customer client secret. The source
+assertion and resulting Azure token have separate lifetimes; a short assertion
+does not impose the same lifetime on the Azure token.
 
 ```mermaid
-flowchart TB
-    subgraph BT[Braintrust]
-        B[Deployment service]
-        X[Authorized deployment operation]
-        B -->|start operation| X
-    end
-    subgraph CUSTOMER[Customer Azure environment]
-        T[Entra token service]
-        D[Deployment managed identity]
-        R[Approved Azure and AKS resources]
-        S[(Protected deployment storage)]
-        D -.->|configured federation trust| T
-        D -.->|scoped permissions| R
-        D -.->|scoped permissions| S
-    end
-    B -->|signed workload identity proof| T
-    T -->|Azure access tokens| X
-    X -->|provision and update| R
-    X -->|state and operation records| S
+sequenceDiagram
+    participant B as Braintrust automation
+    participant S as Approved source identity
+    participant E as Customer Entra token service
+    participant A as Azure and AKS resources
+    B->>S: Obtain signed workload assertion
+    B->>E: Exchange assertion for Deployment access
+    E-->>B: Azure access token
+    B->>A: Operate under assigned Deployment permissions
 ```
 
-The intended boundary is the exact trusted workload identity, tenant, and assigned
-resource scopes. Deployment receives the permissions needed for Terraform and Helm
-operations. Runtime identities receive their own service permissions. Support
-activation authority is kept separate from deployment execution.
+Authentication establishes the caller. Resource assignments determine access.
+An operation identifier supports audit correlation but does not reduce the
+identity's permissions. The [Deployment guide](deployment.md) describes the
+assigned scopes and data access.
 
-Azure permissions set the identity's access ceiling. An operation identifier
-supports audit correlation; it does not independently narrow those permissions.
-Federation also does not establish network connectivity: access to private AKS
-and service endpoints requires a reviewed network and DNS path.
-
-Token renewal across long operations, separation between customer deployments,
-and behavior after trust or permission removal require validation. Stopping new
-token issuance does not immediately invalidate previously issued credentials.
-See [Microsoft's federation overview](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation).
+Federation does not provide a network connection. Private AKS and service
+endpoints require their own reviewed connectivity and DNS path. See
+[Microsoft's federation overview](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation).
 
 ## Named engineer access
 
-Braintrust engineers authenticate through the Braintrust workforce identity
-provider and a Braintrust Entra home identity. The design reuses that workforce
-integration across customers. Customer Entra B2B collaboration represents each
-engineer individually as a guest in the customer tenant, where the customer
-applies its external-access, MFA, and device requirements.
+The intended human model represents each eligible Braintrust engineer
+individually in the customer tenant through an approved Entra integration.
+Customer external-access and applicable sign-in policies govern that access.
+Engineers use their own identities and do not receive Deployment credentials.
 
-Braintrust maintains support-group eligibility centrally. Native Entra
-cross-tenant synchronization of approved users and security groups is the
-preferred lifecycle candidate. Customer resource roles remain defined and
-assigned in the customer environment; synchronization does not copy Azure role
-permissions. Bootstrap configuration references stable groups, not a maintained
-list of engineers. Supported automation, licensing, and lifecycle behavior still
-need validation. See [cross-tenant synchronization](https://learn.microsoft.com/en-us/entra/identity/multi-tenant-organizations/cross-tenant-synchronization-overview).
+Observer provides opt-in standing access to selected health, metrics, and
+metadata through existing customer-tenant groups. Diagnostics is planned as a
+temporary assignment for a named engineer; bootstrap creates its definitions
+without assigning them. Enabling Diagnostics for one engineer should not elevate
+the entire support group.
+Approved support scope should include the enrolled data planes across regions;
+new regions and groups must be covered by their bootstrap configuration.
 
-```mermaid
-flowchart TB
-    subgraph BT[Braintrust]
-        S[Workforce SSO]
-        H[Entra home tenant<br/>named users and support groups]
-        S -->|sign-in| H
-    end
-    subgraph CUSTOMER[Customer Azure environment]
-        U[Named B2B guests<br/>and support groups]
-        O[Standing Observer assignment]
-        D[Named Diagnostics assignment<br/>after activation]
-        R[Approved Azure and AKS resources]
-        U -->|group-based access| O
-        U -->|individual session after activation| D
-        O -->|approved health and metadata| R
-        D -->|temporary troubleshooting access| R
-    end
-    H -->|B2B sign-in| U
-    H -.->|cross-tenant provisioning candidate| U
-```
-
-Observer is assigned to the approved support group. A Diagnostics request selects
-an eligible engineer and resolves that person to their customer-tenant identity.
-The temporary grant is individual, so opening a window does not elevate the
-entire support group. Opening or closing that window does not change workforce
-assignments or group membership. See [Diagnostics](diagnostics.md) and
-[Entra cross-tenant controls](https://learn.microsoft.com/en-us/entra/external-id/cross-tenant-access-overview).
-
-Synchronization manages the support cohort, not the Diagnostics timer. Stopping
-synchronization alone does not remove existing identities or grants. Offboarding
-must also reconcile active Diagnostics windows and prevent automation from
-recreating revoked access.
+The [human definitions and assignment map](permissions.md#human-profiles) describe
+the bootstrap opt-in. Effective-role qualification, the workforce lifecycle,
+group provisioning, and applicable licensing remain under development. Directory
+integration does not itself grant Azure resource or Kubernetes permissions. See the [Diagnostics guide](diagnostics.md) for the
+planned operational lifecycle.
 
 ## Onboarding and authorization
 
-The proposed standard onboarding package has two administrative components:
-
-| Component | Customer approval and setup |
+| Component | Customer administration |
 | --- | --- |
-| Directory integration | B2B trust, approved provisioning scope, guest/group lifecycle, and applicable external-access policies |
-| Azure resource bootstrap | Deployment identity and federation trust, roles and scopes, protected deployment storage, and audit destinations |
+| Deployment bootstrap | Authorize the source identity, apply the regional Terraform bootstrap, and approve enrolled groups and storage |
+| Directory integration, planned | Authorize named external identities and their lifecycle, external-access policy, and any required provisioning |
+| Observer resource access, opt-in preview | Supply existing Entra group IDs; bootstrap assigns the two Observer components at enrolled workload groups |
+| Diagnostics resource access, planned activation | Use the predefined roles for temporary named assignments at approved resource and AKS namespace scopes |
 
-Directory administrators authorize the identity integration. Subscription
-administrators authorize resource roles and scopes. These can form one guided
-onboarding process, but subscription ownership alone does not authorize directory
-administration. The automation and consent steps required for a single unattended
-bootstrap remain under validation.
+Subscription administration and directory administration are separate
+authorities. Customers must provide the appropriate administrators for each
+component. Azure management access and Kubernetes authorization also require
+separate configuration; subscription Reader alone does not define the intended
+Observer profile or Kubernetes access.
 
-Provisioning, external-access policies, and PIM have separate licensing
-requirements. Confirm the applicable prerequisites in each tenant. Choosing
-ordinary RBAC avoids the PIM scheduling dependency; it does not establish that
-the entire human-access integration is license-free.
+## Revocation and recovery
 
-AKS access must preserve individual attribution and enforce the intended
-permissions without shared administrator credentials. Azure management access
-and Kubernetes authorization require separate review.
+The customer can use independent administrative access to remove federation,
+remove effective grants, and prevent Braintrust from recreating access. Trust
+removal blocks new exchanges once effective; it does not immediately invalidate
+already-issued Azure tokens. Role changes have propagation delays, and existing
+connections follow the affected service's behavior.
 
-Observer needs a tested allowlist. Generic Reader access, broad read permissions,
-or the absence of data-plane permissions do not prove that sensitive content is
-inaccessible. Review logs, resource configuration, inherited grants, and
-Kubernetes access together before accepting the profile as data-blind.
-See [Azure log-access behavior](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-access).
+A durable cutoff must consider runtime identities and other grants inside the
+enrolled groups, not only the primary Deployment identity. Human offboarding
+must reconcile active assignments and sessions as well as directory membership.
+Stopping identity synchronization alone is not proof that all resource access
+has ended.

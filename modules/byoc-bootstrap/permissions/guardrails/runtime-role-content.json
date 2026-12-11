@@ -1,0 +1,53 @@
+{
+  "if": {
+    "allOf": [
+      {
+        "equals": "Microsoft.Authorization/roleDefinitions",
+        "field": "type"
+      },
+      {
+        "anyOf": [
+          {
+            "count": {
+              "field": "Microsoft.Authorization/roleDefinitions/permissions[*].actions[*]",
+              "where": {
+                "anyOf": [
+                  {
+                    "like": "Microsoft.Authorization/*",
+                    "value": "[current()]"
+                  },
+                  {
+                    "contains": "*",
+                    "value": "[first(split(current(), '/'))]"
+                  }
+                ]
+              }
+            },
+            "greater": 0
+          },
+          {
+            "count": {
+              "field": "Microsoft.Authorization/roleDefinitions/permissions[*].dataActions[*]",
+              "where": {
+                "anyOf": [
+                  {
+                    "like": "Microsoft.Authorization/*",
+                    "value": "[current()]"
+                  },
+                  {
+                    "contains": "*",
+                    "value": "[first(split(current(), '/'))]"
+                  }
+                ]
+              }
+            },
+            "greater": 0
+          }
+        ]
+      }
+    ]
+  },
+  "then": {
+    "effect": "deny"
+  }
+}

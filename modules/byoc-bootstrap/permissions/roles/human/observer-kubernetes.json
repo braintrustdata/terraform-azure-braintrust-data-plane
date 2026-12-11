@@ -1,0 +1,17 @@
+{
+  "permissions": [
+    {
+      "actions": [
+        "Microsoft.ContainerService/managedClusters/listClusterUserCredential/action"
+      ],
+      "notActions": [],
+      "dataActions": [
+        "Microsoft.ContainerService/managedClusters/namespaces/read",
+        "Microsoft.ContainerService/managedClusters/nodes/read",
+        "Microsoft.ContainerService/managedClusters/metrics.k8s.io/nodes/read",
+        "Microsoft.ContainerService/managedClusters/metrics.k8s.io/pods/read"
+      ],
+      "notDataActions": []
+    }
+  ]
+}

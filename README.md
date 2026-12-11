@@ -5,11 +5,11 @@ This Terraform module deploys the Braintrust data plane on Azure. It creates all
 
 ## Managed BYOC v2 design preview
 
-Review the proposed Azure deployment and access model in
-[managed-byoc-v2](managed-byoc-v2/README.md). This architecture preview prefers
-PIM scheduling for temporary Diagnostics access and keeps ordinary RBAC as an
-alternative. It does not change the module's infrastructure or provide an
-installable managed-access bootstrap.
+Review the Azure access model, concrete permission profiles, and customer
+controls in [managed-byoc-v2](managed-byoc-v2/README.md). The preview includes a
+standalone regional bootstrap with reviewable permission files. Integrated
+data-plane deployment and human-access workflows remain under qualification;
+see the preview's availability and limits before use.
 
 ## Resources
 

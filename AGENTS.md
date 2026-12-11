@@ -36,3 +36,35 @@ The three blob containers (`brainstore`, `responses`, `code-bundles`) are refere
 ### Front Door Routes
 
 Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door routes `/*` to the backend. No route-level changes are needed when new application endpoints are added.
+
+## Managed BYOC preview
+
+- `managed-byoc-v2/` is the customer-facing design-preview entry point. Follow
+  the AWS managed BYOC reading flow: ownership, onboarding, effective access,
+  customer controls, and material limits. Keep availability clear; use the bottom
+  change table for customer-relevant updates. Keep implementation history,
+  checkpoints, and sandbox evidence outside tracked customer documentation.
+  Preserve local records under ignored `.local-validation/` and distinguish
+  intended controls from live proof. Do not publish those local records.
+- `modules/byoc-bootstrap/` is an experimental standalone bootstrap, not a call
+  from the existing data-plane root. Its state must remain outside workload state.
+  Its `permissions/` JSON files and condition template are canonical inputs to
+  Terraform; keep permission lists and Policy rules there instead of duplicating
+  them in HCL or documentation. `managed-byoc-v2/permissions.md` maps all direct
+  grants, including Microsoft-owned built-in roles, scopes, and conditions.
+- `examples/byoc-bootstrap/` is the customer setup example. Use Terraform
+  1.17.2 for bootstrap formatting and configuration validation. Keep sandbox-only
+  test configurations, fixtures, and execution records outside the published
+  package. Do not apply to Azure or publish changes without task scope.
+- Runtime IAM is module-managed. Bootstrap owns protected Deployment/support
+  access and creates the workload group for data-plane/AKS infrastructure.
+  The MVP uses native Azure controls; do not add a custom assignment controller
+  or customer-managed runtime IAM fallback. Dynamic runtime roles must not require
+  a fixed role-ID inventory in bootstrap. The Deployment-only sandbox security
+  pass is complete. The user accepted additional IAM authority inside enrolled
+  workload groups as an MVP tradeoff on December 11, 2026; protected bootstrap
+  resources and unapproved scopes remain outside the delegation. Keep grants
+  opt-in for the preview. Human profiles, full credential lifecycle, production
+  execution, and the final infrastructure integration require separate
+  qualification. Do not claim AWS permissions-boundary equivalence, exhaustive
+  scope containment, or human approval isolation from the sampled tests.
