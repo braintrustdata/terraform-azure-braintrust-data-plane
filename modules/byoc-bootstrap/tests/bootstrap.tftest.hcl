@@ -130,3 +130,44 @@ run "reject_duplicate_group_enrollment" {
   variables { workload_resource_groups = { default = { name = "approved" }, other = { name = "APPROVED" } } }
   expect_failures = [var.workload_resource_groups]
 }
+
+run "assignment_condition_preserves_protected_recipients_and_roles" {
+  command = plan
+  variables {
+    enable_deployment_permissions = true
+    protected_principal_ids = [
+      "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    ]
+  }
+
+  assert {
+    condition = alltrue([for principal in [
+      "55555555-5555-4555-8555-555555555555",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      ] : length(regexall(principal, azurerm_role_assignment.runtime_assignments["default"].condition)) == 2
+    ])
+    error_message = "Both assignment create/update and delete must exclude Deployment and every additional protected principal."
+  }
+
+  assert {
+    condition = alltrue([for role in [
+      "8e3af657-a8ff-443c-a75c-2fe8c4bcb635",
+      "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9",
+      "f58310d9-a9f6-439a-9e8d-f62e7b41a168",
+      azurerm_role_definition.deployment["author"].role_definition_id,
+      azurerm_role_definition.deployment["assignments"].role_definition_id,
+      azurerm_role_definition.evidence_writer.role_definition_id,
+      ] : length(regexall(role, azurerm_role_assignment.runtime_assignments["default"].condition)) == 2
+    ])
+    error_message = "Both assignment actions must retain the exact privileged and bootstrap role exclusions."
+  }
+
+  assert {
+    condition = alltrue([for source in ["Request", "Resource"] :
+      strcontains(azurerm_role_assignment.runtime_assignments["default"].condition, "@${source}[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}")
+    ]) && azurerm_role_assignment.runtime_assignments["default"].condition_version == "2.0"
+    error_message = "Condition rendering must preserve the service-principal restriction for request and resource checks."
+  }
+}

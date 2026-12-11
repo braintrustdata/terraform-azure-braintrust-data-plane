@@ -1,12 +1,8 @@
-# Functional native package. Security acceptance remains open.
+# Native Deployment package; workload IAM tradeoff accepted for the MVP.
 locals {
   deployment_role_specs = {
-    author = {
-      actions = ["Microsoft.Authorization/roleDefinitions/read", "Microsoft.Authorization/roleDefinitions/write", "Microsoft.Authorization/roleDefinitions/delete"]
-    }
-    assignments = {
-      actions = ["Microsoft.Authorization/roleDefinitions/read", "Microsoft.Authorization/roleAssignments/read", "Microsoft.Authorization/roleAssignments/write", "Microsoft.Authorization/roleAssignments/delete"]
-    }
+    author      = jsondecode(file("${path.module}/permissions/roles/deployment-author.json"))
+    assignments = jsondecode(file("${path.module}/permissions/roles/deployment-assignments.json"))
   }
   protected_principals = join(", ", sort(tolist(setunion(
     toset([lower(azurerm_user_assigned_identity.deployment.principal_id)]),
@@ -18,17 +14,10 @@ locals {
     "f58310d9-a9f6-439a-9e8d-f62e7b41a168", # RBAC Administrator
     uuidv5("url", "${local.role_namespace}/evidence-writer"),
   ], [for key in keys(local.deployment_role_specs) : uuidv5("url", "${local.role_namespace}/deployment-${key}")])))
-  assignment_condition = <<-CONDITION
-    ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (
-      @Request[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}
-      AND @Request[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${local.protected_principals}}
-      AND @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {${local.blocked_role_guids}}
-    )) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (
-      @Resource[Microsoft.Authorization/roleAssignments:PrincipalType] ForAnyOfAnyValues:StringEqualsIgnoreCase {'ServicePrincipal'}
-      AND @Resource[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAllValues:GuidNotEquals {${local.protected_principals}}
-      AND @Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {${local.blocked_role_guids}}
-    ))
-  CONDITION
+  assignment_condition = templatefile("${path.module}/permissions/conditions/runtime-assignments.tftpl", {
+    protected_principals = local.protected_principals
+    blocked_role_guids   = local.blocked_role_guids
+  })
   workload_data_roles = {
     blobs      = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
     keys       = "14b46e9e-c2b7-41b4-b07b-48a6ebf60603"
@@ -47,8 +36,14 @@ resource "azurerm_role_definition" "deployment" {
   name               = "bt-${var.binding_name}-deployment-${each.key}"
   scope              = local.subscription_scope
   description        = "Native workload-scoped Deployment ${each.key}; security acceptance deferred."
-  permissions {
-    actions = each.value.actions
+  dynamic "permissions" {
+    for_each = each.value.permissions
+    content {
+      actions          = permissions.value.actions
+      not_actions      = permissions.value.notActions
+      data_actions     = permissions.value.dataActions
+      not_data_actions = permissions.value.notDataActions
+    }
   }
   assignable_scopes = concat([azurerm_resource_group.bootstrap.id], [for group in values(local.workload_groups) : group.id])
 }
@@ -93,24 +88,7 @@ resource "azurerm_policy_definition" "runtime_role_content" {
   policy_type  = "Custom"
   mode         = "All"
   display_name = "Braintrust runtime role Authorization guardrail"
-  policy_rule = jsonencode({
-    if = {
-      allOf = [
-        { field = "type", equals = "Microsoft.Authorization/roleDefinitions" },
-        { anyOf = [for alias in ["actions", "dataActions"] : {
-          count = {
-            field = "Microsoft.Authorization/roleDefinitions/permissions[*].${alias}[*]"
-            where = { anyOf = [
-              { value = "[current()]", like = "Microsoft.Authorization/*" },
-              { value = "[first(split(current(), '/'))]", contains = "*" },
-            ] }
-          }
-          greater = 0
-        }] },
-      ]
-    }
-    then = { effect = "deny" }
-  })
+  policy_rule  = jsonencode(jsondecode(file("${path.module}/permissions/guardrails/runtime-role-content.json")))
 }
 
 resource "azurerm_resource_group_policy_assignment" "runtime_role_content" {

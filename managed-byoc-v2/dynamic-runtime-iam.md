@@ -26,6 +26,10 @@ separate review.
 
 ## Native safeguards
 
+The [permission guide](permissions.md) links the exact custom-role JSON, Policy
+rule, condition template, and built-in definitions consumed or referenced by
+bootstrap, together with their assignment scopes.
+
 - Contributor is scoped to the enrolled workload groups. Additional grants
   provide runtime IAM and required service data access.
 - Assignment conditions restrict direct recipients to service principals,

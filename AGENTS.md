@@ -48,6 +48,10 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   Preserve those records and distinguish intended controls from live proof.
 - `modules/byoc-bootstrap/` is an experimental standalone bootstrap, not a call
   from the existing data-plane root. Its state must remain outside workload state.
+  Its `permissions/` JSON files and condition template are canonical inputs to
+  Terraform; keep permission lists and Policy rules there instead of duplicating
+  them in HCL or documentation. `managed-byoc-v2/permissions.md` maps all direct
+  grants, including Microsoft-owned built-in roles, scopes, and conditions.
 - `examples/byoc-bootstrap/` and `examples/byoc-runtime-iam-fixture/` use separate
   caller identities and state. Run the local validation script with Terraform
   1.17.2 for the bootstrap; CI uses `mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh`.

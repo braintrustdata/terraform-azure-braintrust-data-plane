@@ -1,3 +1,7 @@
+locals {
+  evidence_role_spec = jsondecode(file("${path.module}/permissions/roles/operation-record-writer.json"))
+}
+
 resource "azurerm_storage_account" "state" {
   name                            = var.state_storage_account_name
   resource_group_name             = azurerm_resource_group.bootstrap.name
@@ -64,12 +68,14 @@ resource "azurerm_role_definition" "evidence_writer" {
   name               = "bt-${var.binding_name}-evidence-writer"
   scope              = local.subscription_scope
   description        = "Write operation records in designated evidence containers; no blob read/delete grant."
-  permissions {
-    actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
-    data_actions = [
-      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
-    ]
+  dynamic "permissions" {
+    for_each = local.evidence_role_spec.permissions
+    content {
+      actions          = permissions.value.actions
+      not_actions      = permissions.value.notActions
+      data_actions     = permissions.value.dataActions
+      not_data_actions = permissions.value.notDataActions
+    }
   }
   assignable_scopes = [azurerm_resource_group.bootstrap.id]
 }

@@ -29,24 +29,10 @@ identity can access all enrolled groups and their designated state containers.
 
 ## Permission reference
 
-The following grants describe the enabled Deployment package. The exact source
-is the bootstrap's [infrastructure grants](../modules/byoc-bootstrap/main.tf),
-[runtime IAM and workload grants](../modules/byoc-bootstrap/deployment_permissions.tf),
-and [state and operation-record grants](../modules/byoc-bootstrap/state.tf).
-Role definitions are authored in Terraform; customers do not maintain separate
-JSON role documents to install this bootstrap.
-
-| Area | Grant | Effective access |
-| --- | --- | --- |
-| Workload infrastructure | Contributor at every enrolled workload group | Broad lifecycle and configuration management; excludes direct IAM writes from this particular role |
-| Runtime role definitions | Custom role-authoring role at enrolled groups | Create, edit, and remove dynamic runtime definitions, subject to native scope and Policy checks |
-| Runtime assignments | Conditioned assignment-management role at enrolled groups | Manage service-principal assignments, excluding direct grants to protected principals and listed privileged/bootstrap roles |
-| Blob data | Storage Blob Data Contributor at enrolled workload groups | Read, write, and delete workload Blob data |
-| Keys | Key Vault Crypto Officer at enrolled workload groups | Manage keys and cryptographic operations |
-| Secrets | Key Vault Secrets Officer at enrolled workload groups | Read and manage workload secrets |
-| AKS | Azure Kubernetes Service RBAC Cluster Admin at enrolled workload groups | Administer Kubernetes resources for deployment operations |
-| Deployment state | Storage Blob Data Contributor at designated state containers | Read, write, delete, and coordinate Terraform state |
-| Operation records | Custom writer at designated record containers | Write/add records without a direct blob read/delete grant; overwriting remains possible |
+The [permission guide](permissions.md) contains the complete Deployment
+assignment map, canonical custom-role JSON files, Microsoft built-in role
+references, assignment-condition template, and native Policy rule. Terraform
+consumes the permission files distributed with the bootstrap submodule.
 
 Role definitions are subscription resources, but Deployment's management grants
 are assigned at enrolled groups and designated containers. There is no

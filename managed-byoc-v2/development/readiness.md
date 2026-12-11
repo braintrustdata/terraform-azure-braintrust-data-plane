@@ -30,9 +30,10 @@ not a new assertion that the cloud has not changed since completion.
 
 - `modules/byoc-bootstrap/` is a standalone submodule in this repository. The
   data-plane root does not call it; customers apply it first with separate state.
-- Bootstrap role definitions and conditions are authored in HCL. Policy bodies
-  are generated with `jsonencode`; there is no independent JSON role inventory
-  consumed by bootstrap.
+- Bootstrap consumes module-local custom-role permission JSON, the native Policy
+  rule, and an assignment-condition template. HCL retains IDs, names, scopes,
+  assignments, and dependencies. The [permission guide](../permissions.md) is the
+  review entry point; this catalog is not a fixed runtime-role inventory.
 - `examples/byoc-deployment/` reads `terraform output -json` from bootstrap for
   identity/scope/backend configuration. That JSON is not a role-definition bundle.
 - The runtime IAM fixture has a sample DNS role JSON. It is a test input, not
@@ -43,6 +44,11 @@ not a new assertion that the cloud has not changed since completion.
 - Existing `validation_status` and some Terraform descriptions still carry the
   earlier deferred-acceptance wording. Align these metadata strings during the
   packaging pass; they are not authoritative evidence of the current decision.
+
+The [permission extraction record](permission-extraction.md) captures the
+permissions-preserving refactor: required local checks passed and the retained
+bootstrap's read-only plans had identical values for all 46 resources, with zero
+changes before and after. No infrastructure was provisioned.
 
 ## Catch-up dependency snapshot
 

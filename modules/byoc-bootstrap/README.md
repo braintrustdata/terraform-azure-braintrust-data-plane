@@ -27,10 +27,11 @@ installed by this module.
 
 The root data-plane module does not call this bootstrap. Its own Terraform state
 must stay in a different customer-controlled backend outside Deployment access.
-Role definitions and conditions are defined in the module's Terraform; callers
-do not supply separate JSON role files. The JSON outputs passed to deployment
-contain identity, scope, and backend configuration, not role definitions or
-credentials.
+The module consumes its bundled [custom permission JSON, Policy rule, and
+condition template](permissions/README.md). Terraform supplies names, IDs, scopes,
+and assignments; callers do not maintain a second copy of the permissions. The
+JSON outputs passed to deployment contain identity, scope, and backend
+configuration, not role definitions or credentials.
 
 ## Inputs and enrollment
 
@@ -71,9 +72,9 @@ protected from unauthorized modification.
 
 ## Permissions and important limits
 
-The [Deployment permission reference](../../managed-byoc-v2/deployment.md#permission-reference)
-is the grant map. Baseline infrastructure and state grants are installed
-independently of `enable_deployment_permissions`; the complete runtime IAM and
+The [permission guide](../../managed-byoc-v2/permissions.md) is the complete grant
+map, including Microsoft built-in definitions and assignment conditions. Baseline
+infrastructure and state grants are installed independently of `enable_deployment_permissions`; the complete runtime IAM and
 workload data/AKS package requires that opt-in.
 
 Deployment receives no subscription-wide infrastructure/IAM assignment. It can

@@ -24,6 +24,7 @@ For the operating model and shared responsibilities, see
 | --- | --- |
 | Role capabilities and trust limits | This page |
 | Deployment permissions, state, and bootstrap ownership | [Deployment guide](deployment.md) |
+| Exact custom permissions, built-in roles, scopes, and conditions | [Permission guide](permissions.md) |
 | Trusted automation identity and named engineer access | [Identity guide](identity.md) |
 | Azure scopes and runtime IAM safeguards | [Workload IAM guide](dynamic-runtime-iam.md) |
 | Planned temporary human operations | [Diagnostics guide](diagnostics.md) |
@@ -204,3 +205,4 @@ Understand these boundaries:
 | --- | --- | --- |
 | 2026-12-11 | Established the regional bootstrap and Deployment access model. | Customer-enrolled groups, separate bootstrap state, dynamic runtime IAM, and accepted workload IAM authority under native Azure controls. |
 | 2026-12-11 | Aligned the customer guides with the AWS managed BYOC documentation. | Ownership, onboarding, effective access, customer controls, and material limits; detailed engineering records are maintained separately. |
+| 2026-12-11 | Published reviewable bootstrap permission files consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment-condition template, and the complete role/scope map, including Microsoft built-in definitions. |
