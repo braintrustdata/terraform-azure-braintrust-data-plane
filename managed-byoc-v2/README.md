@@ -5,10 +5,11 @@ for managed BYOC. It is a security and architecture reference. The regional
 bootstrap is a separate Terraform module distributed in this repository.
 
 **Preview:** Deployment is implemented and has been exercised in a sandbox.
-Customer rollout qualification is still in progress. Observer, Diagnostics,
-and their workforce integration are planned. First-pass [human permission
-definitions](permissions.md#human-profiles-review-drafts) are available for review;
-they are not installed or role-tested.
+Customer rollout qualification is still in progress. Observer/Diagnostics
+definitions and optional standing Observer group assignments are available
+through a separate opt-in. Live human authorization, workforce integration,
+and Diagnostics activation/expiry remain unqualified. See the [human permission
+map](permissions.md#human-profiles).
 
 Braintrust operates the data plane; the customer owns the Azure tenant,
 subscription, bootstrap, deployment state, and audit destinations. The customer
@@ -56,8 +57,8 @@ groups. Changes to bootstrap permissions require customer review and application
 | Profile | Purpose | Access and availability |
 | --- | --- | --- |
 | Deployment | Automated infrastructure and application lifecycle | Privileged workload administration, required service data, deployment state, and operation-record delivery; implemented in the preview |
-| Observer | Standing human inspection | Planned access to approved health, metrics, and metadata, excluding application content, secrets, state, sensitive configuration, and shells |
-| Diagnostics | Temporary human operations and troubleshooting | Planned named access to operational changes, logs, sensitive configuration, and workload sessions |
+| Observer | Standing human inspection | Opt-in group bindings for selected health, metrics, and metadata; effective human access still needs qualification |
+| Diagnostics | Temporary human operations and troubleshooting | Permission definitions available; named activation for changes, logs, configuration, and sessions remains planned |
 
 Deployment trusts one designated Braintrust source identity through Microsoft
 Entra workload identity federation. It uses Azure access tokens without storing
@@ -86,11 +87,12 @@ flowchart TD
 
 ### Effective access
 
-This table describes the Deployment package when enabled. The human columns are
-review drafts and require separate installation and role validation. See the
-[human capability and scope map](permissions.md#human-profiles-review-drafts).
+This table describes the Deployment package when enabled and the capabilities
+of the opt-in human definitions. Bootstrap can install standing Observer grants;
+it creates no Diagnostics assignments. Human authorization remains unqualified.
+See the [human capability and scope map](permissions.md#human-profiles).
 
-| Capability | Deployment | Planned Observer | Planned Diagnostics |
+| Capability | Deployment | Observer | Diagnostics, activation planned |
 | --- | --- | --- | --- |
 | Infrastructure health and metadata | Yes, within enrolled scopes | Approved inspection | Approved inspection |
 | Infrastructure and application changes | Privileged lifecycle management | No | Defined operational changes |
@@ -120,9 +122,11 @@ subscriptions requires a separately reviewed exception. Using explicit groups
 permits a design for shared subscriptions; that configuration still requires
 qualification of existing inherited grants and dependencies.
 
-The planned Observer and Diagnostics model covers enrolled data planes across
-regions through assignments established by each regional bootstrap. It does not
-require subscription-wide human access merely to include future clusters.
+Observer group assignments in each regional bootstrap cover all matching
+resources and current/future AKS clusters inside its enrolled groups. Reuse the
+approved Observer groups across regions. Diagnostics definitions are also
+regional; their temporary assignments remain future activation work. Neither
+profile needs subscription-wide assignment merely to cover multiple regions.
 
 ## Customer controls and responsibilities
 
@@ -210,3 +214,4 @@ Understand these boundaries:
 | 2026-12-11 | Published reviewable bootstrap permission files consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment-condition template, and the complete role/scope map, including Microsoft built-in definitions. |
 | 2026-12-11 | Validated fresh regional bootstrap creation with the bundled permission files. | Multiple workload groups were created/enrolled and the bootstrap converged without follow-up changes. Final customer rollout qualification remains separate. |
 | 2026-12-11 | Added first-pass Observer and Diagnostics permission definitions for review. | Profile composition, exact JSON, intended resource/cluster/namespace scopes, operational authority, and gaps; no human roles are installed or role-tested. |
+| 2026-12-11 | Wired the reviewed human permission files into an independent bootstrap opt-in. | Five definitions, optional standing Observer group bindings across enrolled groups, named-role delegation exclusions, and definition-only Diagnostics; live human qualification remains open. |

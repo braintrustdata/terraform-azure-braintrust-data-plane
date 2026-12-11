@@ -2,11 +2,11 @@
 
 [Back to overview](README.md#start-here)
 
-**Planned capability:** the Azure bootstrap does not yet install the human
-Observer or Diagnostics profiles or their activation workflow. First-pass
-[permission files and intended scopes](permissions.md#human-profiles-review-drafts)
-are available for review; they have not been role-tested. This guide states the
-intended access model and the limits that require qualification.
+**Activation is planned:** the opt-in bootstrap can create the human role
+definitions and optional standing Observer bindings. It creates no Diagnostics
+assignments or activation/expiry workflow. The [permission files and scope map](permissions.md#human-profiles)
+are wired into Terraform, but live human authorization remains unqualified.
+This guide describes the intended Diagnostics lifecycle and its limits.
 
 Diagnostics provides named engineers with temporary operational and
 troubleshooting access. Logs, sensitive configuration, and workload sessions can
@@ -47,8 +47,8 @@ identities and PIM settings alone do not resolve that limit. See
 
 ## Permissions and scope
 
-Diagnostics retains the Observer baseline and adds the [draft service,
-Kubernetes, and log permissions](permissions.md#human-profiles-review-drafts).
+Diagnostics retains the Observer baseline and adds the [service, Kubernetes,
+and log permissions](permissions.md#human-profiles).
 These cover application configuration and events, pod exec, pod deletion,
 Deployment/StatefulSet changes, PostgreSQL restart/parameter changes, and legacy
 Redis force reboot. Workload writes allow creating/changing workloads, not just
@@ -59,7 +59,7 @@ state, bootstrap administration, or IAM writes. Exec and workload changes can
 still expose or modify customer data and use workload identities. This is not
 a data-blind profile or an independent guarantee against indirect IAM access.
 
-The collected-log draft is limited to resource-context `ContainerLogV2` queries
+The collected-log definition is limited to resource-context `ContainerLogV2` queries
 for approved AKS clusters, subject to the collection/access prerequisites in
 the permission guide. It includes all namespaces associated with the cluster;
 it does not follow the namespace restriction on Kubernetes operations. AKS

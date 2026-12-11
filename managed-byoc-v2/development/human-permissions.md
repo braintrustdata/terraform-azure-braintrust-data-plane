@@ -1,13 +1,106 @@
-# Human permission draft review
+# Human permission review and bootstrap wiring
 
-[Maintainer records](README.md) · [Customer permission guide](../permissions.md#human-profiles-review-drafts)
+[Maintainer records](README.md) · [Customer permission guide](../permissions.md#human-profiles)
+
+## Current implementation, December 11, 2026
+
+Bootstrap now consumes five canonical human JSON bodies under
+`modules/byoc-bootstrap/permissions/roles/human/`. Independent opt-in
+`enable_human_permissions=false` preserves the default resource configuration
+and Deployment delegation condition. With the opt-in enabled, bootstrap creates
+five definitions; optional `observer_groups` binds existing Entra groups to
+both Observer components in all enrolled groups. Empty groups means definitions
+only. Diagnostics has no assignment resource, principal input, activation
+mechanism, or claimed expiry enforcement. No Azure apply has been run for this
+implementation.
+
+### Review findings and resolutions
+
+| Finding | Resolution |
+| --- | --- |
+| Per-cluster Observer grants conflicted with bootstrap-first and future-cluster coverage | Bind the narrow metadata/metrics component at enrolled workload groups. AKS inherits it; no cluster inventory, Kubernetes provider, or assignment controller is needed. This intentionally covers every cluster in the enrolled group |
+| New human roles were absent from Deployment's blocked-role list | Include all five deterministic IDs in both request/resource condition branches when the human package is enabled. Install the exclusions before creating the human definitions via an explicit permission-prerequisite dependency |
+| Workload role-authoring could otherwise reach support definitions | Include the protected bootstrap group in every human definition's assignable scopes. Updating those definitions requires authority across all scopes; actual Observer assignments stay at enrolled workload groups |
+| Ordinary Terraform assignments would make Diagnostics standing access | Create/export its definitions only. Leave named temporary assignments, scope selection, authorization and expiry to a separately qualified activation implementation |
+| Observer inventory needed both public Resources operation names | Add `Microsoft.Resources/subscriptions/resources/read` alongside `Microsoft.Resources/resources/read`; grant both only at enrolled groups |
+| GUID case/duplicate aliases could cause redundant bindings | Normalize assignment principal GUID case; validate stable labels, object-GUID syntax, duplicate values and the opt-in prerequisite. Use labels, not apply-time group IDs, in for_each keys |
+| Broad workload writes/log access could be mistaken for narrow commands | Keep explicit customer caveats: Deployment/StatefulSet writes include creation/config/image/service-account changes; exec can use workload identities; collected logs can span all namespaces in a cluster |
+| Incomplete service coverage | Keep node-pool writes, Managed Redis recovery, CRD wildcard access, workspace-wide logs, direct Secret/service-key/data/state access and IAM writes excluded. Live pod-log and async recovery-command coverage still need qualification |
+
+Human role definitions remain assignable within the protected bootstrap and
+enrolled groups; those are **availability scopes**, not human access grants.
+Future Diagnostics activation must enforce the narrower resource/namespace/log
+scopes described in the customer map. Reusing approved Observer groups in each
+regional bootstrap supplies cross-region coverage without a subscription grant.
+New workload groups still require customer bootstrap enrollment.
+
+The accepted native Azure transitive IAM limit is unchanged. Named-role
+exclusions and protected definitions do not prove that an equivalent workload
+grant cannot be created. The prior Deployment-only security pass did not test
+these new human definitions, group grants, or changed direct-assignment list.
+
+### Local qualification
+
+The required Terraform 1.17.2 script checks formatting, init with backend disabled,
+and validation for bootstrap plus both examples, then runs mocked plans and
+executor unit checks. New mocked-plan cases cover disabled/default behavior,
+definitions without assignments, preservation of all JSON arrays, protected
+definition scopes, both condition branches' human-role exclusions, two Observer
+groups across managed/existing workload groups, GUID normalization, and invalid
+inputs. These mocks do not authenticate to Azure or prove effective access.
+
+The first run caught two assertion-only issues: Terraform's typed empty sets
+needed normalized comparison, and computed role resource IDs needed distinct
+plan-time mock overrides. The source wiring itself passed validation.
+
+Final local verification passed:
+
+- Formatting/init/validation for all three Terraform roots with Terraform
+  1.17.2 and the existing AzureRM 5.16.0 locks.
+- 15 bootstrap mocked-plan cases, two runtime-fixture mocked-plan cases, and
+  five executor unit tests. The final bootstrap-only run adds a semantic guard
+  for Observer reads/topology/metrics and the absence of direct IAM, RBAC,
+  Secret, key-listing and administrator-credential permissions.
+- Five strict JSON bodies with 67 permission entries: 66 match the public
+  operation catalogs/classification; the table-specific log action is supported
+  by Microsoft's documented template rather than an enumerated catalog entry.
+- Permission-delta comparison against `a014e15`: only the additional inventory
+  read changed; the other role contents are preserved while moving to canonical
+  consumed paths.
+- Local Markdown file/anchor/code-fence checks and `git diff --check`.
+
+No live plans, Azure applies, real role assignments, authorization probes, or
+federation/activation changes were performed. Local mock success does not close
+the qualification items below.
+
+### Deferred qualification
+
+- Live custom-role creation, including the documented legacy table-specific log
+  action; effective permissions at inherited RG and namespace scopes; inherited
+  Azure/native Kubernetes grants and private connectivity.
+- Representative read/health/metric, pod-log, exec and recovery commands,
+  including asynchronous operation polling and the integrated `v2` baseline.
+- Additional scope/transitive security checks affected by the new role catalog
+  and direct-assignment exclusions. Stop and check the requested Daybreak mode
+  before starting security probes.
+- Workforce federation/provisioning, individually authorized Diagnostics
+  activation, two-hour request policy, actual grant/token/session cutoffs and
+  licensing/removal recovery. No cloud changes occurred in this pass.
+- Retirement must close external active/eligible assignments before deleting
+  definitions or removing their enrolled assignable scopes.
+
+Sources: [Azure scope inheritance for AKS](https://learn.microsoft.com/en-us/azure/architecture/aws-professional/eks-to-aks/workload-identity),
+[custom-role ownership and deletion prerequisites](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles#who-can-create-delete-update-or-view-a-custom-role),
+and the operation catalogs/log references in the initial checkpoint below.
+
+## Initial draft checkpoint, a014e15
 
 **December 11, 2026:** first-pass Observer and Diagnostics permissions are ready
 for review. This is permission rationalization only, ahead of workforce sign-in
 and activation work. No Azure roles/assignments, bootstrap inputs, Terraform
 resources, Entra integration, PIM workflow, or cloud resources changed.
 
-## Composition and permission decisions
+### Composition and permission decisions
 
 The AWS baseline is `managed-byoc/policies/inspection-policy.json` plus
 `inspection-services-policy.json`; Diagnostics retains both and adds
@@ -31,7 +124,7 @@ metric dimensions. Its direct-grant restrictions are not proof of a data-blind
 effective identity. Check inherited Azure grants and native Kubernetes bindings
 when roles are eventually qualified.
 
-## Static review and open qualification
+### Static review and open qualification
 
 The five JSON documents are permission bodies under
 `modules/byoc-bootstrap/permissions/drafts/human/`, deliberately outside the
@@ -87,7 +180,7 @@ were explicitly deferred for this pass. Stop and check the user's requested
 Daybreak/Cybersecurity mode before initiating any security-testing phase. No
 special mode was needed for these file edits and public-reference checks.
 
-## References reviewed
+### References reviewed
 
 - [AWS profile files](https://github.com/braintrustdata/terraform-aws-braintrust-data-plane/tree/main/managed-byoc/policies)
 - [Azure custom-role permission bodies](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)

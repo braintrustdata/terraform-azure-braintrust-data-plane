@@ -99,3 +99,36 @@ variable "protected_principal_ids" {
     error_message = "Protected principals must be object GUIDs."
   }
 }
+
+variable "enable_human_permissions" {
+  description = "Opt in to review-stage Observer/Diagnostics role definitions and optional standing Observer group grants. Does not implement Diagnostics activation or expiry."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "observer_groups" {
+  description = "Existing customer-tenant Entra group object IDs keyed by stable labels. Each receives both Observer roles in every enrolled workload group. Empty creates definitions only."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+
+  validation {
+    condition     = var.enable_human_permissions || length(var.observer_groups) == 0
+    error_message = "Observer groups require enable_human_permissions=true; they cannot be silently ignored."
+  }
+
+  validation {
+    condition = alltrue([
+      for label, id in var.observer_groups :
+      can(regex("^[a-z][a-z0-9-]{0,39}$", label)) &&
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id))
+    ])
+    error_message = "Observer groups need stable lowercase labels (1-40 letters, digits or hyphens, starting with a letter) and Entra group object GUIDs."
+  }
+
+  validation {
+    condition     = length(distinct([for id in values(var.observer_groups) : try(lower(id), "")])) == length(var.observer_groups)
+    error_message = "Each Observer group object ID must appear once, ignoring GUID letter case."
+  }
+}

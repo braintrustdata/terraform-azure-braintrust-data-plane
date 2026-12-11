@@ -13,5 +13,7 @@ module "byoc_bootstrap" {
   state_storage_account_name    = var.state_storage_account_name
   workload_resource_groups      = var.workload_resource_groups
   enable_deployment_permissions = var.enable_deployment_permissions
+  enable_human_permissions      = var.enable_human_permissions
+  observer_groups               = var.observer_groups
   protected_principal_ids       = [for identity in azurerm_user_assigned_identity.protected_fixture : identity.principal_id]
 }

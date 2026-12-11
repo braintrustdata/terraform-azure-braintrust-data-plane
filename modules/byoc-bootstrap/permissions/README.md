@@ -2,10 +2,9 @@
 
 [Permission guide and assignment map](../../../managed-byoc-v2/permissions.md) · [Bootstrap module](../README.md)
 
-The files in the table below are consumed by the Terraform bootstrap. They ship
-with this submodule; customers do not copy or edit a second set of policy
-documents to install it. The separate [human review drafts](drafts/human/README.md)
-are not consumed or installed.
+The files below are consumed by the Terraform bootstrap. They ship with this
+submodule; customers do not maintain a second set of permission documents.
+Deployment and human packages have independent preview opt-ins.
 
 | File | Purpose |
 | --- | --- |
@@ -31,11 +30,15 @@ Microsoft built-in roles remain references to their Microsoft-owned definitions.
 Their identities, scopes, and conditions are part of the assignment map; the
 custom JSON files alone are not the complete effective-access reference.
 
-## Human review drafts
+## Human permissions
 
-The [Observer and Diagnostics permission bodies](drafts/human/README.md) follow
-the same JSON format, with separate Azure management and AKS data permissions.
-They are first-pass review material only. Terraform loads the installed files
-by explicit filename; adding these drafts does not create roles or assignments.
-See the [capability and intended assignment map](../../../managed-byoc-v2/permissions.md#human-profiles-review-drafts)
-for profile composition, scopes, exclusions, and remaining qualification.
+The five [Observer and Diagnostics permission bodies](roles/human/README.md) are
+canonical inputs to `human_permissions.tf`. With `enable_human_permissions=true`,
+Terraform creates their definitions, mapping all four permission/exclusion
+arrays. Optional `observer_groups` creates standing Observer assignments at every
+enrolled workload group. Diagnostics definitions receive no assignments here.
+
+See the [capability and assignment map](../../../managed-byoc-v2/permissions.md#human-profiles)
+for scopes, direct-delegation exclusions, and remaining live qualification.
+Human role IDs, names, assignable scopes, and assignments are supplied by HCL;
+the operation lists remain in JSON.

@@ -8,12 +8,18 @@ locals {
     toset([lower(azurerm_user_assigned_identity.deployment.principal_id)]),
     toset([for id in var.protected_principal_ids : lower(id)]),
   ))))
-  blocked_role_guids = join(", ", sort(concat([
-    "8e3af657-a8ff-443c-a75c-2fe8c4bcb635", # Owner
-    "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9", # User Access Administrator
-    "f58310d9-a9f6-439a-9e8d-f62e7b41a168", # RBAC Administrator
-    uuidv5("url", "${local.role_namespace}/evidence-writer"),
-  ], [for key in keys(local.deployment_role_specs) : uuidv5("url", "${local.role_namespace}/deployment-${key}")])))
+  blocked_role_guids = join(", ", sort(concat(
+    [
+      "8e3af657-a8ff-443c-a75c-2fe8c4bcb635", # Owner
+      "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9", # User Access Administrator
+      "f58310d9-a9f6-439a-9e8d-f62e7b41a168", # RBAC Administrator
+      uuidv5("url", "${local.role_namespace}/evidence-writer"),
+    ],
+    [for key in keys(local.deployment_role_specs) : uuidv5("url", "${local.role_namespace}/deployment-${key}")],
+    # Equivalent/transitive workload access remains an accepted limit; these
+    # exclusions protect the named human roles in both direct assignment paths.
+    var.enable_human_permissions ? values(local.human_role_guids) : [],
+  )))
   assignment_condition = templatefile("${path.module}/permissions/conditions/runtime-assignments.tftpl", {
     protected_principals = local.protected_principals
     blocked_role_guids   = local.blocked_role_guids

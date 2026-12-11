@@ -10,8 +10,9 @@ credentials and its own state.
 **Preview:** Deployment has sandbox functional and security evidence, including
 accepted additional IAM authority inside enrolled workload groups. Customer
 rollout and final infrastructure qualification remain in progress. The native
-Deployment package is an explicit opt-in. Human support profiles are not
-installed by this module.
+Deployment package is an explicit opt-in. Human definitions and optional
+standing Observer bindings have a separate opt-in; live human authorization,
+workforce integration, and Diagnostics activation/expiry remain unqualified.
 
 ## Created resources
 
@@ -24,6 +25,8 @@ installed by this module.
 - Workload infrastructure, container data, and operation-record grants; enabling
   the Deployment package adds runtime IAM, workload data/AKS grants, and native
   role-content Policy.
+- Optional human role definitions and standing Observer group assignments when
+  the independent human package is enabled. Diagnostics has no assignments here.
 
 The root data-plane module does not call this bootstrap. Its own Terraform state
 must stay in a different customer-controlled backend outside Deployment access.
@@ -57,12 +60,63 @@ dynamic and do not require a bootstrap inventory of expected role IDs.
 `protected_principal_ids` adds exclusions from direct Deployment role assignments;
 it does not constrain every indirect grant available through workload authority.
 
+## Human permissions preview
+
+`enable_human_permissions` defaults to `false` independently of the Deployment
+package. Enabling it creates five customer-owned Observer/Diagnostics role
+definitions from the bundled [human JSON permission files](permissions/roles/human/README.md).
+
+```hcl
+enable_human_permissions = true
+observer_groups         = {} # Definitions only; no human access assigned.
+```
+
+To install standing Observer access, supply existing customer-tenant Entra group
+object IDs under stable labels:
+
+```hcl
+observer_groups = {
+  engineers = "<customer-tenant-group-object-guid>"
+}
+```
+
+Each supplied group receives both Observer components in every enrolled workload
+group, including existing and future AKS clusters in those groups. Use the same
+approved groups in each regional bootstrap for cross-region coverage. The map
+accepts group object IDs, not application/client IDs; this module creates no
+directory identities, membership, or federation. Group provisioning and
+membership are customer-approved prerequisites. Supplying groups while the
+human package is disabled is rejected.
+
+Bootstrap runs before AKS: no cluster IDs or namespace inventory is required for
+these Observer bindings. Cluster use still requires Entra integration, Azure
+RBAC authorization, disabled local accounts, and the appropriate network path.
+Observer does not include pod specifications, ConfigMaps, logs, or exec. See the
+[capability/scope map](../../managed-byoc-v2/permissions.md#human-profiles) for the
+included metadata and limits.
+
+Diagnostics gets **definitions only**. This module accepts no Diagnostics
+principal and installs no permanent Diagnostics grant. The future temporary
+activation workflow must enforce the approved resource/namespace scopes,
+authorization, the two-hour maximum request, and grant removal. JSON and
+ordinary role definitions do not implement expiry.
+
+All human definitions retain the bootstrap group in their assignable scopes;
+no human assignment is made there. Deployment's direct assignment condition
+excludes those role IDs when enabled. The accepted indirect workload IAM limit
+still applies. Live creation, effective access, and expiry require separate
+qualification before operational use.
+
 ## Outputs and deployment
 
 The `deployment_identity` output describes the configured identity and trust.
 The `workloads` map supplies each plane's group, backend, and operation-record
 destination. Singular scope/backend outputs are compatibility aliases for the
 `default` key and are null when it is absent.
+
+`human_access` exposes the enabled flag, role definition resource IDs/GUIDs and
+assignable scopes, and optional Observer assignment IDs/scopes. It explicitly
+reports that Diagnostics activation is not implemented; it contains no credentials.
 
 Run the [bootstrap example](../../examples/byoc-bootstrap/README.md) and retain
 its non-secret outputs in a trusted location. Braintrust uses the selected
@@ -96,6 +150,13 @@ protection. Removing a map entry requires an explicit retirement and retention
 review. Retire the data plane, preserve required history, and then review grant
 removal and retained resource ownership before updating enrollment. Switching a
 managed group to `create=false` requires an ownership/state handoff.
+
+Before disabling the human package or removing groups from definition scopes,
+close/remove any external active or eligible Diagnostics assignments that refer
+to those definitions. Azure refuses role deletion while referencing assignments
+remain. Removing an `observer_groups` entry removes that group's bootstrap-owned
+Observer assignments; other effective grants and issued sessions need separate
+review.
 
 Use customer administrative access for bootstrap maintenance. Provider/service
 registrations, quota changes, and changes to approved scopes are not delegated

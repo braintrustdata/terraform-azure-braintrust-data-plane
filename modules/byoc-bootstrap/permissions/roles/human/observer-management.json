@@ -4,6 +4,7 @@
       "actions": [
         "Microsoft.Resources/subscriptions/resourceGroups/read",
         "Microsoft.Resources/resources/read",
+        "Microsoft.Resources/subscriptions/resources/read",
         "Microsoft.ResourceHealth/AvailabilityStatuses/read",
         "Microsoft.ResourceHealth/AvailabilityStatuses/current/read",
         "Microsoft.Insights/MetricDefinitions/Read",

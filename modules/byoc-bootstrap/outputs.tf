@@ -75,3 +75,22 @@ output "validation_status" {
   description = "Implementation status, not evidence of security acceptance."
   value       = "functional qualification passed; security acceptance open with confirmed workload IAM escalation"
 }
+
+output "human_access" {
+  description = "Opt-in human role definitions and standing Observer assignments. Diagnostics has no assignments, federation, activation or expiry implementation here."
+  value = {
+    enabled = var.enable_human_permissions
+    roles = { for key, role in azurerm_role_definition.human : key => {
+      role_definition_id = role.role_definition_resource_id
+      role_guid          = role.role_definition_id
+      assignable_scopes  = role.assignable_scopes
+    } }
+    observer_assignments = { for key, grant in azurerm_role_assignment.human_observer : key => {
+      id                 = grant.id
+      scope              = grant.scope
+      principal_id       = grant.principal_id
+      role_definition_id = grant.role_definition_id
+    } }
+    diagnostics_activation_implemented = false
+  }
+}

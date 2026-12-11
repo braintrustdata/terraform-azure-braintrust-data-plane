@@ -56,3 +56,17 @@ variable "enable_deployment_permissions" {
   type        = bool
   default     = false
 }
+
+variable "enable_human_permissions" {
+  description = "Create review-stage human role definitions. Diagnostics activation/expiry remain separate."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "observer_groups" {
+  description = "Existing customer-tenant Observer Entra group object IDs keyed by stable labels; empty installs definitions only."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}

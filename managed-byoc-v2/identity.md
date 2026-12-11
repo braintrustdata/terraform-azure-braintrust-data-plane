@@ -3,8 +3,9 @@
 [Back to overview](README.md#start-here)
 
 Deployment uses a customer-owned managed identity and Microsoft Entra workload
-identity federation. Named human support is a separate, planned integration;
-the current bootstrap does not install Observer or Diagnostics permissions.
+identity federation. Bootstrap can separately create human role definitions and
+bind already-provisioned customer-tenant Entra groups to Observer. Named workforce
+integration and temporary Diagnostics activation remain planned.
 
 ## Deployment trust
 
@@ -47,17 +48,18 @@ individually in the customer tenant through an approved Entra integration.
 Customer external-access and applicable sign-in policies govern that access.
 Engineers use their own identities and do not receive Deployment credentials.
 
-Observer is planned as standing access to approved health and metadata.
-Diagnostics is planned as a temporary assignment for a named engineer. Enabling
-Diagnostics for one engineer should not elevate the entire support group.
+Observer provides opt-in standing access to selected health, metrics, and
+metadata through existing customer-tenant groups. Diagnostics is planned as a
+temporary assignment for a named engineer; bootstrap creates its definitions
+without assigning them. Enabling Diagnostics for one engineer should not elevate
+the entire support group.
 Approved support scope should include the enrolled data planes across regions;
 new regions and groups must be covered by their bootstrap configuration.
 
-First-pass [human permission definitions and intended scopes](permissions.md#human-profiles-review-drafts)
-are available for review. Their installation and role qualification, the
-workforce lifecycle, group provisioning, and applicable licensing remain under
-development. Directory integration does not itself grant Azure resource or
-Kubernetes permissions. See the [Diagnostics guide](diagnostics.md) for the
+The [human definitions and assignment map](permissions.md#human-profiles) describe
+the bootstrap opt-in. Effective-role qualification, the workforce lifecycle,
+group provisioning, and applicable licensing remain under development. Directory
+integration does not itself grant Azure resource or Kubernetes permissions. See the [Diagnostics guide](diagnostics.md) for the
 planned operational lifecycle.
 
 ## Onboarding and authorization
@@ -66,7 +68,8 @@ planned operational lifecycle.
 | --- | --- |
 | Deployment bootstrap | Authorize the source identity, apply the regional Terraform bootstrap, and approve enrolled groups and storage |
 | Directory integration, planned | Authorize named external identities and their lifecycle, external-access policy, and any required provisioning |
-| Human resource access, planned | Establish Observer and Diagnostics assignments at approved resource and AKS scopes |
+| Observer resource access, opt-in preview | Supply existing Entra group IDs; bootstrap assigns the two Observer components at enrolled workload groups |
+| Diagnostics resource access, planned activation | Use the predefined roles for temporary named assignments at approved resource and AKS namespace scopes |
 
 Subscription administration and directory administration are separate
 authorities. Customers must provide the appropriate administrators for each

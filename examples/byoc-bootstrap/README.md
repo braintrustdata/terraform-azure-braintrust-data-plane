@@ -26,6 +26,21 @@ enable_deployment_permissions = true
 create_boundary_fixtures      = false
 ```
 
+The human package is disabled by default. To review its installation without
+binding engineers, add:
+
+```hcl
+enable_human_permissions = true
+observer_groups         = {}
+```
+
+An optional `observer_groups` map binds existing customer-tenant Entra groups to
+both Observer roles in every enrolled group, including future clusters. See the
+[human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
+Diagnostics receives definitions only; this example provides no activation,
+expiry, or workforce federation setup. `human_access` exports the definition
+and optional Observer assignment identifiers.
+
 Provider registrations are an administrator prerequisite, not a subscription
 grant to Deployment. The main functional module uses Resources, Authorization,
 ManagedIdentity, Storage, Network, Compute, ContainerService,
