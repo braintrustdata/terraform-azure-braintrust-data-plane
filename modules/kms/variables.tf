@@ -29,3 +29,10 @@ variable "custom_tags" {
   description = "Additional tags to apply to all resources"
   default     = {}
 }
+
+variable "grant_terraform_key_vault_administrator" {
+  type        = bool
+  description = "Grant the identity running Terraform Key Vault Administrator on the vault, which it needs to create secrets and keys there."
+  default     = true
+  nullable    = false
+}

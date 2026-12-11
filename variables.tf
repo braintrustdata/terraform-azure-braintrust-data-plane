@@ -45,6 +45,12 @@ variable "key_vault_id" {
   default     = null
 }
 
+variable "grant_terraform_key_vault_administrator" {
+  description = "Grant the identity running Terraform Key Vault Administrator on the Key Vault this module creates, which it needs to create secrets and keys there. Set false if another tool grants it. If the identity already has this exact assignment on the vault, import it or set false. Unused with key_vault_id."
+  type        = bool
+  default     = true
+}
+
 variable "brainstore_license_key" {
   type        = string
   description = "The license key for the Brainstore instance. You can find this in the Braintrust UI under Settings > Data Plane > Brainstore License Key."

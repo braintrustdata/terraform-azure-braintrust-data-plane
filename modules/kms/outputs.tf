@@ -1,6 +1,8 @@
 output "key_vault_id" {
-  description = "The ID of the Key Vault"
+  description = "The ID of the Key Vault, once the Terraform caller can use its secrets and keys"
   value       = azurerm_key_vault.main.id
+  # Secrets and keys in the vault wait for the Terraform caller's grant.
+  depends_on = [time_sleep.terraform_key_vault_administrator]
 }
 
 output "key_vault_name" {

@@ -38,6 +38,8 @@ module "kms" {
   virtual_network_id         = local.vnet_id
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
   custom_tags                = var.custom_tags
+
+  grant_terraform_key_vault_administrator = var.grant_terraform_key_vault_administrator
 }
 
 module "main_vnet" {

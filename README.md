@@ -45,6 +45,8 @@ terraform apply
 
 Deployment takes approximately **15-20 minutes**.
 
+The Key Vault uses Azure RBAC, so Owner or Contributor on the subscription does not let Terraform create its secrets and keys. The module grants the identity running Terraform `Key Vault Administrator` on the vault it creates, then waits two minutes for the grant to apply. Set `grant_terraform_key_vault_administrator = false` if another tool grants it. If you already granted that role on the vault by hand, import the assignment or set the variable to false; Azure rejects a duplicate assignment.
+
 ### 3.1. Restart PostgreSQL (first deploy only)
 
 The Terraform module configures PostgreSQL static parameters (`shared_preload_libraries`, `cron.database_name`) that require a server restart to take effect. The Azure provider does not restart the server automatically to avoid unintended downtime on subsequent applies.
