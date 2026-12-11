@@ -5,7 +5,7 @@ This Terraform module deploys the Braintrust data plane on Azure. It creates all
 
 ## Supported Terraform and provider versions
 
-Terraform **1.10.0 or newer** and AzureRM **4.81.0 or newer within 4.x** are required.
+Terraform **1.10.0 or newer** and AzureRM **5.15.0 or newer within 5.x** are required.
 Development uses Terraform **1.17.3**; CI checks both the minimum and development
 versions with reviewed provider lock files. See [version compatibility](docs/version-compatibility.md)
 for upgrade guidance and qualification results.

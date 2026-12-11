@@ -3,26 +3,50 @@
 | Component | Supported requirement | Repository qualification selection |
 | --- | --- | --- |
 | Terraform CLI | `>= 1.10.0` | `1.10.0` minimum and `1.17.3` development/CI |
-| AzureRM | `>= 4.81.0, < 5.0.0` | `4.81.0` |
+| AzureRM | `>= 5.15.0, < 6.0.0` | `5.15.0` |
 | Random | Existing module requirements unchanged | `3.9.1` |
 
-The root, child modules, and default example declare consistent Terraform/AzureRM
-requirements. The AzureRM floor is the baseline being qualified for the module's
-2.0.0 release, rather than a claim that every existing resource first appeared in
-4.81.0. The previously advertised 4.27.0 fails current-module validation with seven
-schema errors in the Key Vault RBAC and federated-identity configuration. AzureRM 4.81.0 includes `azurerm_managed_redis`; replacement Redis service
-configuration and migration are separate work. AzureRM 5.x is outside this release's
-qualified range and requires its own migration review.
+The root, child modules, and default example use consistent requirements. AzureRM
+5.15.0 is the selected previous minor release series for the module's planned
+2.0.0 release. The checked-in provider locks make CI/example selections explicit;
+consuming deployments retain their own root constraints and lockfiles.
+
+## AzureRM 5 compatibility changes
+
+- Private DNS VNet links reference `private_dns_zone_id` instead of the removed
+  resource-group/name arguments. Resource addresses and DNS-link names are preserved.
+- AKS declares `node_provisioning_profile { mode = "Manual" }`, retaining the module's
+  Terraform-managed node pools under the newly required provider schema.
+- AzureRM 5 defaults to no automatic resource-provider registration. The default
+  example explicitly lists the service namespaces used by the module, including
+  AKS monitoring prerequisites and optional Front Door.
+- The example enables location/resource-provider validation in
+  `features.enhanced_validation` to preserve the earlier plan-time checks. It does
+  not enable the separate preflight API feature.
+
+The current Key Vault RBAC, workload federation, storage-account IDs and TLS
+settings already use the supported forms. Replacing Azure Cache for Redis remains
+separate work; this dependency update does not migrate cache services or data.
+
+### Service registration and scoped deployment identities
+
+The explicit registration list is in [the default provider configuration](../examples/default/provider.tf).
+Subscription-level registration requires appropriate administrator permissions.
+An administrator can pre-register the required namespaces; deployments scoped to
+a resource group can then use `resource_provider_registrations = "none"` and
+`resource_providers_to_register = []`. This module does not grant subscription
+registration permissions. Register only the namespaces needed for your selected
+components; the example includes the optional Front Door namespace.
 
 ## Reproducible development and CI
 
-`mise install` installs Terraform 1.17.3. CI also runs with Terraform 1.10.0 and runs
+`mise install` installs Terraform 1.17.3. CI also tests Terraform 1.10.0 and runs
 on pull requests and pushes to `main` and `v2`.
 
-The repository checks in provider lock files for the module root, AKS test root,
-and default example. They select AzureRM 4.81.0 and, where used, Random 3.9.1,
-with checksums for Linux AMD64 and macOS ARM64. CI initializes with
-`-lockfile=readonly`; provider upgrades must be reviewed changes to those locks.
+Provider lock files for the root, AKS test root, and default example select AzureRM
+5.15.0 and, where used, Random 3.9.1, with checksums for Linux AMD64 and macOS ARM64.
+CI initializes with `-lockfile=readonly`; provider upgrades require reviewed lock
+changes.
 
 ```sh
 mise run lint
@@ -30,35 +54,41 @@ mise run validate
 mise run test
 ```
 
-The same mocked test runner is introduced by the AKS authentication work (#43).
-Before that work lands, an empty test suite is not evidence of AKS behavior.
+The shared mocked test task is also introduced by AKS authentication PR #43. The
+baseline branch alone has no mocked cases until those AKS test suites land.
 
-## Upgrading an existing deployment
+## Upgrading an existing deployment from AzureRM 4.x
 
-1. Use Terraform 1.10.0 or newer. The previous root requirement said 1.9.0 even
-   though the child modules already required 1.10.0.
-2. In your own root configuration, allow AzureRM 4.81.0 within 4.x. Review its
-   release notes from your currently selected provider before upgrading.
-3. Run `terraform init -upgrade`, review the provider selections/checksums in
-   your root's `.terraform.lock.hcl`, and commit that file in your deployment repo.
-4. Run and review `terraform plan` before applying. Investigate any replacement,
-   destruction, or unexpected resource change; the dependency baseline change
-   does not intentionally change resource configuration or addresses.
+1. Use Terraform 1.10.0 or newer. The old root advertised 1.9.0 even though child
+   modules already required 1.10.0.
+2. Upgrade the module configuration and root provider requirements together so
+   both allow AzureRM 5.15.0 within 5.x. The new DNS-link schema requires 5.x.
+3. Review provider registration and validation settings using the example above.
+4. Run `terraform init -upgrade`, review the provider versions/checksums in your
+   root `.terraform.lock.hcl`, and commit the lockfile in your deployment repo.
+5. Review `terraform plan` before applying, including any AKS profile change,
+   replacement, destruction, or unexpected resource change. Preserve existing
+   resource addresses and names; do not discard state to bypass an upgrade error.
 
-A reusable module's lock file does not set the provider version in a consuming
-configuration. Customers control provider selection through their root constraints
-and lock file. Raising the minimum rejects older providers; it does not silently
-upgrade an already locked deployment.
+A reusable module's lock file does not control provider selection in a consuming
+configuration. Customers control that through their root constraints and lockfile.
+
+## Current AzureRM 5 qualification
+
+Root/default-example/AKS validation passed on Terraform 1.10.0 and 1.17.3 with
+AzureRM 5.15.0. Combined AKS mock tests, latest-head CI, a live 4.81.0-to-5.15.0
+upgrade, fresh creation and teardown qualification are in progress. The earlier
+4.x results below do not establish 5.x lifecycle compatibility.
 
 ## Upstream references
 
+- [AzureRM 5 upgrade guide](https://github.com/hashicorp/terraform-provider-azurerm/blob/v5.15.0/website/docs/guides/5.0-upgrade-guide.html.markdown)
+- [AzureRM 5.15.0 release notes](https://github.com/hashicorp/terraform-provider-azurerm/releases/tag/v5.15.0)
+- [AKS monitoring registration prerequisites](https://learn.microsoft.com/azure/azure-monitor/containers/kubernetes-monitoring-enable#prerequisites)
 - [Terraform 1.17.3 release notes](https://github.com/hashicorp/terraform/releases/tag/v1.17.3)
-- [AzureRM 4.81.0 release notes](https://github.com/hashicorp/terraform-provider-azurerm/releases/tag/v4.81.0)
-- [Managed Redis in AzureRM 4.81.0](https://github.com/hashicorp/terraform-provider-azurerm/blob/v4.81.0/website/docs/r/managed_redis.html.markdown)
-- [Provider requirements and version selection](https://developer.hashicorp.com/terraform/language/providers/requirements)
 - [Dependency lock files](https://developer.hashicorp.com/terraform/language/files/dependency-lock)
 
-## Qualification
+## Earlier 4.x qualification — December 11, 2026
 
 Qualification on December 11, 2026 used AzureRM 4.81.0 and Random 3.9.1 for the
 new baseline. The integration source combines this change with #43 (AKS auth),

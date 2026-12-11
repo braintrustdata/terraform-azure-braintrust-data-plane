@@ -118,12 +118,11 @@ resource "azurerm_private_dns_zone" "blob" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "blob" {
-  count                 = var.existing_blob_private_dns_zone_id == "" ? 1 : 0
-  name                  = "${local.storage_account_name}-link"
-  resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.blob[0].name
-  virtual_network_id    = var.vnet_id
-  tags                  = local.tags
+  count               = var.existing_blob_private_dns_zone_id == "" ? 1 : 0
+  private_dns_zone_id = azurerm_private_dns_zone.blob[0].id
+  name                = "${local.storage_account_name}-link"
+  virtual_network_id  = var.vnet_id
+  tags                = local.tags
 }
 
 resource "azurerm_private_endpoint" "storage" {
