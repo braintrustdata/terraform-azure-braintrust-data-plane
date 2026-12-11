@@ -132,9 +132,6 @@ resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "services" {
-  # Keep user-pool mutations sequential on the managed cluster.
-  depends_on = [azurerm_kubernetes_cluster_node_pool.brainstore]
-
   kubernetes_cluster_id       = azurerm_kubernetes_cluster.aks.id
   auto_scaling_enabled        = true
   os_disk_type                = "Managed"
