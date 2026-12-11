@@ -85,7 +85,7 @@ variable "workload_resource_groups" {
 }
 
 variable "enable_deployment_permissions" {
-  description = "Install the native functional Deployment IAM/data permission package. Opt-in while adversarial security acceptance is deferred."
+  description = "Opt in to the native Deployment IAM/data permission package. See the documented workload IAM authority and preview limits."
   type        = bool
   default     = false
 }

@@ -72,8 +72,8 @@ resource "terraform_data" "deployment_caller" {
   }
 }
 
-# Small functional configuration. Customer production sizing needs a separate
-# capacity review. The Azure Loop dependency remains unmerged/unqualified.
+# Small example configuration; review production capacity separately.
+# Azure Loop remains disabled by default and requires a qualified configuration.
 module "braintrust" {
   source                       = "../.."
   deployment_name              = var.deployment_name

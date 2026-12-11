@@ -1,9 +1,0 @@
-{
-  "description": "Runtime-IAM fixture: list private DNS zones in the workload resource group. No DNS zone or AKS cluster is created.",
-  "actions": [
-    "Microsoft.Network/privateDnsZones/read"
-  ],
-  "not_actions": [],
-  "data_actions": [],
-  "not_data_actions": []
-}

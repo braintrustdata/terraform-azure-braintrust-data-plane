@@ -46,9 +46,8 @@ terraform.rc
 # Ignore Terraform dependency lock files
 .terraform.lock.hcl
 
-# Runnable IAM preview examples retain reviewed provider versions/checksums.
+# Runnable IAM preview configurations retain reviewed provider versions/checksums.
 !/examples/byoc-bootstrap/.terraform.lock.hcl
-!/examples/byoc-runtime-iam-fixture/.terraform.lock.hcl
 !/examples/byoc-deployment/.terraform.lock.hcl
 
 # Local cloud-test evidence is not part of the public preview.

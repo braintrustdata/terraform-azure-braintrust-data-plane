@@ -43,19 +43,20 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
 - `managed-byoc-v2/` is the customer-facing design-preview entry point. Follow
   the AWS managed BYOC reading flow: ownership, onboarding, effective access,
   customer controls, and material limits. Keep availability clear; use the bottom
-  change table for customer-relevant checkpoints. Implementation history, test
-  matrices, and exact sandbox evidence belong in `managed-byoc-v2/development/`.
-  Preserve those records and distinguish intended controls from live proof.
+  change table for customer-relevant updates. Keep implementation history,
+  checkpoints, and sandbox evidence outside tracked customer documentation.
+  Preserve local records under ignored `.local-validation/` and distinguish
+  intended controls from live proof. Do not publish those local records.
 - `modules/byoc-bootstrap/` is an experimental standalone bootstrap, not a call
   from the existing data-plane root. Its state must remain outside workload state.
   Its `permissions/` JSON files and condition template are canonical inputs to
   Terraform; keep permission lists and Policy rules there instead of duplicating
   them in HCL or documentation. `managed-byoc-v2/permissions.md` maps all direct
   grants, including Microsoft-owned built-in roles, scopes, and conditions.
-- `examples/byoc-bootstrap/` and `examples/byoc-runtime-iam-fixture/` use separate
-  caller identities and state. Run the local validation script with Terraform
-  1.17.2 for the bootstrap; CI uses `mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh`.
-  Do not apply to Azure or publish changes without task scope.
+- `examples/byoc-bootstrap/` is the customer setup example. Use Terraform
+  1.17.2 for bootstrap formatting and configuration validation. Keep sandbox-only
+  test configurations, fixtures, and execution records outside the published
+  package. Do not apply to Azure or publish changes without task scope.
 - Runtime IAM is module-managed. Bootstrap owns protected Deployment/support
   access and creates the workload group for data-plane/AKS infrastructure.
   The MVP uses native Azure controls; do not add a custom assignment controller

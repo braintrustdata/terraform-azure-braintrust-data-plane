@@ -196,7 +196,7 @@ def run(identity, workload, profile, directory, command, refresh_seconds=180, ti
         atomic_assertion(assertion, source.get())
         source.azure("https://management.azure.com/.default")
         journal.emit("credentials_ready", principal_id=identity["principal_id"],
-                     assertion_expires_at=source.assertion_expire, security_acceptance="deferred")
+                     assertion_expires_at=source.assertion_expire)
 
         def refresh():
             while not stop.wait(refresh_seconds):

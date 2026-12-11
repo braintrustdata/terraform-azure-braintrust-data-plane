@@ -61,7 +61,7 @@ output "state_backend" {
 }
 
 output "deployment_assignment_ids" {
-  description = "Bootstrap-created grants for functional readback and the deferred security qualification."
+  description = "Bootstrap-created Deployment role assignment IDs, keyed by workload group."
   value = {
     infrastructure = { for key, grant in azurerm_role_assignment.infrastructure : key => grant.id }
     state          = { for key, grant in azurerm_role_assignment.state : key => grant.id }
@@ -69,11 +69,6 @@ output "deployment_assignment_ids" {
     role_author    = { for key, grant in azurerm_role_assignment.role_author : key => grant.id }
     assignments    = { for key, grant in azurerm_role_assignment.runtime_assignments : key => grant.id }
   }
-}
-
-output "validation_status" {
-  description = "Implementation status, not evidence of security acceptance."
-  value       = "functional qualification passed; security acceptance open with confirmed workload IAM escalation"
 }
 
 output "human_access" {

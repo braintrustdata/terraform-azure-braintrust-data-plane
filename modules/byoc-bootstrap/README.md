@@ -190,6 +190,3 @@ Use customer administrative access for bootstrap maintenance. Provider/service
 registrations, quota changes, and changes to approved scopes are not delegated
 to Deployment. Contributor and data grants remain broad within workload scopes;
 their acceptance does not imply data isolation from deployment automation.
-
-Developer checks and sandbox evidence are indexed in the
-[maintainer guide](../../managed-byoc-v2/development/README.md).

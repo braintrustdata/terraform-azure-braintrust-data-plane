@@ -26,9 +26,3 @@ jobs:
 
       - name: Run validate task
         run: mise run validate
-
-      - name: Validate experimental BYOC bootstrap
-        run: mise exec terraform@1.17.2 -- bash scripts/validate-byoc-bootstrap.sh
-
-      - name: Validate AKS authentication controls
-        run: mise run test

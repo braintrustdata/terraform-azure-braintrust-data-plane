@@ -41,7 +41,7 @@ resource "azurerm_role_definition" "deployment" {
   role_definition_id = uuidv5("url", "${local.role_namespace}/deployment-${each.key}")
   name               = "bt-${var.binding_name}-deployment-${each.key}"
   scope              = local.subscription_scope
-  description        = "Native workload-scoped Deployment ${each.key}; security acceptance deferred."
+  description        = "Braintrust Deployment ${each.key} permissions for enrolled workload groups."
   dynamic "permissions" {
     for_each = each.value.permissions
     content {

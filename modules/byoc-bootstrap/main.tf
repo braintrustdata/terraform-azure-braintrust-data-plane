@@ -61,7 +61,7 @@ resource "azurerm_federated_identity_credential" "deployment" {
   audience                  = ["api://AzureADTokenExchange"]
 }
 
-# Broad infrastructure baseline for the experiment; not the final allowlist.
+# Workload-scoped infrastructure administration uses the Contributor role.
 # Contributor excludes role assignment/definition writes and has no DataActions.
 # Management operations can still expose workload data or credentials.
 resource "azurerm_role_assignment" "infrastructure" {

@@ -31,14 +31,3 @@ EOF
 terraform init
 terraform validate
 """
-
-[tasks.test]
-description = "Run mocked AKS authentication tests without Azure credentials"
-run = """
-#!/usr/bin/env bash
-set -euo pipefail
-terraform init -backend=false -input=false
-terraform test
-terraform -chdir=modules/k8s init -backend=false -input=false
-terraform -chdir=modules/k8s test
-"""

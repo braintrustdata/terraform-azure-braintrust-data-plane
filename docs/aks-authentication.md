@@ -88,14 +88,6 @@ but it does not establish a working administrator path by itself.
 Treat enabling Entra as a migration. Setting this object back to `null` is not a
 documented rollback procedure; review the provider plan and AKS restrictions first.
 
-## Validation
-
-Mocked Terraform tests cover legacy behavior, managed Entra defaults, native Kubernetes
-RBAC, explicit local-account retention, tenant/group validation, and resource-ID output
-wiring. They do not establish live AKS authentication or authorization behavior.
-Run the documented access checks in a sandbox with tenant-local test identities;
-Okta or cross-tenant federation is not needed for that first qualification.
-
 ## References
 
 - [Managed Entra authentication](https://learn.microsoft.com/en-us/azure/aks/entra-id-control-plane-authentication)

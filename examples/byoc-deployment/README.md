@@ -1,4 +1,4 @@
-# Functional Deployment example
+# Deployment example
 
 This configuration consumes a trusted regional bootstrap output, selects an
 enrolled group, uses its independent Blob backend, and runs the actual
@@ -8,10 +8,9 @@ production capacity guidance. It does not change the organization's hosted API
 routing. The native workload IAM tradeoff is accepted for the MVP; the final
 infrastructure baseline and production execution still require qualification.
 
-The locally integrated Azure Loop Terraform dependency is optional and remains
-unmerged/unqualified. It is disabled by default. Its installer image pin is still
-a TODO at the dependency checkpoint; do not count the base deployment as a Loop
-pass or assume enabling it will complete a supported deployment.
+Azure Loop is optional, disabled by default, and not qualified by this example.
+Keep it disabled until Braintrust supplies a supported configuration and
+reviewed installer image.
 
 Use Terraform 1.17.2. The example pins AzureRM 4.81.0, Random 3.9.1, AzAPI 2.14.0,
 and HTTP 3.6.3. Bootstrap is independently pinned to AzureRM 5.16.0. Keep the
@@ -50,9 +49,8 @@ It never assigns roles. Bootstrap, Terraform provider, and backend authenticatio
 remain separate configurations.
 
 Use the same wrapper for a saved plan, review its scope/resources, and apply the
-saved plan. No bootstrap-administrator apply counts as Deployment permission
-evidence. Preserve per-command journals and Terraform state before retrying a
-failed operation. Native state leases serialize writes to one backend; different
+saved plan as Deployment. Preserve per-command journals and Terraform state
+before retrying a failed operation. Native state leases serialize writes to one backend; different
 planes have independent state and locks. Never use force-unlock until the lease
 owner is verified absent.
 
@@ -62,11 +60,11 @@ observing the Terraform provider/backend refresh after the Azure token's full
 lifetime; the latter remains a separate qualification. The wrapper is a local
 execution interface, not a completed Outpost production adapter.
 
-Retirement requires a saved destroy plan scoped only to this test plane and the
-agreed retain-data settings. The example disables automatic Key Vault purging;
-soft-deleted vaults/keys/secrets follow Azure retention. Bootstrap storage/groups
-are not destroyed with the data plane. See the
-[qualification record](../../managed-byoc-v2/development/functional-qualification.md).
+Retirement requires a saved destroy plan scoped only to the selected data plane
+and the agreed retain-data settings. The example disables automatic Key Vault
+purging; soft-deleted vaults/keys/secrets follow Azure retention. Bootstrap
+storage/groups are not destroyed with the data plane. Review the
+[retirement and maintenance guidance](../../modules/byoc-bootstrap/README.md#retirement-and-maintenance).
 
 ## Initial database setup
 
@@ -77,17 +75,14 @@ with `restartWithFailover=false`, await completion/Ready state, and confirm no
 pending restart before installing Helm. The module does not restart an existing
 server automatically when static parameters change.
 
-Terraform retains explicit permission prerequisites and AKS extension ordering;
-resource arguments supply other dependencies. PostgreSQL configuration-lifecycle
-`ServerIsBusy` failures remain under investigation, and the final ordering changes
-need a fresh lifecycle test. Azure can also reject concurrent AKS operations as
-`AnotherOperationInProgress`. On a transient failure, reconcile
+Azure may reject overlapping PostgreSQL configuration or AKS operations with
+`ServerIsBusy` or `AnotherOperationInProgress`. On a transient failure, reconcile
 state, wait for the accepted service operation to finish, and review a fresh
 plan for remaining changes. Native `terraform apply -parallelism=1` is a
 sequential recovery option when Azure rejects overlapping operations, including
-teardown of older state. Do not blindly replay the old plan. The live
-qualification used this recovery path; dependency fixes reduce known races but
-do not provide a CSP-wide no-retry guarantee.
+teardown of older state. Do not blindly replay the old plan. The preview does
+not guarantee a retry-free lifecycle; the final infrastructure baseline still
+requires qualification.
 
 ## Helm handoff
 
@@ -107,7 +102,7 @@ same Deployment identity. Run kubectl/Helm through the executor so these refer
 to a live assertion. Do not use an administrator kubeconfig as permission proof.
 See [native kubelogin workload federation](https://azure.github.io/kubelogin/concepts/login-modes/workloadidentity.html).
 
-Install a separately pinned/reviewed Helm chart using Key Vault secret
-references. Do not copy image tags from the old Azure CI rendering fixture.
-The current-chart integration and runtime results are recorded in the
-qualification ledger. Keep organization routing unchanged during sandbox checks.
+Install a separately pinned and reviewed Helm chart using Key Vault secret
+references and image versions supplied for the supported release. Organization
+routing changes are a separate deployment step and are not performed by this
+example.

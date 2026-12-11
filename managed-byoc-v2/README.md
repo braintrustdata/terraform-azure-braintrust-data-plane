@@ -216,10 +216,6 @@ Understand these boundaries:
 
 | Date | Change | What to review |
 | --- | --- | --- |
-| 2026-12-11 | Established the regional bootstrap and Deployment access model. | Customer-enrolled groups, separate bootstrap state, dynamic runtime IAM, and accepted workload IAM authority under native Azure controls. |
-| 2026-12-11 | Aligned the customer guides with the AWS managed BYOC documentation. | Ownership, onboarding, effective access, customer controls, and material limits; detailed engineering records are maintained separately. |
-| 2026-12-11 | Published reviewable bootstrap permission files consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment-condition template, and the complete role/scope map, including Microsoft built-in definitions. |
-| 2026-12-11 | Validated fresh regional bootstrap creation with the bundled permission files. | Multiple workload groups were created/enrolled and the bootstrap converged without follow-up changes. Final customer rollout qualification remains separate. |
-| 2026-12-11 | Added first-pass Observer and Diagnostics permission definitions for review. | Profile composition, exact JSON, intended resource/cluster/namespace scopes, operational authority, and gaps; no human roles are installed or role-tested. |
-| 2026-12-11 | Wired the reviewed human permission files into an independent bootstrap opt-in. | Five definitions, optional standing Observer group bindings across enrolled groups, named-role delegation exclusions, and definition-only Diagnostics; live human qualification remains open. |
-| 2026-12-11 | Exercised human-role creation and routine Observer access in a sandbox. | Allowed metadata/metrics and sampled denials; corrected collected-log definition to workspace table permissions, provider-registration prerequisites, and group-wide AKS authentication requirements. Named human activation remains unqualified. |
+| 2026-12-11 | Introduced the regional bootstrap and Deployment access model. | Customer-enrolled groups, durable remote bootstrap state, and accepted workload IAM authority under native Azure controls. |
+| 2026-12-11 | Published reviewable bootstrap permissions consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment conditions, and the complete role/scope map, including Microsoft built-in definitions. |
+| 2026-12-11 | Added opt-in Observer and Diagnostics permission definitions and standing Observer group assignments. | Human capabilities and scopes, AKS prerequisites, log-workspace limits, and the remaining human-access and activation qualification. |

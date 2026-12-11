@@ -1,15 +1,15 @@
 variable "subscription_id" {
-  description = "Dedicated sandbox subscription ID. Authenticate as its bootstrap administrator."
+  description = "Customer subscription ID. Authenticate as its bootstrap administrator."
   type        = string
 }
 
 variable "binding_name" {
-  description = "Stable sandbox binding name, for example azure-iam-lab."
+  description = "Stable regional bootstrap name, for example customer-eastus2."
   type        = string
 }
 
 variable "location" {
-  description = "Region for the experiment."
+  description = "Azure region for this bootstrap."
   type        = string
   default     = "eastus2"
 }
@@ -29,30 +29,14 @@ variable "state_storage_account_name" {
   type        = string
 }
 
-variable "create_boundary_fixtures" {
-  description = "Create inert protected identities/roles for Observer, Diagnostics, and Support Activation negative tests. These are not implemented support profiles."
-  type        = bool
-  default     = false
-}
-
 variable "workload_resource_groups" {
   description = "Approved workload groups, keyed by stable data-plane ID."
   type        = map(object({ name = optional(string), create = optional(bool, true) }))
   default     = { default = {} }
 }
 
-variable "fixture_workload_key" {
-  description = "Enrolled group selected by the small runtime fixture and inert support sentinels."
-  type        = string
-  default     = "default"
-  validation {
-    condition     = contains(keys(var.workload_resource_groups), var.fixture_workload_key)
-    error_message = "Select a fixture_workload_key enrolled by this bootstrap."
-  }
-}
-
 variable "enable_deployment_permissions" {
-  description = "Opt in to native functional IAM/data grants while adversarial acceptance is deferred."
+  description = "Opt in to the native Deployment IAM/data permission package and its documented workload authority."
   type        = bool
   default     = false
 }
