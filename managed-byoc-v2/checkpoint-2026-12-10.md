@@ -1,6 +1,7 @@
 # December 10 functional checkpoint
 
-**Paused by the user before losing internet. Do not resume cloud operations until requested.**
+**Historical pause checkpoint. The user subsequently resumed functional work.**
+See the [current qualification ledger](functional-qualification.md) for results.
 Security tests remain explicitly deferred until the later cybersecurity stage.
 
 ## Source and retained evidence

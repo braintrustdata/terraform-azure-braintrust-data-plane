@@ -50,7 +50,7 @@ class ExecutorLifecycleTests(unittest.TestCase):
             self.assertEqual(events[-1]["event"], "operation_failed")
 
     def test_child_has_only_deployment_azure_auth_and_caller_variables(self):
-        with mock.patch.dict(os.environ, {"ARM_CLIENT_SECRET": "admin-secret", "AWS_SESSION_TOKEN": "source-token", "TF_VAR_example": "caller-input"}):
+        with mock.patch.dict(os.environ, {"ARM_CLIENT_SECRET": "admin-secret", "AWS_SESSION_TOKEN": "source-token", "AZURE_CONFIG_DIR": "/operator/admin-cache", "TF_VAR_example": "caller-input"}):
             env = executor.child_environment(IDENTITY, "subscription", Path("/private/assertion.jwt"))
         self.assertNotIn("ARM_CLIENT_SECRET", env)
         self.assertNotIn("AWS_SESSION_TOKEN", env)
@@ -58,6 +58,7 @@ class ExecutorLifecycleTests(unittest.TestCase):
         self.assertEqual(env["ARM_CLIENT_ID"], "client")
         self.assertEqual(env["AZURE_CLIENT_ID"], "client")
         self.assertEqual(env["AZURE_FEDERATED_TOKEN_FILE"], "/private/assertion.jwt")
+        self.assertEqual(env["AZURE_CONFIG_DIR"], "/private/azure-cli")
         self.assertEqual(env["TF_VAR_example"], "caller-input")
 
     def test_nonzero_child_exit_is_preserved_and_assertion_removed(self):

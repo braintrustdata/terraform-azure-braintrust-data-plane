@@ -206,3 +206,16 @@ current protected-boundary or transitive escalation matrix was run. See the
 [functional evidence](functional-qualification.md) and
 [resume checkpoint](checkpoint-2026-12-10.md). Prior failed security findings
 and the retired controller's limits above remain historical evidence.
+
+## Resumed December 10 functional evidence
+
+Deployment completed the runtime lifecycle in three enrolled groups and two
+full data planes with no-change plans. Native AKS user login, first-deploy
+PostgreSQL restart, Helm install/upgrade and synthetic application insert/fetch
+passed. Org routing stayed unchanged. Concrete CMK/assignment attributes and
+Azure operation-ordering failures were fixed; partial-state recovery and bounded
+fresh-plan retries were recorded. This is functional evidence only. Both workload states and all fixture states were empty after removal; cloud
+readback confirmed retained empty groups and service-managed node-group removal.
+Temporary AWS access was removed and outbound federation restored disabled.
+Cleanup details and the held direct/transitive security gate are in the
+[qualification ledger](functional-qualification.md).

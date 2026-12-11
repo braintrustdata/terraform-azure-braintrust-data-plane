@@ -9,7 +9,10 @@ remains part of Braintrust's deployment workflow. Customer-managed runtime IAM
 and a separate customer IAM deployment pipeline are outside this MVP.
 
 **December 10 functional checkpoint:** the revised model is implemented as an
-opt-in bootstrap package and is undergoing normal lifecycle validation. The
+opt-in bootstrap package. Runtime lifecycle passed in three enrolled groups,
+and two full data planes reached no-change plans; first-plane Helm/application
+checks also passed. Workload retirement and temporary-access cleanup were
+verified. The
 baseline keeps runtime delegation disabled. When enabled, bootstrap installs
 role authoring, conditioned assignments, workload data/AKS roles, and native
 role-content Policy at each enrolled group. No controller has been restored.

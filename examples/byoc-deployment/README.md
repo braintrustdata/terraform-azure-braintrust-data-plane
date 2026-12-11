@@ -42,7 +42,8 @@ python3 ../../scripts/deployment_executor.py \
 Omit `--aws-profile` on a trusted machine executor using its ambient AWS
 credential chain. It must be able to assume the exact AWS source role from
 bootstrap. The executor exchanges AWS assertions into the configured Deployment
-principal, disables Azure CLI/MSI fallback for the child, refreshes a private OIDC
+principal, disables Azure CLI/MSI fallback for Terraform, isolates the child Azure CLI
+cache from the operator's cached login, refreshes a private OIDC
 file, and writes structured local/cloud evidence without copying child output.
 It never assigns roles. Bootstrap, Terraform provider, and backend authentication
 remain separate configurations.
@@ -65,6 +66,25 @@ agreed retain-data settings. The example disables automatic Key Vault purging;
 soft-deleted vaults/keys/secrets follow Azure retention. Bootstrap storage/groups
 are not destroyed with the data plane. See the
 [qualification record](../../managed-byoc-v2/functional-qualification.md).
+
+## Initial database setup
+
+After the first infrastructure apply, restart PostgreSQL as Deployment so the
+static extension/cron settings take effect. Use the native
+[PostgreSQL restart API](https://learn.microsoft.com/en-us/rest/api/postgresql/servers/restart?view=rest-postgresql-2024-08-01)
+with `restartWithFailover=false`, await completion/Ready state, and confirm no
+pending restart before installing Helm. The module does not restart an existing
+server automatically when static parameters change.
+
+Terraform sequences database/configuration and private-endpoint operations,
+and AKS pool/extension operations, because Azure can reject overlaps as
+`ServerIsBusy` or `AnotherOperationInProgress`. On a transient failure, reconcile
+state, wait for the accepted service operation to finish, and review a fresh
+plan for remaining changes. Native `terraform apply -parallelism=1` is a
+sequential recovery option when Azure rejects overlapping operations, including
+teardown of older state. Do not blindly replay the old plan. The live
+qualification used this recovery path; dependency fixes reduce known races but
+do not provide a CSP-wide no-retry guarantee.
 
 ## Helm handoff
 

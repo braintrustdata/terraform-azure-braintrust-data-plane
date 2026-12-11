@@ -171,7 +171,7 @@ also change the required operation set.
 | MVP direction | Native Azure implementation under qualification; dynamic runtime IAM; no custom controller or customer-managed runtime IAM |
 | Code | Multi-group bootstrap, opt-in native delegation/Policy/data grants, independent state/evidence, and a renewable local executor |
 | Historical live evidence | Original delegation failed escalation acceptance; discarded-controller denials do not qualify the current package |
-| Native workload authority | Functional role lifecycle passed in two groups; direct/transitive containment and residual authority acceptance explicitly deferred |
+| Native workload authority | Functional create/edit/delete lifecycle passed in three groups; direct/transitive containment and residual authority acceptance explicitly deferred |
 | Credential lifecycle | Live AWS assertion refresh and interrupted Terraform recovery passed; full Azure-token/provider/backend renewal and production adapter remain open |
-| Full substrate/AKS, Helm, Loop | Paused: partial substrate retained, Deployment AKS user access passed; Helm not installed; Loop disabled/unqualified |
+| Full substrate/AKS, Helm, Loop | Two full planes and no-change plans passed; AKS user access and first-plane Helm install/upgrade/application readback passed; retirement and access cleanup verified; Loop disabled/unqualified |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; request cap two hours; effective expiry and alternate-grant protection unqualified |

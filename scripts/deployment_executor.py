@@ -53,6 +53,7 @@ def child_environment(identity, subscription, assertion_path):
         "AZURE_TENANT_ID": identity["tenant_id"], "AZURE_CLIENT_ID": identity["client_id"],
         "AZURE_FEDERATED_TOKEN_FILE": str(assertion_path),
         "AZURE_AUTHORITY_HOST": "https://login.microsoftonline.com/",
+        "AZURE_CONFIG_DIR": str(assertion_path.parent / "azure-cli"),
     })
     return env
 

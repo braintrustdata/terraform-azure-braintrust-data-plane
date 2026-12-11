@@ -33,6 +33,8 @@ resource "azurerm_role_assignment" "aks_identity" {
 }
 
 resource "azurerm_kubernetes_cluster" "aks" {
+  depends_on = [azurerm_role_assignment.aks_identity]
+
   location            = var.location
   resource_group_name = var.resource_group_name
   name                = local.cluster_name
@@ -117,6 +119,8 @@ resource "azurerm_kubernetes_cluster_extension" "container_storage" {
   name           = "acstor"
   cluster_id     = azurerm_kubernetes_cluster.aks.id
   extension_type = "microsoft.azurecontainerstoragev2"
+  # AKS extension and node-pool writes can reject each other while in progress.
+  depends_on = [azurerm_kubernetes_cluster_node_pool.services]
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
@@ -147,6 +151,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "services" {
+  depends_on                  = [azurerm_kubernetes_cluster_node_pool.brainstore]
   kubernetes_cluster_id       = azurerm_kubernetes_cluster.aks.id
   auto_scaling_enabled        = true
   os_disk_type                = "Managed"
