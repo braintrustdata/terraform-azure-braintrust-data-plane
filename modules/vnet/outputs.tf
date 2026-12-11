@@ -42,3 +42,13 @@ output "private_link_service_network_security_group_id" {
   value       = var.enable_front_door ? azurerm_network_security_group.private_link_service[0].id : null
   description = "ID of the private link service subnet's network security group"
 }
+
+output "services_subnet_cidr" {
+  value       = local.services_subnet_cidr
+  description = "CIDR of the services subnet"
+}
+
+output "private_endpoint_subnet_cidr" {
+  value       = local.private_endpoint_subnet_cidr
+  description = "CIDR of the private endpoint subnet"
+}

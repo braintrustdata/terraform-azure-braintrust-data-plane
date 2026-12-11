@@ -4,9 +4,9 @@
 reference. The proposed identities, permissions, and access lifecycle require
 implementation and live validation before use. An experimental baseline
 Deployment bootstrap and native runtime-IAM fixture are available for sandbox work.
-Replacement runtime IAM grants are not installed, so that fixture cannot yet
-complete as Deployment. Human permission profiles and production guardrail
-policies remain design work.
+Native Deployment permissions are implemented behind an explicit opt-in and
+are undergoing functional qualification. Direct/transitive security acceptance
+is deferred. Human permission profiles remain design work.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -23,12 +23,15 @@ We welcome infrastructure and security feedback on these boundaries.
 | Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
 | Sandbox results, findings, repeat procedure, and retained resources | [Validation record](validation.md) |
 | Native runtime-IAM boundary and remaining authority to assess | [Dynamic IAM decision](dynamic-runtime-iam.md) |
+| Current functional qualification and deferred security gate | [Functional record](functional-qualification.md) |
 | Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
 
 ## Deployment boundary
 
-The proposed model uses a dedicated Azure subscription in the customer's Entra
-tenant. Permissions are scoped to the agreed resource groups, cluster resources,
+The model enrolls explicit workload resource groups in the customer's Entra
+tenant/subscription. A dedicated subscription is the current live qualification
+environment; shared-subscription support remains to be qualified. Permissions
+are scoped to enrolled resource groups, cluster resources,
 and deployment storage. The existing Terraform module provides the infrastructure
 foundation, including AKS, networking, and data services; Helm configures the
 application layer. The managed access model described here is additional work.
@@ -140,3 +143,4 @@ expiry limits, and open validation questions.
 | 2026-12-09 | Probed dynamic runtime-role permission policy in the isolated sandbox. | Azure Policy allowed ordinary role creation/renaming and denied exact IAM write plus tested wildcards. Role-assignment rules cannot inspect referenced role contents, so end-to-end runtime IAM remains unaccepted; see the [decision](dynamic-runtime-iam.md). |
 | 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. This was a software-gate experiment, subsequently discontinued; its results do not qualify the native proposal. See the [record](dynamic-runtime-iam.md). |
 | 2026-12-09 | Removed the assignment-controller prototype and revised the MVP around native Azure controls. | Runtime roles remain dynamic and Braintrust-managed; customer-managed runtime IAM is outside the MVP. The baseline has no runtime delegation. Assess residual workload IAM/human-grant authority and test protected-scope containment before adding native runtime grants. See the [native proposal](dynamic-runtime-iam.md). |
+| 2026-12-10 | Implemented customer-enrolled groups, native functional Deployment grants, separate state/evidence destinations, and a renewable local executor. | Functional qualification paused at user request; infrastructure/state retained and resume instructions saved in the [checkpoint](checkpoint-2026-12-10.md). Direct/transitive security tests remain explicitly deferred. Loop remains an unmerged/unqualified integration dependency. See the [functional record](functional-qualification.md). |

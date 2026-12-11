@@ -29,7 +29,8 @@ resource "azurerm_storage_account" "state" {
 }
 
 resource "azurerm_storage_container" "state" {
-  name                  = "tfstate"
+  for_each              = var.workload_resource_groups
+  name                  = each.key == "default" ? "tfstate" : "tfstate-${each.key}"
   storage_account_id    = azurerm_storage_account.state.id
   container_access_type = "private"
 
@@ -39,9 +40,45 @@ resource "azurerm_storage_container" "state" {
 }
 
 resource "azurerm_role_assignment" "state" {
-  name               = uuidv5("url", "${local.role_namespace}/state-assignment")
-  scope              = azurerm_storage_container.state.id
+  for_each           = var.workload_resource_groups
+  name               = uuidv5("url", each.key == "default" ? "${local.role_namespace}/state-assignment" : "${local.role_namespace}/state-assignment/${each.key}")
+  scope              = azurerm_storage_container.state[each.key].id
   role_definition_id = local.blob_contributor_id
+  principal_id       = azurerm_user_assigned_identity.deployment.principal_id
+  principal_type     = "ServicePrincipal"
+}
+
+resource "azurerm_storage_container" "evidence" {
+  for_each              = var.workload_resource_groups
+  name                  = "operations-${each.key}"
+  storage_account_id    = azurerm_storage_account.state.id
+  container_access_type = "private"
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# This permits writing evidence, including overwriting a blob; it is not WORM.
+resource "azurerm_role_definition" "evidence_writer" {
+  role_definition_id = uuidv5("url", "${local.role_namespace}/evidence-writer")
+  name               = "bt-${var.binding_name}-evidence-writer"
+  scope              = local.subscription_scope
+  description        = "Write operation records in designated evidence containers; no blob read/delete grant."
+  permissions {
+    actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+    ]
+  }
+  assignable_scopes = [azurerm_resource_group.bootstrap.id]
+}
+
+resource "azurerm_role_assignment" "evidence" {
+  for_each           = var.workload_resource_groups
+  name               = uuidv5("url", "${local.role_namespace}/evidence-assignment/${each.key}")
+  scope              = azurerm_storage_container.evidence[each.key].id
+  role_definition_id = azurerm_role_definition.evidence_writer.role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.deployment.principal_id
   principal_type     = "ServicePrincipal"
 }

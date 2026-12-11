@@ -46,6 +46,14 @@ module "braintrust" {
   aks_services_pool_max_count   = 10
 
 
+  # Optional: managed Entra sign-in, Azure RBAC, and disabled local accounts.
+  # Use an existing customer administrator group object ID in the subscription tenant.
+  # Configure administrator access before using this setting on an existing cluster.
+  # See docs/aks-authentication.md for access prerequisites and migration guidance.
+  # aks_authentication = {
+  #   admin_group_object_ids = ["<customer-admin-group-object-id>"]
+  # }
+
   ### Ingress
   # This can only be enabled after the AKS cluster is created and the Helm chart is deployed. See the README for more details.
   enable_front_door = false

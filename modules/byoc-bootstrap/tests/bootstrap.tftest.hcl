@@ -40,7 +40,7 @@ override_resource {
 
 override_resource {
   override_during = plan
-  target          = azurerm_resource_group.workload
+  target          = azurerm_resource_group.workload["default"]
   values = {
     id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/bt-iam-lab-workload"
   }
@@ -58,12 +58,12 @@ run "baseline_keeps_identity_state_and_workload_scopes_separate" {
   command = plan
 
   assert {
-    condition     = azurerm_role_assignment.infrastructure.scope == azurerm_resource_group.workload.id && azurerm_user_assigned_identity.deployment.resource_group_name == azurerm_resource_group.bootstrap.name && azurerm_resource_group.bootstrap.id != azurerm_resource_group.workload.id
+    condition     = azurerm_role_assignment.infrastructure["default"].scope == azurerm_resource_group.workload["default"].id && azurerm_user_assigned_identity.deployment.resource_group_name == azurerm_resource_group.bootstrap.name && azurerm_resource_group.bootstrap.id != azurerm_resource_group.workload["default"].id
     error_message = "The Deployment identity must live outside its infrastructure-management scope."
   }
 
   assert {
-    condition     = azurerm_role_assignment.state.scope == azurerm_storage_container.state.id && azurerm_role_assignment.state.scope != azurerm_resource_group.bootstrap.id && !azurerm_storage_account.state.shared_access_key_enabled && azurerm_storage_account.state.blob_properties[0].versioning_enabled
+    condition     = azurerm_role_assignment.state["default"].scope == azurerm_storage_container.state["default"].id && azurerm_role_assignment.state["default"].scope != azurerm_resource_group.bootstrap.id && !azurerm_storage_account.state.shared_access_key_enabled && azurerm_storage_account.state.blob_properties[0].versioning_enabled
     error_message = "State must use container-scoped Entra access and versioning, with shared keys disabled."
   }
 
@@ -87,4 +87,46 @@ run "reject_sts_api_endpoint_as_issuer" {
     aws_token_issuer = "https://sts.amazonaws.com"
   }
   expect_failures = [var.aws_token_issuer]
+}
+
+run "multiple_groups_have_distinct_state_and_scoped_native_grants" {
+  command = plan
+  variables {
+    workload_resource_groups      = { default = {}, second = {}, existing = { name = "customer-approved", create = false } }
+    enable_deployment_permissions = true
+  }
+  override_resource {
+    override_during = plan
+    target          = azurerm_resource_group.workload["second"]
+    values          = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/bt-iam-lab-second-workload" }
+  }
+  override_data {
+    override_during = plan
+    target          = data.azurerm_resource_group.workload["existing"]
+    values          = { id = "/subscriptions/11111111-1111-4111-8111-111111111111/resourceGroups/customer-approved", name = "customer-approved" }
+  }
+  assert {
+    condition     = length(azurerm_resource_group.workload) == 2 && length(data.azurerm_resource_group.workload) == 1 && length(azurerm_role_assignment.infrastructure) == 3 && length(azurerm_role_assignment.runtime_assignments) == 3
+    error_message = "Both managed and customer-existing groups must receive only their scoped grants."
+  }
+  assert {
+    condition     = azurerm_storage_container.state["default"].name != azurerm_storage_container.state["second"].name && azurerm_storage_container.evidence["second"].name == "operations-second" && length(azurerm_role_assignment.workload_data) == 12
+    error_message = "Each plane requires separate state/evidence containers and workload data grants."
+  }
+  assert {
+    condition     = alltrue([for key, grant in azurerm_role_assignment.runtime_assignments : grant.scope == local.workload_groups[key].id && grant.condition_version == "2.0"]) && alltrue([for role in values(azurerm_role_definition.deployment) : contains(role.assignable_scopes, azurerm_resource_group.bootstrap.id)])
+    error_message = "Native IAM grants must be workload-scoped; delegation definitions retain protected assignable scope."
+  }
+}
+
+run "reject_bootstrap_group_enrollment" {
+  command = plan
+  variables { workload_resource_groups = { default = { name = "bt-iam-lab-bootstrap", create = false } } }
+  expect_failures = [var.workload_resource_groups]
+}
+
+run "reject_duplicate_group_enrollment" {
+  command = plan
+  variables { workload_resource_groups = { default = { name = "approved" }, other = { name = "APPROVED" } } }
+  expect_failures = [var.workload_resource_groups]
 }

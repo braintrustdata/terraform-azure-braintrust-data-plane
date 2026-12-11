@@ -47,6 +47,9 @@ resource "azurerm_postgresql_flexible_server" "main" {
     identity_ids = [azurerm_user_assigned_identity.main.id]
   }
 
+  # PostgreSQL validates the CMK with this identity during server creation.
+  depends_on = [azurerm_role_assignment.crypto_service_encryption_user]
+
   tags = local.tags
 
   lifecycle {

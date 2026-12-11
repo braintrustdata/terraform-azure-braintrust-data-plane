@@ -82,6 +82,9 @@ resource "azurerm_storage_account" "main" {
     user_assigned_identity_id = azurerm_user_assigned_identity.storage.id
   }
 
+  # Storage validates key access during creation, after the identity grant exists.
+  depends_on = [azurerm_role_assignment.storage_cmk]
+
   tags = local.tags
 
 }

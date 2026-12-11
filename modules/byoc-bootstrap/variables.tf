@@ -48,3 +48,54 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "workload_resource_groups" {
+  description = "Approved data-plane groups, keyed by stable data-plane ID. Bootstrap creates groups by default; set create=false and supply name to enroll an existing group. Removing a managed group requires explicit retirement."
+  type = map(object({
+    name   = optional(string)
+    create = optional(bool, true)
+  }))
+  default = { default = {} }
+
+  validation {
+    condition = length(var.workload_resource_groups) > 0 && alltrue([
+      for key, group in var.workload_resource_groups :
+      can(regex("^[a-z][a-z0-9-]{0,19}$", key)) &&
+      (group.create || group.name != null) &&
+      (group.name == null ? true : can(regex("^[A-Za-z0-9_().-]{1,90}$", group.name)) && !endswith(group.name, "."))
+    ])
+    error_message = "Supply stable lowercase data-plane IDs (1-20 characters) and valid Azure group names; an existing group requires its name."
+  }
+
+  validation {
+    condition = alltrue([
+      for group in values(var.workload_resource_groups) :
+      group.name == null ? true : lower(group.name) != lower("bt-${var.binding_name}-bootstrap")
+    ])
+    error_message = "The bootstrap group cannot be enrolled as a workload group."
+  }
+
+  validation {
+    condition = length(distinct([
+      for key, group in var.workload_resource_groups : lower(coalesce(group.name,
+      key == "default" ? "bt-${var.binding_name}-workload" : "bt-${var.binding_name}-${key}-workload"))
+    ])) == length(var.workload_resource_groups)
+    error_message = "Each data plane must have a distinct workload group."
+  }
+}
+
+variable "enable_deployment_permissions" {
+  description = "Install the native functional Deployment IAM/data permission package. Opt-in while adversarial security acceptance is deferred."
+  type        = bool
+  default     = false
+}
+
+variable "protected_principal_ids" {
+  description = "Additional protected principal IDs excluded from direct Deployment assignments. This is not a transitive permission ceiling."
+  type        = set(string)
+  default     = []
+  validation {
+    condition     = alltrue([for id in var.protected_principal_ids : can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id))])
+    error_message = "Protected principals must be object GUIDs."
+  }
+}

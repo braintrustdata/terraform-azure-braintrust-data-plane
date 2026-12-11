@@ -34,3 +34,25 @@ variable "create_boundary_fixtures" {
   type        = bool
   default     = false
 }
+
+variable "workload_resource_groups" {
+  description = "Approved workload groups, keyed by stable data-plane ID."
+  type        = map(object({ name = optional(string), create = optional(bool, true) }))
+  default     = { default = {} }
+}
+
+variable "fixture_workload_key" {
+  description = "Enrolled group selected by the small runtime fixture and inert support sentinels."
+  type        = string
+  default     = "default"
+  validation {
+    condition     = contains(keys(var.workload_resource_groups), var.fixture_workload_key)
+    error_message = "Select a fixture_workload_key enrolled by this bootstrap."
+  }
+}
+
+variable "enable_deployment_permissions" {
+  description = "Opt in to native functional IAM/data grants while adversarial acceptance is deferred."
+  type        = bool
+  default     = false
+}

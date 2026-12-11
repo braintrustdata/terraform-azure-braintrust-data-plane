@@ -19,10 +19,31 @@ resource "azurerm_resource_group" "bootstrap" {
   tags     = local.tags
 }
 
+locals {
+  workload_names = {
+    for key, group in var.workload_resource_groups : key => coalesce(group.name,
+    key == "default" ? "bt-${var.binding_name}-workload" : "bt-${var.binding_name}-${key}-workload")
+  }
+  workload_groups = merge(
+    { for key, group in azurerm_resource_group.workload : key => { id = group.id, name = group.name } },
+    { for key, group in data.azurerm_resource_group.workload : key => { id = group.id, name = group.name } },
+  )
+}
+
 resource "azurerm_resource_group" "workload" {
-  name     = "bt-${var.binding_name}-workload"
+  for_each = { for key, group in var.workload_resource_groups : key => group if group.create }
+  name     = local.workload_names[each.key]
   location = var.location
-  tags     = merge(local.tags, { BraintrustIAMOwner = "module" })
+  tags     = merge(local.tags, { BraintrustIAMOwner = "module", BraintrustDataPlane = each.key })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+data "azurerm_resource_group" "workload" {
+  for_each = { for key, group in var.workload_resource_groups : key => group if !group.create }
+  name     = local.workload_names[each.key]
 }
 
 resource "azurerm_user_assigned_identity" "deployment" {
@@ -44,12 +65,10 @@ resource "azurerm_federated_identity_credential" "deployment" {
 # Contributor excludes role assignment/definition writes and has no DataActions.
 # Management operations can still expose workload data or credentials.
 resource "azurerm_role_assignment" "infrastructure" {
-  name               = uuidv5("url", "${local.role_namespace}/infrastructure-assignment")
-  scope              = azurerm_resource_group.workload.id
+  for_each           = local.workload_groups
+  name               = uuidv5("url", each.key == "default" ? "${local.role_namespace}/infrastructure-assignment" : "${local.role_namespace}/infrastructure-assignment/${each.key}")
+  scope              = each.value.id
   role_definition_id = local.contributor_role_id
   principal_id       = azurerm_user_assigned_identity.deployment.principal_id
   principal_type     = "ServicePrincipal"
 }
-
-# Runtime IAM grants are pending the native Azure boundary assessment.
-# The baseline grants only workload Contributor and state-container data access.

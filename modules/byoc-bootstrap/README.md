@@ -1,80 +1,91 @@
-# Experimental managed BYOC bootstrap
+# Regional managed BYOC bootstrap
 
-**Design preview; sandbox only.** This is the retained baseline bootstrap.
-The assignment-controller experiment and its runtime-IAM/Policy wiring have
-been removed. The [native Azure proposal](../../managed-byoc-v2/dynamic-runtime-iam.md)
-keeps dynamic runtime IAM in Braintrust's deployment workflow; its remaining
-workload authority requires assessment before new runtime grants are installed.
-Customer-managed runtime IAM is outside this MVP.
+**Functional preview; security acceptance is deferred.** The customer enrolls
+workload resource groups in a regional bootstrap. Deployment manages runtime IAM
+inside those groups. There is no assignment controller or customer runtime-IAM
+pipeline. The native permission package remains opt-in until the direct and
+transitive security qualification is completed.
 
-This module creates separate bootstrap and workload resource groups, a dedicated
-Deployment managed identity with exact AWS federation, a workload-state account
-and container, workload Contributor, and container-scoped Storage Blob Data
-Contributor. It is not called by the existing data-plane root.
+## Resources and inputs
 
-## Usage and ownership
-
-Use [the complete example](../../examples/byoc-bootstrap/README.md). Bootstrap
-authority creates both groups, Deployment identity/trust, state resources, and
-its grants. The workload group is the destination for the later data plane and
-AKS. Register `Microsoft.ManagedIdentity` and `Microsoft.Storage` independently;
-the example disables automatic provider registration. Directory Global Reader
-is neither required for this module nor sufficient to apply it.
+Bootstrap creates a separate protected group, Deployment managed identity and
+exact AWS federation, one regional state/evidence storage account, independent
+state and operation-evidence containers per plane, and scoped grants. Its own
+Terraform state must live in a different customer-controlled backend outside
+Deployment access. The initial default key preserves the original single-plane
+group name, state container, backend key, and grant IDs through moved blocks.
 
 Required inputs are `binding_name`, `location`, `aws_token_issuer`,
-`aws_deployment_role_arn`, and `state_storage_account_name`. The binding produces
-stable assignment GUIDs; changing it is not a rename operation. Outputs describe
-identity/trust, scopes, backend settings, and the installed Deployment grants.
-No secret or assertion is accepted or returned.
+`aws_deployment_role_arn`, and `state_storage_account_name`. Use a distinct binding
+per region. Supply `workload_resource_groups` as a map keyed by stable data-plane
+ID; each value accepts `name` and `create` (default true). Existing groups require
+`create=false` and their name. Duplicate groups and bootstrap-group enrollment
+are rejected. With no map supplied, the legacy `default` plane is retained.
 
-Bootstrap state belongs in a separate customer-controlled backend, outside the
-workload backend and Deployment's access. The created container is for later
-workload state only. Deployment can write and delete those workload state blobs;
-they are not immutable. Shared storage keys are disabled; versioning and 30-day
-soft deletion support recovery. `prevent_destroy` guards the state account and
-container in this configuration, not arbitrary Azure deletion. A public HTTPS
-state endpoint is the current connectivity profile; private endpoints and
-firewall rules are not implemented here.
-
-## Current permissions and removed experiment
-
-- Contributor is assigned only at the workload group. It is a broad starting
-  point and can expose workload data or credentials through management APIs.
-- Storage Blob Data Contributor is assigned only at the workload state container.
-- No runtime custom-role authoring, role-assignment management, separate
-  assignment identity, or role-content Policy is installed by this baseline.
-  The [runtime fixture](../../examples/byoc-runtime-iam-fixture/README.md) therefore
-  cannot currently complete under these grants.
-- `enable_dynamic_runtime_iam`, `aws_assignment_controller_role_arn`,
-  `protected_principal_ids`, and controller/delegation outputs were removed.
-  Delete those obsolete inputs from experimental callers. They were not a
-  supported customer interface. Older `enable_experimental_runtime_iam` and
-  fixed runtime role-ID inputs also remain removed.
-
-Temporary experiment resources were retired before this source removal. For
-any separately retained experimental state, inspect and retire its resources
-using the matching historical configuration and a reviewed plan first. Removing
-source alone is not evidence of cloud cleanup. Do not delete either group or
-move bootstrap state into the workload backend to retire the experiment.
-
-## Evidence and local checks
-
-The December 9 sandbox established exact AWS-to-Entra exchange, OIDC backend and
-provider access, state locking/isolation, and a small runtime lifecycle under
-earlier temporary grants. The direct-delegation model failed an escalation test;
-the controller results do not qualify the replacement native proposal. Manual
-renewal, expired assertions, trust removal, and grant cutoff were measured.
-Full Azure-token expiry and automatic renewal remain open. See the
-[validation record](../../managed-byoc-v2/validation.md).
-
-From the repository root:
-
-```bash
-TFENV_TERRAFORM_VERSION=1.17.2 bash scripts/validate-byoc-bootstrap.sh
+```hcl
+workload_resource_groups = {
+  default = {}
+  staging = { name = "customer-braintrust-staging", create = false }
+}
+enable_deployment_permissions = true # isolated functional preview only
 ```
 
-This runs formatting, schema validation, and Terraform mock tests without cloud
-credentials. It provides no live authorization evidence. The bootstrap and
-examples target Terraform 1.17.2 and pin AzureRM 5.16.0; review the examples'
-provider lock files when changing versions. The existing data-plane root has a
-separate compatibility task.
+Customer bootstrap updates enroll additional groups. Runtime roles remain
+dynamic; there is no expected runtime-role ID allowlist. The `workloads` output
+contains each group's ID/name, state backend, and evidence destination. Singular
+scope/backend outputs are legacy aliases for the `default` key and are null
+when that key is absent. Inputs and outputs contain no credentials.
+
+## Native Deployment grants
+
+Always installed: Contributor at each enrolled workload group; Blob Data
+Contributor at each designated state container; and a custom evidence-writer
+grant at each operation container. Evidence grants allow blob write/add, with
+no blob read/delete grant. They can still overwrite records; this is not WORM.
+
+`enable_deployment_permissions` additionally installs:
+
+- Custom role-definition authoring and conditioned role-assignment management,
+  assigned at each workload group. Their definitions include protected bootstrap
+  assignable scope. Conditions restrict direct recipients to service principals,
+  exclude Deployment/additional protected IDs, and block known privileged and
+  bootstrap delegation role IDs. This is not a transitive ceiling.
+- Workload-group Blob Data Contributor, Key Vault Crypto Officer, Key Vault
+  Secrets Officer, and AKS RBAC Cluster Admin for the normal Terraform/Helm path.
+- Native role-content Policy that blocks Authorization permissions and wildcard
+  provider namespaces while allowing provider-specific wildcards. This is a
+  limited guardrail, not a complete classification of escalation paths.
+
+No infrastructure or runtime IAM grant is assigned at subscription scope. The
+role definitions themselves are subscription resources; their grant scopes are
+the enrolled groups. Policy is currently assigned at those groups. Effective
+workload authority, Policy tampering, protected definitions/grants, and shared
+subscription containment still require the deferred security tests.
+
+## State, retention, and retirement
+
+Storage uses Entra authorization, disabled shared keys, versioning, and 30-day
+blob/container soft deletion. The current network profile is a public HTTPS
+endpoint. Deployment deliberately writes/deletes its workload state; it cannot
+be described as immutable. It writes structured evidence through the
+[executor](../../scripts/deployment_executor.py); unique event names and
+conditional creation do not prevent another authorized writer from overwriting.
+
+Managed workload groups and state/evidence resources use `prevent_destroy`.
+Removing a map entry intentionally fails while retained resources remain owned
+by this configuration. Retirement is an administrator operation: destroy/retain
+the data plane deliberately, preserve required backend/evidence history, review
+the resources to retain outside Terraform ownership, then remove enrollment and
+review the resulting grant removals. Do not delete the bootstrap group, move
+bootstrap state into a workload container, or use blanket group deletion.
+Switching a managed group to `create=false` also requires explicit state/ownership
+handoff rather than an ordinary variable change.
+
+## Verification
+
+Use the [example](../../examples/byoc-bootstrap/README.md) and
+[functional qualification record](../../managed-byoc-v2/functional-qualification.md).
+Run `TFENV_TERRAFORM_VERSION=1.17.2 bash scripts/validate-byoc-bootstrap.sh` for
+formatting, schema validation, Terraform configuration tests, and executor tests.
+Mock checks make no Azure authorization claims. Bootstrap pins AzureRM 5.16.0;
+the integrated infrastructure example separately pins AzureRM 4.81.0.

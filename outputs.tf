@@ -177,6 +177,12 @@ output "key_vault_application_security_group_name" {
 output "kube_config" {
   value       = var.create_aks_cluster ? module.k8s[0].kube_config : null
   description = "The AKS cluster kubeconfig"
+  sensitive   = true
+}
+
+output "aks_cluster_id" {
+  value       = var.create_aks_cluster ? module.k8s[0].cluster_id : null
+  description = "AKS resource ID for separately managed Azure role assignments; null when the module does not create AKS."
 }
 
 output "aks_cluster_name" {
@@ -232,4 +238,45 @@ output "front_door_profile_id" {
 output "private_link_service_id" {
   value       = var.enable_front_door ? module.front_door[0].private_link_service_id : null
   description = "The ID of the Private Link Service"
+}
+
+output "sandbox_service" {
+  description = "Sandbox Service details. Null unless create_sandbox_service is true."
+  value = var.create_sandbox_service ? {
+    endpoint                     = module.sandbox_service[0].endpoint
+    cluster_name                 = module.sandbox_service[0].cluster_name
+    worker_node_pool_name        = module.sandbox_service[0].worker_node_pool_name
+    checkpoint_store             = module.sandbox_service[0].checkpoint_store
+    tls_revision                 = module.sandbox_service[0].tls_revision
+    client_tls_key_vault_secrets = module.sandbox_service[0].client_tls_key_vault_secrets
+    loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
+    loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
+    loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
+  } : null
+}
+
+output "loop_runtime_helm_values" {
+  description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless create_sandbox_service is true."
+  value = var.create_sandbox_service ? {
+    loopRuntime = {
+      enabled = true
+      serviceAccount = {
+        azureClientId = local.sandbox_loop_runtime_client_id
+      }
+      sandbox = {
+        dnsUrl = module.sandbox_service[0].endpoint
+        image  = module.sandbox_service[0].sandbox_image
+        egressGateway = {
+          address      = module.sandbox_service[0].loop_egress_gateway_ip
+          sourceRanges = [module.sandbox_service[0].nodes_subnet_cidr]
+          url          = module.sandbox_service[0].loop_egress_gateway_url
+        }
+        azureKeyVaultTls = {
+          clientCertSecretName = module.sandbox_service[0].client_tls_key_vault_secrets.client_cert
+          clientKeySecretName  = module.sandbox_service[0].client_tls_key_vault_secrets.client_key
+          serverCaSecretName   = module.sandbox_service[0].client_tls_key_vault_secrets.server_ca
+        }
+      }
+    }
+  } : null
 }

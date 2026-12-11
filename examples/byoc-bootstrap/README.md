@@ -1,70 +1,52 @@
-# Deployment bootstrap sandbox example
+# Regional bootstrap example
 
-**Experimental design preview.** This example installs baseline infrastructure
-and state access. The assignment-controller experiment was removed. The
-[native Azure proposal](../../managed-byoc-v2/dynamic-runtime-iam.md) still requires
-assessment and new runtime IAM grants before a Deployment runtime-IAM apply.
-It does not introduce customer-managed runtime IAM into the MVP.
+**Isolated functional preview. Security acceptance remains deferred.** See the
+[module contract](../../modules/byoc-bootstrap/README.md) and
+[qualification record](../../managed-byoc-v2/functional-qualification.md).
 
-Use Terraform 1.17.2 and AzureRM 5.16.0, selected by the local version and lock
-files. Bootstrap requires Azure resource authority; corporate-directory Global
-Reader is insufficient.
-
-## Prepare
-
-Use a dedicated sandbox subscription, bootstrap administrator, chosen region,
-and dedicated AWS source role/outbound issuer. Register `Microsoft.ManagedIdentity`
-and `Microsoft.Storage` as the administrator; this provider does not register
-providers. Workforce/PIM licensing is not a prerequisite for this machine fixture.
-
-Set the required values in an uncommitted `terraform.tfvars`:
+Run bootstrap as the customer administrator before any Deployment operation.
+Use separate customer-controlled bootstrap state. Configure the exact AWS
+outbound-federation issuer and source role; enable outbound federation in the
+Braintrust source account independently. This example does not manage AWS.
 
 ```hcl
-subscription_id            = "<sandbox-subscription-guid>"
-binding_name               = "azure-iam-lab"
+subscription_id            = "<subscription-guid>"
+binding_name               = "customer-eastus2"
 location                   = "eastus2"
-aws_token_issuer           = "https://<account-issuer>.tokens.sts.global.api.aws"
-aws_deployment_role_arn    = "arn:aws:iam::<source-account>:role/<dedicated-source-role>"
-state_storage_account_name = "<globallyuniquestoragename>"
-create_boundary_fixtures   = true
+aws_token_issuer           = "https://<issuer>.tokens.sts.global.api.aws"
+aws_deployment_role_arn    = "arn:aws:iam::<account>:role/<source-role>"
+state_storage_account_name = "<globallyuniquename>"
+workload_resource_groups = {
+  default = {}
+  staging = { name = "customer-bt-staging", create = false }
+}
+fixture_workload_key          = "default"
+enable_deployment_permissions = true
+create_boundary_fixtures      = false
 ```
 
-The optional protected fixtures are inert service-principal sentinels, not human
-Observer, Diagnostics, or Support Activation profiles. Runtime delegation flags
-and the separate controller AWS role input no longer exist.
-
-## Bootstrap administrator stage
-
-Configure a separate customer-controlled backend before a real bootstrap apply.
-Authenticate as the sandbox administrator and review the plan for the exact
-subscription and baseline grants:
+Provider registrations are an administrator prerequisite, not a subscription
+grant to Deployment. The main functional module uses Resources, Authorization,
+ManagedIdentity, Storage, Network, Compute, ContainerService,
+KubernetesConfiguration, KeyVault, Cache, and DBforPostgreSQL. Additional optional
+features, such as Loop deployment scripts, require their own prerequisites.
 
 ```bash
 terraform init
 terraform plan -out=bootstrap.tfplan
 terraform apply bootstrap.tfplan
-terraform output -json deployment_identity
-terraform output -json boundary_test_targets
+terraform output -json > bootstrap-outputs.json
 ```
 
-Bootstrap creates the workload group for the later data plane and AKS. Its state
-must stay outside the workload backend. The workload backend requires Entra
-data-plane authorization, not account keys.
+Keep the output file in a trusted location; it configures the Deployment
+identity and approved scopes even though it contains no secrets. Set up each
+plane's backend from `workloads.<plane>.state_backend`, then run the
+[Deployment example](../byoc-deployment/README.md) through the executor.
+Bootstrap updates add groups and their state/evidence destinations. Removing
+enrollment or changing resource ownership requires the module's explicit
+retirement process and a reviewed plan.
 
-The `runtime_iam_fixture_inputs` output contains non-secret configuration for the
-[native Terraform fixture](../byoc-runtime-iam-fixture/README.md). It conveys no
-runtime IAM authority. Do not apply that fixture until the proposed native grants
-have been reviewed, implemented, and installed in the isolated sandbox.
-No assertion generation or automatic renewal is supplied by this example.
-
-## Retention and cleanup
-
-The earlier temporary runtime/controller/Policy resources and AWS source roles
-were removed; protected baseline resources and inert sentinels were retained.
-See the [validation record](../../managed-byoc-v2/validation.md). Removing source
-does not retire resources in a different experimental state; reconcile those
-using their matching historical configuration and a reviewed plan.
-
-Destroy a runtime fixture only under its own state after reviewed cleanup. Do
-not delete the bootstrap/workload groups to clean up a test. State resources
-have `prevent_destroy` guards and require a separate retention/recovery procedure.
+Inert Observer/Diagnostics/Support Activation fixtures remain optional test
+targets. They are not implemented human profiles. Their cloud mutation/denial
+matrix is explicitly deferred; creating ordinary resources as Deployment does
+not qualify that security boundary.

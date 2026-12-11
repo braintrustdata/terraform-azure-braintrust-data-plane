@@ -195,3 +195,14 @@ AzureRM 5.16.0: formatting and validation in all three bootstrap/fixture
 directories, three bootstrap mock tests, and two native-fixture mock tests.
 The repository diff check and local documentation-link checks also passed.
 These checks use no cloud credentials and establish no new live permissions.
+
+## December 10 functional checkpoint
+
+The multi-group native implementation was functionally exercised and then
+paused at the user's request before internet loss. Both full infrastructure
+applies exited after a graceful interrupt and released state locks. Provisioned
+resources/state/evidence are retained; cloud provisioning may continue. No
+current protected-boundary or transitive escalation matrix was run. See the
+[functional evidence](functional-qualification.md) and
+[resume checkpoint](checkpoint-2026-12-10.md). Prior failed security findings
+and the retired controller's limits above remain historical evidence.

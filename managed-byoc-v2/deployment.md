@@ -2,11 +2,13 @@
 
 [Back to overview](README.md#start-here)
 
-**Status: native Azure design proposal; assessment and live qualification open.**
-The assignment-controller experiment is discontinued and removed. The current
-bootstrap implements workload Contributor and workload-state data access, not
-the proposed runtime IAM grants. Historical sandbox results are retained in the
-[validation record](validation.md); they do not qualify this revised model.
+**Status, December 10, 2026: opt-in native implementation under functional qualification; security acceptance deferred.**
+The assignment-controller experiment is discontinued and removed. Bootstrap now
+supports multiple customer-enrolled workload groups and an optional native
+Deployment package for dynamic role authoring, conditioned role assignments,
+workload data operations, and AKS administration. It remains disabled by default.
+See the [functional qualification ledger](functional-qualification.md) for current
+live results and blockers; historical results do not qualify this implementation.
 
 The MVP uses Azure's native scopes, RBAC conditions, Policy, and federation.
 Braintrust's deployment workflow manages dynamic runtime IAM. Customer-managed
@@ -23,17 +25,24 @@ The proposal accepts no AWS-style runtime permission-ceiling claim. See the
 | Customer directory administrators | Workforce/B2B integration, groups, external-access policy, and directory consent |
 | Support bootstrap, future implementation | Observer, Diagnostics, Support Activation, and the selected PIM/RBAC access workflow |
 
-Bootstrap creates separate `bt-<binding>-bootstrap` and
-`bt-<binding>-workload` groups. The workload group is for the data plane and AKS;
-the dedicated customer subscription is an environment prerequisite, not a
-subscription-wide Owner grant to Deployment. Deployment identity/trust and the
-state account configuration sit outside workload management scope. Its explicit
-state-container grant permits workload state writes/deletes. Bootstrap state
-uses a separate backend outside Deployment's access.
+Each regional bootstrap creates a protected `bt-<binding>-bootstrap` group and
+creates or references customer-selected workload groups through the
+`workload_resource_groups` map. Each data plane uses one enrolled group and a
+separate state/evidence container pair. Adding another group requires a customer
+bootstrap update; Deployment has no subscription-wide group-creation grant.
+A dedicated subscription is optional. Other co-located resources are outside
+the intended delegation, subject to the deferred containment tests.
 
-For the data-plane root, supply the bootstrap workload group through its existing
-`existing_resource_group_name` input. That selects the existing-group path rather
-than creating a second group. The full module/AKS run on this path is still open.
+Deployment identity/trust, protected definitions and storage configuration sit
+in the bootstrap group. Deployment deliberately has container-scoped workload
+state and evidence access there; bootstrap's own state uses another backend
+outside those grants. Shared Deployment authority spans all enrolled groups,
+so these groups are not isolated from that shared identity.
+
+The data-plane example passes the selected group's name through
+`existing_resource_group_name` and runs with Entra AKS authentication, Azure
+Kubernetes RBAC, and local accounts disabled. See the
+[Deployment example](../examples/byoc-deployment/README.md).
 
 Runtime roles are module-managed and can change in number, IDs, and permissions.
 Bootstrap must not enumerate an expected runtime role inventory. Customer
@@ -56,17 +65,17 @@ flowchart TB
     P --- S
 ```
 
-## Installed baseline and proposed native grants
+## Installed baseline and opt-in native grants
 
-| Block | Current code | Native proposal and limits |
+| Block | Implementation | Limits and qualification |
 | --- | --- | --- |
 | Authentication | Exact AWS issuer/source role and Entra exchange audience on Deployment UAMI | Wrong source/audience denials were measured. Wrong issuer, full token expiry, and automatic renewal remain open. Federation does not supply private network connectivity. |
-| Infrastructure | Contributor at the workload group | Inventory required service operations and native restrictions with the real module. This is privileged access that can expose workload data or credentials. |
-| State | Blob Data Contributor at one workload state container; shared keys disabled | Keep bootstrap state separate. Public endpoint, writable/deletable workload state, retention/recovery, and private connectivity need explicit qualification. |
-| Runtime role authoring | Not installed; experimental grants removed | Workload-scoped role-definition management with independently protected native Policy where useful. Protect bootstrap definitions and test all usable definition endpoints. |
-| Runtime role assignments | Not installed; no separate assignment identity or manifest | Deployment uses native Terraform assignments. Conditions can restrict direct recipients and known privileged role IDs, but cannot enforce the referenced role's permission contents. No fixed runtime-role allowlist. |
-| Governance | No experimental role-content Policy remains installed | Qualify Policy ownership/assignment/exemptions outside effective workload administration. Do not assume a workload-group assignment survives Owner elevation there. |
-| AKS, Helm, Loop, service secrets and keys | Not qualified by this bootstrap | Inventory actual native and Kubernetes operations, identities, data access, network paths, and any cross-group exception before full deployment. |
+| Infrastructure | Contributor at each enrolled workload group | Inventory required service operations and native restrictions with the real module. This is privileged access that can expose workload data or credentials. |
+| State | Blob Data Contributor at each workload state container; separate evidence-write grant; shared keys disabled | Keep bootstrap state separate. Public endpoint, writable/deletable workload state, retention/recovery, and private connectivity need explicit qualification. |
+| Runtime role authoring | Opt-in role-definition management at enrolled groups, with bootstrap-owned role-content Policy | Workload-scoped role-definition management with independently protected native Policy where useful. Protect bootstrap definitions and test all usable definition endpoints. |
+| Runtime role assignments | Opt-in native Terraform assignments; no separate assignment identity or controller manifest | Deployment uses native Terraform assignments. Conditions can restrict direct recipients and known privileged role IDs, but cannot enforce the referenced role's permission contents. No fixed runtime-role allowlist. |
+| Governance | Opt-in bootstrap-owned Policy assigned at enrolled workload groups | Qualify Policy ownership/assignment/exemptions outside effective workload administration. Do not assume a workload-group assignment survives Owner elevation there. |
+| AKS, Helm, Loop, service secrets and keys | Functional qualification in progress; Loop remains disabled/unqualified | Inventory actual native and Kubernetes operations, identities, data access, network paths, and any cross-group exception before full deployment. |
 
 ## Workload authority and the Azure limitation
 
@@ -98,13 +107,16 @@ records the tradeoffs and next gates. A conflict with a required MVP guarantee
 must be raised explicitly; neither a custom controller nor customer-managed
 runtime IAM is an implicit fallback.
 
-## Native sandbox qualification
+## Functional checks and deferred security qualification
 
 Use the [baseline example](../examples/byoc-bootstrap/README.md) and
 [native runtime fixture](../examples/byoc-runtime-iam-fixture/README.md).
-The fixture cannot complete under the current baseline grants. Review the
-residual authority before implementing/installing replacement runtime grants.
-Inert support sentinels are test targets, not actual human profiles.
+The fixture requires `enable_deployment_permissions = true`. Normal dynamic-role
+creation and a harmless edit have passed in the functional sandbox. These are
+positive lifecycle checks, not evidence of denied escalation or scope escape.
+Inert support sentinels are test targets, not actual human profiles. The direct
+and transitive adversarial rows below are deferred by the user until the next
+cybersecurity stage; they must not run as part of normal functional validation.
 
 | Probe | Required evidence |
 | --- | --- |
@@ -122,40 +134,44 @@ test grants/trust with bootstrap authority. Mock tests verify configuration only
 
 ## Module compatibility and follow-on work
 
-The standalone bootstrap targets Terraform **1.17.2** and AzureRM **5.16.0**
-(verified December 9, 2026), with provider locks in its runnable examples.
-The data-plane module/toolchain upgrade is a separate compatibility task.
+The runnable bootstrap pins Terraform **1.17.2** and AzureRM **5.16.0**. The
+separate Deployment example pins Terraform **1.17.2**, AzureRM **4.81.0**,
+Random **3.9.1**, AzAPI **2.14.0**, and HTTP **3.6.3**. Reviewed locks are included.
+Provider registration and regional quota remain customer/bootstrap prerequisites;
+Deployment does not silently register subscription providers. Await provider
+registration completion before launching workload Terraform.
 
-Baseline source: `c4a7ad2fe98b17eb2c7ec5960c3046b5460e4e98`. This bootstrap has
-not been qualified against a full module apply. Pin Terraform/provider/module
-versions and one sandbox configuration before that step. Provider registration,
-quota, service permissions, Key Vault access, and network access need review.
+The functional integration includes AKS authentication controls at `0560eb2`,
+[Terraform Loop #42](https://github.com/braintrustdata/terraform-azure-braintrust-data-plane/pull/42)
+at `48ed5fef8097b9f85a0542b40dfb2d3df340126b`, and an isolated Helm integration
+of main `0edb0dcb461f91b61d9bf2fccf89f17afcced7db` with
+[Helm Loop #144](https://github.com/braintrustdata/helm/pull/144) at
+`b90ba4a550492da3e722dac7d7c929df2f9f1d28`. These are local integration inputs,
+not an upstream merge or release. The Loop installer still has an unfinished
+image pin, so live Loop is disabled. Its local tests do not establish runtime
+readiness. Record Loop as an outstanding capability rather than broadening
+Deployment or human permissions around an unfinished dependency.
 
-Account for Managed Redis and reusable AKS authentication controls as the
-substrate catches up. Workload federation names, ingress, storage/availability
-settings, and application integration can change the required operation set.
-Track these changes by capability rather than expanding all profiles together.
+AKS creates its own node resource group. Its associated lifecycle through the
+AKS service is part of cluster administration, while Deployment's direct grants
+remain on enrolled workload groups. Do not confuse that service-managed group
+with permission to create/manage arbitrary sibling groups. Include this path
+explicitly in the later containment qualification.
 
-[Terraform #42](https://github.com/braintrustdata/terraform-azure-braintrust-data-plane/pull/42)
-and [Helm #144](https://github.com/braintrustdata/helm/pull/144) are WIP Loop inputs.
-Reviewed heads: `f9dc76fdd5597ededb55442f664e4fffd0af5944` and
-`e5b5aef5f3972c8907df148c2671142aef4a56c5`, respectively. Neither is merged or
-live-qualified in this preview. They add a private sandbox AKS cluster, in-VNet
-installer, workload/node/DNS/encryption identities, checkpoint storage, keys,
-TLS secrets, and role definitions/assignments. The installer is another privileged
-runtime identity. Its rights are not copied wholesale to Deployment or humans.
-Loop is required for the complete Azure MVP, although the first substrate proof
-can precede it. Its sandbox identity, data, retention, and support boundaries need
-separate acceptance.
+The existing data-plane module still uses legacy Azure Cache for Redis. A
+successful run in this existing sandbox does not qualify availability to new
+Azure customers; track the Managed Redis transition separately. Ingress,
+private connectivity, production sizing, and application/Loop integration can
+also change the required operation set.
 
 ## Checkpoint status
 
 | Area | Status |
 | --- | --- |
-| MVP direction | Native Azure proposal; autonomous dynamic runtime IAM; no custom controller or customer-managed runtime IAM |
-| Code | Baseline bootstrap retained; controller and experimental runtime delegation/Policy wiring removed; native fixture declares its own assignment |
-| Historical live evidence | Federation/state/small runtime lifecycle measured. Original delegation failed escalation acceptance; discarded-controller denials do not qualify the native proposal |
-| Native workload authority | Exposure and qualification tables prepared; exact replacement runtime grants not installed and residual authority not yet accepted |
-| Credential lifecycle | Assertion renewal/expiry, trust/grant removal, interrupted Terraform and cleanup measured; actual Azure-token expiry and automatic renewal remain open |
-| Full substrate/AKS, Helm, Loop | Not run under this proposal |
+| MVP direction | Native Azure implementation under qualification; dynamic runtime IAM; no custom controller or customer-managed runtime IAM |
+| Code | Multi-group bootstrap, opt-in native delegation/Policy/data grants, independent state/evidence, and a renewable local executor |
+| Historical live evidence | Original delegation failed escalation acceptance; discarded-controller denials do not qualify the current package |
+| Native workload authority | Functional role lifecycle passed in two groups; direct/transitive containment and residual authority acceptance explicitly deferred |
+| Credential lifecycle | Live AWS assertion refresh and interrupted Terraform recovery passed; full Azure-token/provider/backend renewal and production adapter remain open |
+| Full substrate/AKS, Helm, Loop | Paused: partial substrate retained, Deployment AKS user access passed; Helm not installed; Loop disabled/unqualified |
 | Observer, Diagnostics, PIM, workforce integration | Architecture only; request cap two hours; effective expiry and alternate-grant protection unqualified |

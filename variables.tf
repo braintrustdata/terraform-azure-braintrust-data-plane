@@ -114,6 +114,41 @@ variable "create_aks_cluster" {
   default = false
 }
 
+variable "aks_authentication" {
+  description = "Managed Entra authentication for module-created AKS. Null preserves legacy authentication; a non-null object defaults to Azure RBAC with local accounts disabled."
+  type = object({
+    tenant_id              = optional(string)
+    azure_rbac_enabled     = optional(bool, true)
+    admin_group_object_ids = optional(set(string), [])
+    local_account_disabled = optional(bool, true)
+  })
+  default = null
+
+  validation {
+    condition = var.aks_authentication == null ? true : (
+      var.aks_authentication.tenant_id == null ? true : can(regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        var.aks_authentication.tenant_id
+      ))
+    )
+    error_message = "aks_authentication.tenant_id must be a tenant UUID or null to use the subscription tenant."
+  }
+
+  validation {
+    condition = var.aks_authentication == null ? true : alltrue([
+      for id in var.aks_authentication.admin_group_object_ids : can(regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id
+      ))
+    ])
+    error_message = "aks_authentication.admin_group_object_ids must contain Entra group object UUIDs."
+  }
+
+  validation {
+    condition     = var.aks_authentication == null || var.create_aks_cluster
+    error_message = "aks_authentication requires create_aks_cluster = true. Configure authentication on an externally managed cluster separately."
+  }
+}
+
 variable "aks_system_pool_vm_size" {
   description = "VM size for the system nodes"
   type        = string
@@ -236,4 +271,101 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
   description = "Resource ID of the AKS internal load balancer frontend IP configuration (required if enable_front_door is true)."
   type        = string
   default     = null
+}
+
+## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated private AKS cluster)
+variable "create_sandbox_service" {
+  description = "Create the Sandbox Service: a dedicated private AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM, storage and Container Apps costs."
+  type        = bool
+  default     = false
+}
+
+variable "sandbox_service_version_tag" {
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. Keep it compatible with the Loop Runtime image in the Helm chart."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.sandbox_service_version_tag != null
+    error_message = "Set sandbox_service_version_tag when create_sandbox_service is true."
+  }
+}
+
+variable "sandbox_service_nodes_subnet_cidr" {
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_installer_subnet_cidr" {
+  description = "Dedicated, unused CIDR (at least /27) in the VNet for the Sandbox Service installer. Defaults to a free block of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_loop_egress_gateway_ip" {
+  description = "Static private IP in the services subnet for Loop's internal forward-proxy load balancer (TCP 4002). Defaults to a high address of the managed services subnet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_existing_vnet_cidrs" {
+  description = "With existing_vnet: CIDRs of the services and private endpoint subnets."
+  type = object({
+    services_subnet_cidr         = string
+    private_endpoint_subnet_cidr = string
+  })
+  default = null
+}
+
+variable "sandbox_worker_vm_size" {
+  description = "Sandbox worker VM size: an Intel Ddsv6, Dldsv6, Edsv6 or Lsv3 size, which support nested virtualization and have local NVMe disks."
+  type        = string
+  default     = "Standard_D16ds_v6"
+}
+
+variable "sandbox_checkpoint_delete_lock" {
+  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling create_sandbox_service, removes the lock and then the account."
+  type        = bool
+  default     = true
+}
+
+variable "sandbox_service_pod_cidr" {
+  description = "Azure CNI Overlay pod CIDR for the Sandbox Service cluster. Leave null for the module default (10.248.0.0/14). Must not overlap the VNet or any peered network."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_worker_max_count" {
+  description = "Maximum number of Sandbox Service worker nodes."
+  type        = number
+  default     = 400
+}
+
+variable "sandbox_service_operator_principal_ids" {
+  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_loop_runtime_principal_id" {
+  description = "Object ID of an existing managed identity for Loop Runtime. Leave null to create a dedicated identity federated to the module's AKS cluster; required when create_aks_cluster is false."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
+    error_message = "Set sandbox_loop_runtime_principal_id when create_sandbox_service is true and create_aks_cluster is false."
+  }
+}
+
+variable "sandbox_loop_runtime_client_id" {
+  description = "Client ID of the identity in sandbox_loop_runtime_principal_id, returned in loop_runtime_helm_values. Required with sandbox_loop_runtime_principal_id."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = (var.sandbox_loop_runtime_principal_id == null) == (var.sandbox_loop_runtime_client_id == null)
+    error_message = "Set sandbox_loop_runtime_client_id and sandbox_loop_runtime_principal_id together."
+  }
 }

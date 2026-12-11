@@ -12,6 +12,7 @@ This is a Terraform module that provisions Azure infrastructure for the Braintru
 │   ├── k8s/            # AKS cluster + node pools + Workload Identity federation
 │   ├── kms/            # Azure Key Vault + private endpoint
 │   ├── redis/          # Azure Cache for Redis + private endpoint
+│   ├── sandbox-service/ # Loop sandboxes: private AKS cluster of Firecracker workers
 │   ├── storage/        # Storage account + blob containers + CMK + managed identity
 │   └── vnet/           # VNet, subnets, NSGs, private DNS zones
 ├── examples/
@@ -52,6 +53,8 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   access and creates the workload group for data-plane/AKS infrastructure.
   The MVP uses native Azure controls; do not add a custom assignment controller
   or customer-managed runtime IAM fallback. Dynamic runtime roles must not require
-  a fixed role-ID inventory in bootstrap. Assess residual workload authority and
-  validate direct/transitive scope containment before adding native runtime grants;
-  do not claim AWS permissions-boundary equivalence or human approval isolation.
+  a fixed role-ID inventory in bootstrap. The user authorized functional sandbox
+  grants and implementation while explicitly deferring direct/transitive security
+  probes until the later cybersecurity stage. Keep those grants opt-in and mark
+  security acceptance open; do not run that probe matrix until authorized.
+  Do not claim AWS permissions-boundary equivalence or human approval isolation.

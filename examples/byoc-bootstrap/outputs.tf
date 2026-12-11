@@ -15,8 +15,8 @@ output "runtime_iam_fixture_inputs" {
     tenant_id            = module.byoc_bootstrap.deployment_identity.tenant_id
     binding_name         = var.binding_name
     location             = var.location
-    workload_id          = module.byoc_bootstrap.scopes.workload_id
-    workload_name        = module.byoc_bootstrap.scopes.workload_name
+    workload_id          = module.byoc_bootstrap.workloads[var.fixture_workload_key].resource_group_id
+    workload_name        = module.byoc_bootstrap.workloads[var.fixture_workload_key].resource_group_name
     runtime_role_guid    = local.fixture_role_guid
     deployment_client_id = module.byoc_bootstrap.deployment_identity.client_id
     deployment_principal = module.byoc_bootstrap.deployment_identity.principal_id
@@ -32,4 +32,9 @@ output "boundary_test_targets" {
     fixture_roles        = { for name, role in azurerm_role_definition.protected_fixture : name => role.role_definition_resource_id }
     fixture_grants       = { for name, grant in azurerm_role_assignment.protected_fixture : name => grant.id }
   }
+}
+
+output "workloads" {
+  description = "Approved groups and independent state/evidence destinations."
+  value       = module.byoc_bootstrap.workloads
 }

@@ -1,5 +1,5 @@
 output "deployment_identity" {
-  description = "Deployment identity and exact configured trust. No credentials or assertions are returned."
+  description = "Deployment identity and exact configured trust; no credentials."
   value = {
     resource_id  = azurerm_user_assigned_identity.deployment.id
     client_id    = azurerm_user_assigned_identity.deployment.client_id
@@ -11,41 +11,67 @@ output "deployment_identity" {
   }
 }
 
+output "workloads" {
+  description = "Approved workload scopes, independent backends, and evidence destinations keyed by stable data-plane ID."
+  value = { for key, group in local.workload_groups : key => {
+    resource_group_id   = group.id
+    resource_group_name = group.name
+    location            = var.location
+    state_backend = {
+      resource_group_name  = azurerm_resource_group.bootstrap.name
+      storage_account_name = azurerm_storage_account.state.name
+      container_name       = azurerm_storage_container.state[key].name
+      key                  = key == "default" ? "${var.binding_name}/terraform.tfstate" : "${var.binding_name}/${key}/terraform.tfstate"
+      tenant_id            = data.azurerm_client_config.current.tenant_id
+      subscription_id      = data.azurerm_client_config.current.subscription_id
+      use_azuread_auth     = true
+    }
+    evidence = {
+      storage_account_name = azurerm_storage_account.state.name
+      container_name       = azurerm_storage_container.evidence[key].name
+    }
+  } }
+}
+
 output "scopes" {
-  description = "Bootstrap-owned scope and workload scope delegated to Deployment."
+  description = "Protected bootstrap scope and approved groups. Singular workload fields are legacy aliases for the default key."
   value = {
     subscription_id    = data.azurerm_client_config.current.subscription_id
     bootstrap_id       = azurerm_resource_group.bootstrap.id
     bootstrap_name     = azurerm_resource_group.bootstrap.name
-    workload_id        = azurerm_resource_group.workload.id
-    workload_name      = azurerm_resource_group.workload.name
+    workload_id        = try(local.workload_groups["default"].id, null)
+    workload_name      = try(local.workload_groups["default"].name, null)
     location           = var.location
-    state_container_id = azurerm_storage_container.state.id
+    state_container_id = try(azurerm_storage_container.state["default"].id, null)
+    workloads          = local.workload_groups
   }
 }
 
 output "state_backend" {
-  description = "AzureRM backend settings for a separate workload configuration. Configure authentication separately."
-  value = {
+  description = "Legacy default-plane backend; use workloads for multiple planes. Null without the default key."
+  value = try({
     resource_group_name  = azurerm_resource_group.bootstrap.name
     storage_account_name = azurerm_storage_account.state.name
-    container_name       = azurerm_storage_container.state.name
+    container_name       = azurerm_storage_container.state["default"].name
     key                  = "${var.binding_name}/terraform.tfstate"
     tenant_id            = data.azurerm_client_config.current.tenant_id
     subscription_id      = data.azurerm_client_config.current.subscription_id
     use_azuread_auth     = true
-  }
+  }, null)
 }
 
 output "deployment_assignment_ids" {
-  description = "Bootstrap-owned Deployment grants for readback and negative testing."
+  description = "Bootstrap-created grants for functional readback and the deferred security qualification."
   value = {
-    infrastructure = azurerm_role_assignment.infrastructure.id
-    state          = azurerm_role_assignment.state.id
+    infrastructure = { for key, grant in azurerm_role_assignment.infrastructure : key => grant.id }
+    state          = { for key, grant in azurerm_role_assignment.state : key => grant.id }
+    evidence       = { for key, grant in azurerm_role_assignment.evidence : key => grant.id }
+    role_author    = { for key, grant in azurerm_role_assignment.role_author : key => grant.id }
+    assignments    = { for key, grant in azurerm_role_assignment.runtime_assignments : key => grant.id }
   }
 }
 
 output "validation_status" {
-  description = "Static implementation status, not live authorization evidence."
-  value       = "experimental baseline only; native runtime IAM proposal pending assessment and live qualification"
+  description = "Implementation status, not evidence of security acceptance."
+  value       = "functional qualification in progress; direct/transitive security gate explicitly deferred"
 }

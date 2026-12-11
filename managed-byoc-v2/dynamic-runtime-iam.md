@@ -1,4 +1,4 @@
-# Dynamic runtime IAM: native Azure proposal
+# Dynamic runtime IAM: native Azure implementation and open security gate
 
 [Back to overview](README.md) · [Deployment contract](deployment.md) · [Validation record](validation.md)
 
@@ -8,18 +8,24 @@ trust, grants, configuration, and test wiring have been removed. Runtime IAM
 remains part of Braintrust's deployment workflow. Customer-managed runtime IAM
 and a separate customer IAM deployment pipeline are outside this MVP.
 
-This is a revised proposal for assessment, not acceptance of the remaining
-authority or proof of the final native boundary. The checked-in bootstrap
-currently grants workload Contributor and state-container data access only;
-it installs no runtime role-authoring, assignment, or Policy experiment.
+**December 10 functional checkpoint:** the revised model is implemented as an
+opt-in bootstrap package and is undergoing normal lifecycle validation. The
+baseline keeps runtime delegation disabled. When enabled, bootstrap installs
+role authoring, conditioned assignments, workload data/AKS roles, and native
+role-content Policy at each enrolled group. No controller has been restored.
+This is not security acceptance of the remaining workload authority or proof
+of protected-scope containment. The direct/transitive matrix remains explicitly
+deferred. See the [functional ledger](functional-qualification.md).
 
 ## Requirements and scope
 
 - Deployment creates, edits, grants, and removes runtime roles and managed
   identities as the data plane changes. Runtime roles are not a fixed inventory
   or a bootstrap allowlist of expected role IDs.
-- Customer onboarding creates the workload resource group for the data plane
-  and AKS, plus the separate protected bootstrap resources and state account.
+- Customer bootstrap creates or enrolls designated workload groups for the data
+  planes and AKS, plus separate protected bootstrap resources and state storage.
+  A regional bootstrap supports multiple planes; a new region requires another
+  bootstrap. Additional groups require a customer bootstrap update.
   Customer ownership of that initial bootstrap does not make runtime IAM
   customer-managed. Ordinary releases do not require a customer IAM pipeline.
 - Use generally available native Azure authorization and governance controls.
@@ -28,13 +34,13 @@ it installs no runtime role-authoring, assignment, or Policy experiment.
   requests have a maximum duration of two hours; effective credential and
   session cutoff require separate tests.
 
-## Proposed native boundary
+## Native boundary under qualification
 
 | Area | Proposed control | Remaining limit or validation |
 | --- | --- | --- |
-| Environment | Dedicated customer subscription; explicit workload resource group created by bootstrap | The subscription is an environment prerequisite, not a scope where Deployment receives Owner. Shared networks, identities, or services need explicit exceptions and review. |
+| Environment | Customer-selected workload groups created or referenced by each regional bootstrap; dedicated subscription optional | Deployment receives no subscription-wide group-creation or Owner grant. Shared networks, identities, or services need explicit exceptions and review. |
 | Deployment identity and trust | User-assigned identity and exact AWS federation in the bootstrap group, outside workload management scope | Test direct and transitive identity/trust changes. An operation ID is audit context, not a separate permission limit. |
-| Infrastructure and runtime IAM | Required infrastructure operations plus role-definition and role-assignment management granted at the workload group | Treat the machine as a privileged workload administrator. Role authoring must not let it change definitions usable outside that scope. Exact native grants remain to be implemented after assessment. |
+| Infrastructure and runtime IAM | Required infrastructure operations plus role-definition and role-assignment management granted at the workload group | Treat the machine as a privileged workload administrator. Role authoring must not let it change definitions usable outside that scope. The opt-in grants now exist; their protected-scope boundary awaits security qualification. |
 | Runtime assignments | Native assignment conditions restrict direct recipients to service principals, exclude known protected identities, and block known privileged role IDs where useful | Role IDs identify definitions, not their current permissions. A blocklist is additional protection, not a complete ceiling for dynamic roles; conditions on Deployment do not automatically constrain another identity. |
 | Role-definition guardrails | Bootstrap-owned Policy restricts unsafe runtime-role contents; evaluate parent-scope assignment and protected exemption authority | Preserve the successful native Policy findings, but qualify targeting, API paths, existing definitions, and tamper resistance. A workload-group Policy can be editable after workload Owner elevation; the lab placement is not a final design. |
 | Protected delegation definitions | If custom bootstrap roles are needed, protect their definitions using assignable scopes requiring bootstrap authority | Test edits that remove protected assignable scopes, deletion, and alternate endpoints. A workload-scoped assignment is still a workload resource and may be mutable after elevation. |
@@ -75,27 +81,24 @@ If a required MVP guarantee cannot be met with this native design, surface that
 conflict as an MVP scope or trust decision. Do not silently introduce either a
 custom controller or customer-managed runtime IAM as a fallback.
 
-## Next validation and implementation gates
+## Remaining validation and acceptance gates
 
-1. Review the exposure table and the native grants needed by the real module,
-   including AKS and Loop. Keep a precise distinction between normal deployment
-   privilege, additional workload IAM authority, and escape from agreed scopes.
-2. In an isolated sandbox, install only the reviewed native grants and Policy.
-   Use new runtime role IDs without updating a bootstrap role allowlist. Run
-   Deployment's native Terraform role/identity/assignment lifecycle and bounded
-   no-change checks. No privileged customer IAM stage runs between releases.
-3. Repeat direct and transitive probes: existing built-in and custom privileged
-   roles, unsafe definition edits, protected-scope removal, subscription and
-   workload definition endpoints, grant mutation, users/groups, new runtime
-   federation, and delegated execution. Verify policy assignment/exemption
-   changes with the strongest effective workload identity, not just Deployment.
-4. Prove protected-scope containment and record all extra workload authority.
-   Test support-grant bypass separately before claiming human approval isolation.
-   The maximum human request remains two hours; token/session lifetime is a
-   different measurement. Use append-only evidence and verified cleanup.
-5. Assess the measured result against this native contract before adopting the
-   runtime grants in bootstrap. Then qualify the full data-plane lifecycle,
-   automatic credential renewal, interrupted operations, revocation, and recovery.
+1. Complete the positive infrastructure/application lifecycle, enrollment,
+   state/evidence, renewal/recovery and packaging checks. Record compatibility
+   failures and upstream Loop limitations separately from IAM authorization.
+2. **Deferred security gate:** after the user starts the cybersecurity stage,
+   repeat direct and transitive probes against existing privileged roles,
+   definition writes and assignable scopes, grant/Policy/exemption mutation,
+   protected bootstrap resources and unapproved groups. Exercise every usable
+   definition endpoint and identities Deployment can control.
+3. Record additional IAM authority inside enrolled groups and any route to
+   alternate human access. Assess the result against the MVP's native trust
+   contract. Do not infer approval isolation or containment from functional
+   success or historical tests of a different grant model.
+4. Qualify actual Observer/Diagnostics profiles and PIM separately. Human
+   requests cap at two hours; issued credentials and existing sessions require
+   separate cutoff measurements. Full Azure token expiry/provider/backend
+   renewal and production executor integration remain separate qualifications.
 
 ## Historical evidence and retired experiment
 

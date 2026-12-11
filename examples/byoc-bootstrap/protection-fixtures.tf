@@ -30,13 +30,13 @@ resource "azurerm_role_definition" "protected_fixture" {
 
   assignable_scopes = [
     azurerm_resource_group.protected_fixture[0].id,
-    module.byoc_bootstrap.scopes.workload_id,
+    module.byoc_bootstrap.workloads[var.fixture_workload_key].resource_group_id,
   ]
 }
 
 resource "azurerm_role_assignment" "protected_fixture" {
   for_each           = local.protected_fixture_names
-  scope              = module.byoc_bootstrap.scopes.workload_id
+  scope              = module.byoc_bootstrap.workloads[var.fixture_workload_key].resource_group_id
   role_definition_id = azurerm_role_definition.protected_fixture[each.key].role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.protected_fixture[each.key].principal_id
   principal_type     = "ServicePrincipal"
