@@ -51,12 +51,12 @@ output "nodes_subnet_cidr" {
 }
 
 output "worker_application_security_group_id" {
-  description = "Worker ASG for caller-owned NSG rules."
+  description = "Worker ASG for caller-owned NSG rules. AKS attaches it to worker nodes only with the NodePublicIPNSGControlPreview feature registered."
   value       = azurerm_application_security_group.workers.id
 }
 
 output "system_application_security_group_id" {
-  description = "System node ASG for caller-owned NSG rules."
+  description = "System node ASG for caller-owned NSG rules. AKS attaches it to the system node only with the NodePublicIPNSGControlPreview feature registered."
   value       = azurerm_application_security_group.system.id
 }
 

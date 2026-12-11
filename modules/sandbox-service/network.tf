@@ -7,8 +7,11 @@ resource "azurerm_subnet" "nodes" {
   address_prefixes     = [var.nodes_subnet_cidr]
 }
 
-# Application security groups play the role of the AWS system/worker
-# security groups.
+# Application security groups for the system and worker pools, for
+# caller-owned rules. AKS attaches node pool ASGs only when the subscription has
+# the NodePublicIPNSGControlPreview feature registered, and otherwise ignores
+# them, so the rules below match the nodes subnet instead. The system node
+# serves nothing on 9400, so the subnet is as narrow as the worker ASG there.
 resource "azurerm_application_security_group" "system" {
   name                = "${local.name_prefix}-sandbox-system"
   location            = var.location
@@ -39,40 +42,40 @@ resource "azurerm_network_security_group" "sandbox" {
 
   # --- Inbound ---
   security_rule {
-    name                                       = "AllowControllerToWorkers"
-    priority                                   = 100
-    direction                                  = "Inbound"
-    access                                     = "Allow"
-    protocol                                   = "Tcp"
-    source_port_range                          = "*"
-    destination_port_range                     = "9400"
-    source_application_security_group_ids      = [azurerm_application_security_group.system.id]
-    destination_application_security_group_ids = [azurerm_application_security_group.workers.id]
+    name                       = "AllowControllerToWorkers"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "9400"
+    source_address_prefix      = var.nodes_subnet_cidr
+    destination_address_prefix = var.nodes_subnet_cidr
   }
 
   # Overlay pod traffic may keep its pod source address inside the cluster.
   security_rule {
-    name                                       = "AllowClusterPodsToWorkers"
-    priority                                   = 105
-    direction                                  = "Inbound"
-    access                                     = "Allow"
-    protocol                                   = "Tcp"
-    source_port_range                          = "*"
-    destination_port_range                     = "9400"
-    source_address_prefix                      = var.pod_cidr
-    destination_application_security_group_ids = [azurerm_application_security_group.workers.id]
+    name                       = "AllowClusterPodsToWorkers"
+    priority                   = 105
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "9400"
+    source_address_prefix      = var.pod_cidr
+    destination_address_prefix = var.nodes_subnet_cidr
   }
 
   security_rule {
-    name                                       = "AllowLoopRuntimeToWorkers"
-    priority                                   = 110
-    direction                                  = "Inbound"
-    access                                     = "Allow"
-    protocol                                   = "Tcp"
-    source_port_range                          = "*"
-    destination_port_range                     = "9400"
-    source_address_prefixes                    = var.data_plane_subnet_cidrs
-    destination_application_security_group_ids = [azurerm_application_security_group.workers.id]
+    name                       = "AllowLoopRuntimeToWorkers"
+    priority                   = 110
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "9400"
+    source_address_prefixes    = var.data_plane_subnet_cidrs
+    destination_address_prefix = var.nodes_subnet_cidr
   }
 
   security_rule {
@@ -101,15 +104,15 @@ resource "azurerm_network_security_group" "sandbox" {
 
   # --- Outbound ---
   security_rule {
-    name                                  = "AllowWorkersToLoopEgressGateway"
-    priority                              = 100
-    direction                             = "Outbound"
-    access                                = "Allow"
-    protocol                              = "Tcp"
-    source_port_range                     = "*"
-    destination_port_range                = "4002"
-    source_application_security_group_ids = [azurerm_application_security_group.workers.id]
-    destination_address_prefix            = var.loop_egress_gateway_ip
+    name                       = "AllowWorkersToLoopEgressGateway"
+    priority                   = 100
+    direction                  = "Outbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "4002"
+    source_address_prefix      = var.nodes_subnet_cidr
+    destination_address_prefix = var.loop_egress_gateway_ip
   }
 
   security_rule {

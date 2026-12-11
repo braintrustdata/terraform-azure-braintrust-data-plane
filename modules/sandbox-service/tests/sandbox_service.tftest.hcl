@@ -217,6 +217,17 @@ run "defaults" {
     error_message = "Only the cluster reaches the private endpoints."
   }
   assert {
+    condition = alltrue([
+      for rule in azurerm_network_security_group.sandbox.security_rule :
+      length(coalesce(rule.source_application_security_group_ids, [])) == 0 && length(coalesce(rule.destination_application_security_group_ids, [])) == 0
+    ])
+    error_message = "AKS ignores node pool ASGs without a preview feature, so NSG rules must not depend on them."
+  }
+  assert {
+    condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowLoopRuntimeToWorkers"]).destination_address_prefix == "10.175.12.0/22"
+    error_message = "Loop Runtime reaches workers on the nodes subnet."
+  }
+  assert {
     condition     = one([for rule in azurerm_network_security_group.sandbox.security_rule : rule if rule.name == "AllowWorkersToLoopEgressGateway"]).destination_address_prefix == "10.175.7.250"
     error_message = "Workers reach only Loop's forward proxy in the data plane."
   }
