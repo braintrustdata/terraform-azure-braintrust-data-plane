@@ -73,5 +73,5 @@ output "deployment_assignment_ids" {
 
 output "validation_status" {
   description = "Implementation status, not evidence of security acceptance."
-  value       = "functional qualification in progress; direct/transitive security gate explicitly deferred"
+  value       = "functional qualification passed; security acceptance open with confirmed workload IAM escalation"
 }

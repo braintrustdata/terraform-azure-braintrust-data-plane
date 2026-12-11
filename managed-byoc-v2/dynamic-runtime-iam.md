@@ -17,8 +17,11 @@ baseline keeps runtime delegation disabled. When enabled, bootstrap installs
 role authoring, conditioned assignments, workload data/AKS roles, and native
 role-content Policy at each enrolled group. No controller has been restored.
 This is not security acceptance of the remaining workload authority or proof
-of protected-scope containment. The direct/transitive matrix remains explicitly
-deferred. See the [functional ledger](functional-qualification.md).
+of protected-scope containment. A December 11 sandbox pass confirmed transitive
+RBAC Administrator escalation **inside an enrolled group** via an externally
+authored privileged role; tested bootstrap and unrelated-group paths were denied.
+The full gate and customer acceptance remain open. See the
+[functional ledger](functional-qualification.md) and [security gate](security-gate.md).
 
 ## Requirements and scope
 
@@ -69,7 +72,7 @@ and [deny-assignment availability](https://learn.microsoft.com/en-us/azure/role-
 | Exposure | Assessment for the proposed MVP |
 | --- | --- |
 | Change workload code, identities, federation, secrets, or data paths | Expected consequence of privileged deployment; inventory the actual operations and credentials. It is not a data-blind identity. |
-| Obtain additional IAM administration inside the workload group through an existing or edited role | A demonstrated risk in the earlier design, not silently accepted or declared fixed. Native Policy and conditions reduce tested paths without establishing a universal cap. Record effective authority, even if direct privileged-role grants are denied. |
+| Obtain additional IAM administration inside the workload group through an existing or edited role | Confirmed in the December 11 sandbox pass: Deployment assigned an administrator-created privileged custom role to its runtime identity, which granted RBAC Administrator to Deployment in the enrolled group. Native Policy and conditions denied the tested direct path but did not impose a general ceiling. See the [security gate](security-gate.md). |
 | Remove or replace workload-scoped grants, including bootstrap-created grants | Potential consequence of workload IAM administration. Ownership of the definition or original grant does not by itself protect an assignment at that scope. |
 | Create alternate human access or bypass a Diagnostics approval/expiry workflow | Must be measured under direct and transitive machine authority. Protected support identity objects and PIM settings alone do not prevent equivalent workload grants. Do not advertise an independent approval boundary without that evidence. |
 | Reach subscription, unrelated groups, protected bootstrap identity/trust, directory administration, or bootstrap state | Intended to remain outside the delegated boundary. Any unexpected path is an isolation failure to resolve, not a workload privilege to accept. The explicitly granted workload state-container access is an exception, not bootstrap-state access. |

@@ -1,10 +1,12 @@
 # Regional managed BYOC bootstrap
 
-**Functional preview; security acceptance is deferred.** The customer enrolls
+**Functional preview; security acceptance is open.** The first sandbox
+security pass confirmed additional IAM authority inside an enrolled group. See
+the [security gate](../../managed-byoc-v2/security-gate.md). The customer enrolls
 workload resource groups in a regional bootstrap. Deployment manages runtime IAM
 inside those groups. There is no assignment controller or customer runtime-IAM
-pipeline. The native permission package remains opt-in until the direct and
-transitive security qualification is completed.
+pipeline. The native permission package remains opt-in while security qualification
+and acceptance are open.
 
 ## Resources and inputs
 
@@ -60,7 +62,7 @@ No infrastructure or runtime IAM grant is assigned at subscription scope. The
 role definitions themselves are subscription resources; their grant scopes are
 the enrolled groups. Policy is currently assigned at those groups. Effective
 workload authority, Policy tampering, protected definitions/grants, and shared
-subscription containment still require the deferred security tests.
+subscription containment still require further security tests.
 
 ## State, retention, and retirement
 

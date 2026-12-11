@@ -1,4 +1,4 @@
-# Functional native package. Adversarial acceptance remains explicitly deferred.
+# Functional native package. Security acceptance remains open.
 locals {
   deployment_role_specs = {
     author = {
@@ -14,7 +14,7 @@ locals {
   ))))
   blocked_role_guids = join(", ", sort(concat([
     "8e3af657-a8ff-443c-a75c-2fe8c4bcb635", # Owner
-    "18d7d88d-d35e-4fbf-a5c3-7773c20a72d9", # User Access Administrator
+    "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9", # User Access Administrator
     "f58310d9-a9f6-439a-9e8d-f62e7b41a168", # RBAC Administrator
     uuidv5("url", "${local.role_namespace}/evidence-writer"),
   ], [for key in keys(local.deployment_role_specs) : uuidv5("url", "${local.role_namespace}/deployment-${key}")])))
@@ -86,7 +86,7 @@ resource "azurerm_role_assignment" "workload_data" {
 
 # Blocks Authorization permissions and wildcard provider namespaces. Provider-
 # specific wildcards (for example privateDnsZones/*) remain usable. This is not
-# a complete privilege ceiling and has not passed the deferred security gate.
+# a complete privilege ceiling; transitive workload escalation is confirmed.
 resource "azurerm_policy_definition" "runtime_role_content" {
   count        = var.enable_deployment_permissions ? 1 : 0
   name         = "bt-${var.binding_name}-runtime-role-content"

@@ -4,9 +4,10 @@
 reference. The proposed identities, permissions, and access lifecycle require
 implementation and live validation before use. An experimental baseline
 Deployment bootstrap and native runtime-IAM fixture are available for sandbox work.
-Native Deployment permissions are implemented behind an explicit opt-in and
-are undergoing functional qualification. Direct/transitive security acceptance
-is deferred. Human permission profiles remain design work.
+Native Deployment permissions are implemented behind an explicit opt-in.
+Functional qualification passed in the sandbox; the first direct/transitive
+security pass confirmed additional workload IAM authority and acceptance remains
+open. Human permission profiles remain design work.
 
 For the operating model, data flows, and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -23,7 +24,8 @@ We welcome infrastructure and security feedback on these boundaries.
 | Experimental Terraform bootstrap | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
 | Sandbox results, findings, repeat procedure, and retained resources | [Validation record](validation.md) |
 | Native runtime-IAM boundary and remaining authority to assess | [Dynamic IAM decision](dynamic-runtime-iam.md) |
-| Current functional qualification and deferred security gate | [Functional record](functional-qualification.md) |
+| Functional qualification and retirement | [Functional record](functional-qualification.md) |
+| Deployment security gate and confirmed workload escalation | [Security gate](security-gate.md) |
 | Preferred PIM pattern and ordinary RBAC alternative | [Diagnostics guide](diagnostics.md) |
 
 ## Deployment boundary
@@ -144,3 +146,4 @@ expiry limits, and open validation questions.
 | 2026-12-09 | Tested a sandbox-only split between Deployment role authoring and protected runtime assignment control. | Workload Policy denied tested IAM edits; a separate federated controller granted dynamic safe roles and rejected privileged requests. The direct/transitive RBAC Administrator probes were denied. This was a software-gate experiment, subsequently discontinued; its results do not qualify the native proposal. See the [record](dynamic-runtime-iam.md). |
 | 2026-12-09 | Removed the assignment-controller prototype and revised the MVP around native Azure controls. | Runtime roles remain dynamic and Braintrust-managed; customer-managed runtime IAM is outside the MVP. The baseline has no runtime delegation. Assess residual workload IAM/human-grant authority and test protected-scope containment before adding native runtime grants. See the [native proposal](dynamic-runtime-iam.md). |
 | 2026-12-10 | Implemented customer-enrolled groups, native functional Deployment grants, separate state/evidence destinations, and a renewable local executor. | Resumed qualification passed runtime lifecycle in three groups, two full infrastructure/no-change plans, and Helm/application install/upgrade/readback. Both planes and all fixtures were retired; bootstrap/state/evidence and empty groups are retained. Direct/transitive security tests remain explicitly deferred. The [pause checkpoint](checkpoint-2026-12-10.md) is historical. Loop remains an unmerged/unqualified integration dependency. See the [functional record](functional-qualification.md). |
+| 2026-12-11 | Began the native Deployment security gate. | Sampled protected bootstrap and unrelated-group probes were denied. A transitive path through an administrator-created privileged role granted RBAC Administrator to Deployment within an approved group; all test grants were removed. Corrected a User Access Administrator role-ID typo in source and three sandbox conditions; effective denial retest remains open. See the [security gate](security-gate.md). |
