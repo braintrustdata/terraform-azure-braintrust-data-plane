@@ -11,6 +11,9 @@ locals {
 }
 
 resource "azurerm_postgresql_flexible_server" "main" {
+  # PostgreSQL validates CMK access with this identity during server creation.
+  depends_on = [azurerm_role_assignment.crypto_service_encryption_user]
+
   name                = local.db_name
   resource_group_name = var.resource_group_name
 
@@ -60,6 +63,10 @@ resource "azurerm_postgresql_flexible_server" "main" {
 }
 
 resource "azurerm_postgresql_flexible_server_database" "main" {
+  # Private endpoint changes also update server state. Keep them separate from
+  # database/configuration writes, including during teardown.
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
+
   name      = local.pg_db_name
   server_id = azurerm_postgresql_flexible_server.main.id
   charset   = "UTF8"
@@ -103,36 +110,49 @@ resource "azurerm_key_vault_key" "postgres_cmk" {
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
+  # PostgreSQL rejects overlapping database/configuration writes as ServerIsBusy.
+  depends_on = [azurerm_postgresql_flexible_server_database.main]
+
   name      = "shared_preload_libraries"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "pg_stat_statements,pg_hint_plan,pg_cron"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "allow_extensions" {
+  depends_on = [azurerm_postgresql_flexible_server_configuration.extensions]
+
   name      = "azure.extensions"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "pg_stat_statements,pg_hint_plan,pg_cron,pg_partman"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "pg_cron_db" {
+  depends_on = [azurerm_postgresql_flexible_server_configuration.allow_extensions]
+
   name      = "cron.database_name"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "braintrust"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "statement_timeout" {
+  depends_on = [azurerm_postgresql_flexible_server_configuration.pg_cron_db]
+
   name      = "statement_timeout"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "3600000"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "collector_database_activity" {
+  depends_on = [azurerm_postgresql_flexible_server_configuration.statement_timeout]
+
   name      = "metrics.collector_database_activity"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "ON"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "autovacuum_diagnostics" {
+  depends_on = [azurerm_postgresql_flexible_server_configuration.collector_database_activity]
+
   name      = "metrics.autovacuum_diagnostics"
   server_id = azurerm_postgresql_flexible_server.main.id
   value     = "ON"

@@ -79,6 +79,9 @@ resource "azurerm_kubernetes_cluster" "aks" {
     labels_allowed      = "nodes=[*]"
   }
 
+  # Establish the control plane's management grant before provisioning AKS.
+  depends_on = [azurerm_role_assignment.aks_identity]
+
   lifecycle {
     ignore_changes = [
       default_node_pool[0].node_count
@@ -92,6 +95,13 @@ resource "azurerm_kubernetes_cluster_extension" "container_storage" {
   name           = "acstor"
   cluster_id     = azurerm_kubernetes_cluster.aks.id
   extension_type = "microsoft.azurecontainerstoragev2"
+
+  # AKS rejects overlapping node-pool and extension operations. Finish both
+  # user pools before installing the extension; destroy it before the pools.
+  depends_on = [
+    azurerm_kubernetes_cluster_node_pool.brainstore,
+    azurerm_kubernetes_cluster_node_pool.services,
+  ]
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
@@ -122,6 +132,9 @@ resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "services" {
+  # Keep user-pool mutations sequential on the managed cluster.
+  depends_on = [azurerm_kubernetes_cluster_node_pool.brainstore]
+
   kubernetes_cluster_id       = azurerm_kubernetes_cluster.aks.id
   auto_scaling_enabled        = true
   os_disk_type                = "Managed"
