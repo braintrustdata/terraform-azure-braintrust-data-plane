@@ -5,11 +5,20 @@ on:
   push:
     branches:
       - main
+      - v2
 
 jobs:
   terraform:
-    name: Terraform Lint & Validate
+    name: Terraform Lint & Validate (${{ matrix.terraform }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        terraform: ["1.10.0", "1.17.3"]
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_CLI_ARGS_init: "-lockfile=readonly"
 
     steps:
       - name: Checkout code
@@ -17,6 +26,14 @@ jobs:
 
       - name: Setup Mise
         uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install: false
+
+      - name: Select Terraform version
+        run: mise use --pin terraform@${{ matrix.terraform }}
+
+      - name: Install tools
+        run: mise install
 
       - name: Run setup task
         run: mise run setup
@@ -27,3 +44,5 @@ jobs:
       - name: Run validate task
         run: mise run validate
 
+      - name: Run mocked tests
+        run: mise run test

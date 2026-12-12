@@ -1,7 +1,7 @@
 [tools]
 tflint = "latest"
 pre-commit = "latest"
-terraform = "1.10"
+terraform = "1.17.3"
 uv = "latest"
 
 [tasks]
@@ -30,4 +30,15 @@ module "braintrust" {
 EOF
 terraform init
 terraform validate
+"""
+
+[tasks.test]
+description = "Run mocked AKS authentication tests without Azure credentials"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+terraform init -backend=false -input=false
+terraform test
+terraform -chdir=modules/k8s init -backend=false -input=false
+terraform -chdir=modules/k8s test
 """

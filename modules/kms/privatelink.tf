@@ -25,11 +25,10 @@ resource "azurerm_private_dns_zone" "key_vault" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "key_vault" {
-  name                  = "${var.deployment_name}-kv-pdzvnetlink"
-  resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.key_vault.name
-  virtual_network_id    = var.virtual_network_id
-  tags                  = local.tags
+  name                = "${var.deployment_name}-kv-pdzvnetlink"
+  private_dns_zone_id = azurerm_private_dns_zone.key_vault.id
+  virtual_network_id  = var.virtual_network_id
+  tags                = local.tags
 }
 
 resource "azurerm_application_security_group" "main_kv_endpoint" {
