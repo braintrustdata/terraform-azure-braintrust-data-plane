@@ -101,7 +101,7 @@ variable "existing_blob_private_dns_zone_id" {
 }
 
 variable "existing_redis_private_dns_zone_id" {
-  description = "Advanced: Use an existing private dns zone id for redis private endpoint. Only needed if you want to deploy two data planes into the same VNet."
+  description = "Advanced: Use an existing private dns zone id for the Managed Redis private endpoint. The zone must be named privatelink.redis.azure.net. Only needed if you want to deploy two data planes into the same VNet."
   type        = string
   default     = ""
 }
@@ -183,27 +183,9 @@ variable "postgres_version" {
 
 ## Redis
 variable "redis_sku_name" {
-  description = "SKU name for the Azure Cache for Redis instance"
+  description = "SKU name for the Azure Managed Redis instance, for example Balanced_B5. Managed Redis cannot scale down."
   type        = string
-  default     = "Standard"
-}
-
-variable "redis_family" {
-  description = "Family for the Azure Cache for Redis instance"
-  type        = string
-  default     = "C"
-}
-
-variable "redis_capacity" {
-  description = "Capacity for the Azure Cache for Redis instance"
-  type        = number
-  default     = 1
-}
-
-variable "redis_version" {
-  description = "Redis engine version"
-  type        = string
-  default     = "6"
+  default     = "Balanced_B5"
 }
 
 ## Storage

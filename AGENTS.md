@@ -11,7 +11,7 @@ This is a Terraform module that provisions Azure infrastructure for the Braintru
 │   ├── front_door/     # Azure Front Door Premium + Private Link Service (optional)
 │   ├── k8s/            # AKS cluster + node pools + Workload Identity federation
 │   ├── kms/            # Azure Key Vault + private endpoint
-│   ├── redis/          # Azure Cache for Redis + private endpoint
+│   ├── redis/          # Azure Managed Redis + private endpoint
 │   ├── storage/        # Storage account + blob containers + CMK + managed identity
 │   └── vnet/           # VNet, subnets, NSGs, private DNS zones
 ├── examples/

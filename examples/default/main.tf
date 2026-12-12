@@ -31,11 +31,8 @@ module "braintrust" {
 
 
   ### Redis configuration
-  # Redis: https://azure.microsoft.com/en-us/pricing/details/cache/
-  redis_sku_name = "Standard"
-  redis_family   = "C"
-  redis_capacity = 2 #2.5GB memory
-  redis_version  = "6"
+  # Redis: https://azure.microsoft.com/en-us/pricing/details/managed-redis/
+  redis_sku_name = "Balanced_B5" # 6GB memory
 
 
   ### AKS configuration

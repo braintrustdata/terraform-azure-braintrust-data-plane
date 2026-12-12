@@ -13,16 +13,16 @@ resource "azurerm_private_endpoint" "redis" {
 
   private_service_connection {
     name                           = "${var.deployment_name}-redis"
-    private_connection_resource_id = azurerm_redis_cache.redis.id
+    private_connection_resource_id = azurerm_managed_redis.redis.id
     is_manual_connection           = false
-    subresource_names              = ["redisCache"]
+    subresource_names              = ["redisEnterprise"]
   }
 }
 
 resource "azurerm_private_dns_zone" "redis" {
   # https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns
   count               = var.existing_redis_private_dns_zone_id == "" ? 1 : 0
-  name                = "redis.cache.windows.net"
+  name                = "privatelink.redis.azure.net"
   resource_group_name = var.resource_group_name
   tags                = local.tags
 }
