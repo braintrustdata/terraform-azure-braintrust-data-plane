@@ -11,6 +11,27 @@ The root, child modules, and default example use consistent requirements. AzureR
 2.0.0 release. The checked-in provider locks make CI/example selections explicit;
 consuming deployments retain their own root constraints and lockfiles.
 
+## Module release versioning
+
+Version the module according to its public interface, infrastructure behavior, and
+supported compatibility requirements:
+
+- **Major:** Breaking changes, including removing a top-level input, introducing
+  incompatible behavior or defaults, or changing Terraform/provider requirements
+  in a way that breaks existing consumers.
+- **Minor:** Backward-compatible features, such as new optional inputs.
+- **Patch:** Backward-compatible bug fixes or documentation-only changes.
+
+Use the highest applicable bump across all changes in a release. Reset minor and
+patch to zero for a major bump, and reset patch to zero for a minor bump.
+
+Module, Helm chart, and Braintrust application versions are independent. An
+application release affects module versioning only when it requires a corresponding
+module change; choose the bump from that change's effect on module compatibility.
+
+The `v2` landing branch collects changes for the planned **2.0.0 module release**.
+It is separate from the BYOC V2 identity design preview.
+
 ## AzureRM 5 compatibility changes
 
 - Private DNS VNet links reference `private_dns_zone_id` instead of the removed

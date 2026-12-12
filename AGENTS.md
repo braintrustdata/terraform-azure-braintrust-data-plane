@@ -29,6 +29,13 @@ This is a Terraform module that provisions Azure infrastructure for the Braintru
 
 ## Critical Safety Constraints
 
+### Release Versioning
+
+Follow the [module release versioning policy](docs/version-compatibility.md#module-release-versioning)
+when preparing releases. Use the highest applicable major/minor/patch bump;
+removing a top-level Terraform input is a breaking change. Version this module
+independently from the Helm chart and Braintrust application.
+
 ### Storage Container Naming
 
 The three blob containers (`brainstore`, `responses`, `code-bundles`) are referenced by name in Helm chart values. Renaming or recreating containers would orphan existing data. The `responses` container is shared between the API layer and Brainstore cache - the Helm chart manages subpath isolation.
