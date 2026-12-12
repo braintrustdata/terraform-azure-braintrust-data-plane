@@ -9,7 +9,7 @@ This module creates the following resources by default:
 - Virtual Network
 - Azure Key Vault for encryption and secrets management
 - Azure Database for PostgreSQL
-- Azure Cache for Redis
+- Azure Managed Redis
 - Azure Storage Account for blob storage
 - AKS Kubernetes Cluster
 - Azure Front Door for ingress to the API service
@@ -141,3 +141,41 @@ terraform apply
 ```
 
 Front Door will often take up to 45 minutes to be fully deployed and available even after your terraform apply is complete. Visiting `https://<your-front-door-endpoint-hostname>/` should return a 200 OK response.
+
+## Upgrading from Azure Cache for Redis to Azure Managed Redis
+
+Azure Cache for Redis retires on September 30, 2028. This module now creates Azure Managed Redis instead. The upgrade replaces the Redis instance, so all Redis data is lost, and Braintrust services must not use the old and the new Redis at the same time.
+
+Changes to your configuration:
+- Remove `redis_family`, `redis_capacity`, and `redis_version`.
+- Set `redis_sku_name` to a Managed Redis SKU, for example `Balanced_B3` (3 GB) or `Balanced_B5` (6 GB). Managed Redis cannot scale down.
+- If you set `existing_redis_private_dns_zone_id`, point it to a zone named `privatelink.redis.azure.net`.
+
+Do the upgrade in two steps to keep the outage short.
+
+Step 1, while the old Redis still serves traffic. Create Managed Redis only. This can take up to 45 minutes:
+
+```bash
+terraform apply -target='module.braintrust.module.redis.azurerm_managed_redis.redis'
+```
+
+Step 2, in a maintenance window:
+
+```bash
+# Record the replica counts, then stop every service that uses Redis
+kubectl get deployment -n braintrust -o jsonpath='{range .items[*]}{.metadata.name}={.spec.replicas}{"\n"}{end}' > replicas.txt
+kubectl scale deployment --all --replicas=0 -n braintrust
+
+# Create the private endpoint, update the Key Vault secrets, delete the old Redis
+terraform apply
+
+# Remove the synced secret so that pods read the new Redis URL from Key Vault
+kubectl delete secret braintrust-secrets -n braintrust
+
+# Start the services again
+while IFS='=' read -r name count; do
+  kubectl scale deployment "$name" -n braintrust --replicas="$count"
+done < replicas.txt
+```
+
+Make sure that `REDIS_URL` in a running pod points to `<deployment-name>-redis.<region>.redis.azure.net:10000`.

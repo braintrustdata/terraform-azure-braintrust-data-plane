@@ -20,26 +20,8 @@ variable "private_endpoint_subnet_id" {
 
 variable "redis_sku_name" {
   type        = string
-  description = "SKU name for the Azure Cache for Redis instance"
-  default     = "Standard"
-}
-
-variable "redis_family" {
-  type        = string
-  description = "Family for the Azure Cache for Redis instance. C for standard, P for premium"
-  default     = "C"
-}
-
-variable "redis_capacity" {
-  type        = number
-  description = "Capacity for the Azure Cache for Redis instance"
-  default     = 1
-}
-
-variable "redis_version" {
-  type        = string
-  description = "Redis engine version"
-  default     = "6"
+  description = "SKU name for the Azure Managed Redis instance, for example Balanced_B5. Managed Redis cannot scale down."
+  default     = "Balanced_B5"
 }
 
 variable "virtual_network_id" {

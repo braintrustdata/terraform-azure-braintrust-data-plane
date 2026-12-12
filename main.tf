@@ -105,9 +105,6 @@ module "redis" {
   location            = var.location
 
   redis_sku_name = var.redis_sku_name
-  redis_family   = var.redis_family
-  redis_capacity = var.redis_capacity
-  redis_version  = var.redis_version
 
   virtual_network_id         = local.vnet_id
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
