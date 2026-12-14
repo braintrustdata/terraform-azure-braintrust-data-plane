@@ -63,6 +63,9 @@ resource "azurerm_postgresql_flexible_server" "main" {
 }
 
 resource "azurerm_postgresql_flexible_server_database" "main" {
+  # The endpoint association also updates PostgreSQL networking.
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
+
   name      = local.pg_db_name
   server_id = azurerm_postgresql_flexible_server.main.id
   charset   = "UTF8"
@@ -105,10 +108,10 @@ resource "azurerm_key_vault_key" "postgres_cmk" {
   ]
 }
 
-# Private endpoint changes can temporarily make PostgreSQL busy. Apply settings
-# after the endpoint, and reset them before removing it during teardown.
+# Private endpoint and security-group association changes can make PostgreSQL busy.
+# Apply settings after both, and reset them before changing either during teardown.
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "shared_preload_libraries"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -116,7 +119,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "allow_extensions" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "azure.extensions"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -124,7 +127,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "allow_extensions" {
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "pg_cron_db" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "cron.database_name"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -132,7 +135,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "pg_cron_db" {
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "statement_timeout" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "statement_timeout"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -140,7 +143,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "statement_timeout" 
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "collector_database_activity" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "metrics.collector_database_activity"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -148,7 +151,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "collector_database_
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "autovacuum_diagnostics" {
-  depends_on = [azurerm_private_endpoint.main]
+  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
 
   name      = "metrics.autovacuum_diagnostics"
   server_id = azurerm_postgresql_flexible_server.main.id
