@@ -1,0 +1,37 @@
+name: Azure application reference
+
+on:
+  pull_request:
+    paths:
+      - "examples/aks-application/**"
+      - ".github/workflows/azure-application-reference.yml"
+  push:
+    branches: [main, v2]
+    paths:
+      - "examples/aks-application/**"
+      - ".github/workflows/azure-application-reference.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  azure-helm-contract:
+    name: Azure Terraform to Helm contract (local only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Set up mise
+        uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install: false
+      - name: Install render tools
+        run: mise use --pin helm@4.3.3 yq@4.55.1
+      - name: Test Terraform output projection
+        run: python3 -m unittest discover -s examples/aks-application -p 'test_*.py'
+      - name: Pull the qualified chart version
+        run: helm pull oci://public.ecr.aws/braintrust/helm/braintrust --version 7.6.0 --untar --untardir "$RUNNER_TEMP/azure-reference-chart"
+      - name: Check Azure rendered manifests
+        run: |
+          python3 examples/aks-application/check_render.py --chart "$RUNNER_TEMP/azure-reference-chart/braintrust" --core-only
+          python3 examples/aks-application/check_render.py --chart "$RUNNER_TEMP/azure-reference-chart/braintrust"

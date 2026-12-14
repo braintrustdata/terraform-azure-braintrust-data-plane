@@ -67,6 +67,9 @@ kubectl get nodes
 ```
 
 ### 5. Configure Helm Values
+
+For a reproducible Terraform-output → Helm example with explicit workload identities, Key Vault, local cache sizes, pool placement, and AI Gateway, see the [AKS application reference](examples/aks-application). Its small functional-validation profile keeps external ingress separate.
+
 Review the Helm [README.md](https://github.com/braintrustdata/helm/tree/main/braintrust) and [`values.yaml`](https://github.com/braintrustdata/helm/blob/main/braintrust/values.yaml). Create your own `helm-values.yaml` file with your own overrides as needed.
 
 Use the Terraform outputs to populate the Helm chart's Azure object storage configuration. Run `terraform output helm_object_storage_values` to get the values:

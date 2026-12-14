@@ -1,0 +1,71 @@
+# Small functional-validation profile, not production capacity or availability sizing.
+# Tested with chart 7.6.0. Install only in a new deployment on data plane 2.0+.
+cloud: azure
+global:
+  createNamespace: false
+  namespace: braintrust
+azure:
+  enableAzureKeyVaultDriver: true
+  enableAzureContainerStorageDriver: true
+api:
+  replicas: 1
+  image:
+    tag: v2.27.0
+  service:
+    type: ClusterIP
+  serviceAccount:
+    name: braintrust-api
+  resources:
+    requests: {cpu: "1", memory: 2Gi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector:
+    kubernetes.azure.com/agentpool: services
+aiGateway:
+  enabled: true
+  useGateway: true
+  replicas: 1
+  image:
+    tag: v2.27.0
+  autoscaling:
+    enabled: false
+  resources:
+    requests: {cpu: "1", memory: 2Gi}
+    limits: {cpu: "2", memory: 4Gi}
+  nodeSelector:
+    kubernetes.azure.com/agentpool: services
+brainstore:
+  image:
+    tag: v2.27.0
+  serviceAccount:
+    name: brainstore
+  reader:
+    replicas: 1
+    resources:
+      requests: {cpu: "2", memory: 6Gi}
+      limits: {cpu: "2", memory: 8Gi}
+    volume: {size: 64Gi}
+    objectStoreCacheFileSize: 32Gi
+    nodeSelector:
+      kubernetes.azure.com/agentpool: brainstore
+  fastreader:
+    replicas: 1
+    resources:
+      requests: {cpu: "2", memory: 6Gi}
+      limits: {cpu: "2", memory: 8Gi}
+    volume: {size: 64Gi}
+    objectStoreCacheFileSize: 32Gi
+    nodeSelector:
+      kubernetes.azure.com/agentpool: brainstore
+  writer:
+    replicas: 1
+    resources:
+      requests: {cpu: "2", memory: 6Gi}
+      limits: {cpu: "2", memory: 8Gi}
+    volume: {size: 64Gi}
+    objectStoreCacheFileSize: 32Gi
+    nodeSelector:
+      kubernetes.azure.com/agentpool: brainstore
+  automationwriter:
+    replicas: 0
+loopRuntime:
+  enabled: false
