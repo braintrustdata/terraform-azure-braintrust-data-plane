@@ -40,7 +40,7 @@ No customer resources or existing deployments were used.
 | Scaling | API and Gateway each scaled 1 → 2 → 1 ready replicas. Synthetic queries and Gateway health passed at both checkpoints. The services pool grew 1 → 2 ready nodes; original autoscaler bounds were restored. Automatic scale-down and production availability were not tested. |
 | Terraform stability | After restoring pool bounds, all 65 primary managed instances were unchanged in the subsequent plan. |
 | PostgreSQL ordering regression | The separate fresh database deployment passed on its first attempt; its initial plan left all 19 instances unchanged. Terraform restored a deliberately changed dynamic setting with one in-place update. The post-update plan left all 19 instances unchanged. All 19 instances then destroyed on the first attempt; the regression state is empty. |
-| Cleanup | Synthetic project deletion verified; Helm release, namespace and cache PVs removed. Regression Terraform state is empty. Primary fixture cleanup is in progress. |
+| Cleanup | Both Terraform destroys passed first attempt; both managed states are empty. The fixture and AKS-managed resource groups are independently confirmed absent. Synthetic project, Helm release, namespace, and cache PVs were removed; port-forwards stopped. Two soft-deleted test vault records remain under seven-day retention. |
 
 ## Findings and limits
 
