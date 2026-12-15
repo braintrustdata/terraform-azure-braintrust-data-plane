@@ -26,6 +26,10 @@ and enough local NVMe capacity for three 64 GiB volumes plus driver overhead.
 The qualification candidate uses `Standard_D4s_v6` and `Standard_D8ds_v6`, respectively,
 with managed OS disks, minimum one node per user pool, and maximum two. Availability
 varies by subscription and region; this is not a universal sizing recommendation.
+Allow capacity for migrations and rolling-update surge as well as steady-state
+pods. Enabling Gateway during qualification needed a second services node while
+the old API, its replacement, Gateway, and the migration Job overlapped. The profile
+allows two nodes; a single-node cap can prevent the upgrade from progressing.
 
 Install Azure Container Storage v2 through the module. Its local CSI driver is
 `localdisk.csi.acstor.io`; this profile enables the chart's matching StorageClass.
@@ -88,7 +92,7 @@ helm upgrade --install braintrust oci://public.ecr.aws/braintrust/helm/braintrus
   --version 7.6.0 --namespace braintrust --create-namespace \
   -f values.yaml -f generated-values.json \
   --set aiGateway.enabled=false --set aiGateway.useGateway=false \
-  --wait --timeout 25m
+  --wait --wait-for-jobs --timeout 25m
 ```
 
 The optional workload-identity probe exercises secret mounts, synthetic Blob
@@ -118,14 +122,17 @@ Then enable the profile's Gateway and validate it:
 ```sh
 helm upgrade --install braintrust oci://public.ecr.aws/braintrust/helm/braintrust \
   --version 7.6.0 --namespace braintrust \
-  -f values.yaml -f generated-values.json --wait --timeout 25m
+  -f values.yaml -f generated-values.json --wait --wait-for-jobs --timeout 25m
 kubectl -n braintrust port-forward service/braintrust-api 8000:8000
 # In another terminal, when testing the Gateway directly:
 kubectl -n braintrust port-forward service/braintrust-ai-gateway 8080:8080
 ```
 
-Test Gateway health, authentication, Redis connectivity, a real model completion,
-and streaming with credentials from the test organization's secret manager.
+Configure a working model-provider credential in the Braintrust application, and
+authenticate test requests with a Braintrust API key for the test organization.
+Verify Gateway health, authentication, Redis connectivity, a real model completion,
+and streaming. A hosted comparison request can establish that the provider
+configuration works before testing the Azure service.
 The Services remain ClusterIP. This checkpoint does not qualify external ingress,
 Front Door, Private Link, external TLS, production load, or upgrade availability.
 

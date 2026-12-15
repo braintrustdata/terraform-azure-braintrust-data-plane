@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """In-cluster Azure runtime probe; never logs credentials or secret contents."""
-import datetime
 import email.utils
 import json
 import os
