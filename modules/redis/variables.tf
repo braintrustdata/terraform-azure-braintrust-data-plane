@@ -42,6 +42,24 @@ variable "redis_version" {
   default     = "6"
 }
 
+variable "create_managed_redis" {
+  type        = bool
+  description = "Create an Azure Managed Redis instance next to the Azure Cache for Redis instance"
+  default     = false
+}
+
+variable "use_managed_redis" {
+  type        = bool
+  description = "Point the Redis Key Vault secrets and outputs at Azure Managed Redis instead of Azure Cache for Redis. Requires create_managed_redis."
+  default     = false
+}
+
+variable "managed_redis_sku_name" {
+  type        = string
+  description = "SKU name for the Azure Managed Redis instance, for example Balanced_B5. Managed Redis cannot scale down."
+  default     = "Balanced_B5"
+}
+
 variable "virtual_network_id" {
   type        = string
   description = "ID of the virtual network"
@@ -54,6 +72,12 @@ variable "key_vault_id" {
 
 variable "existing_redis_private_dns_zone_id" {
   description = "Advanced: Use an existing private dns zone id for redis private endpoint. Only needed if you want to deploy two data planes into the same VNet. Leave blank to auto-create one."
+  type        = string
+  default     = ""
+}
+
+variable "existing_managed_redis_private_dns_zone_id" {
+  description = "Advanced: Use an existing privatelink.redis.azure.net private dns zone id for the Managed Redis private endpoint. Only needed if you want to deploy two data planes into the same VNet. Leave blank to auto-create one."
   type        = string
   default     = ""
 }

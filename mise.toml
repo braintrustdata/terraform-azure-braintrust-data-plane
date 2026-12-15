@@ -18,6 +18,9 @@ echo "Validating module"
 terraform init
 terraform validate
 
+echo "Testing redis module"
+(cd modules/redis && terraform init -backend=false && terraform test)
+
 echo "Validating example code"
 cd examples/default
 # Override the module source to point to the local module.
