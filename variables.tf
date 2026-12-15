@@ -101,7 +101,13 @@ variable "existing_blob_private_dns_zone_id" {
 }
 
 variable "existing_redis_private_dns_zone_id" {
-  description = "Advanced: Use an existing private dns zone id for the Managed Redis private endpoint. The zone must be named privatelink.redis.azure.net. Only needed if you want to deploy two data planes into the same VNet."
+  description = "Advanced: Use an existing private dns zone id for redis private endpoint. Only needed if you want to deploy two data planes into the same VNet."
+  type        = string
+  default     = ""
+}
+
+variable "existing_managed_redis_private_dns_zone_id" {
+  description = "Advanced: Use an existing privatelink.redis.azure.net private dns zone id for the Managed Redis private endpoint. Only needed if you want to deploy two data planes into the same VNet."
   type        = string
   default     = ""
 }
@@ -183,6 +189,47 @@ variable "postgres_version" {
 
 ## Redis
 variable "redis_sku_name" {
+  description = "SKU name for the Azure Cache for Redis instance"
+  type        = string
+  default     = "Standard"
+}
+
+variable "redis_family" {
+  description = "Family for the Azure Cache for Redis instance"
+  type        = string
+  default     = "C"
+}
+
+variable "redis_capacity" {
+  description = "Capacity for the Azure Cache for Redis instance"
+  type        = number
+  default     = 1
+}
+
+variable "redis_version" {
+  description = "Redis engine version"
+  type        = string
+  default     = "6"
+}
+
+variable "create_managed_redis" {
+  description = "Create an Azure Managed Redis instance next to the Azure Cache for Redis instance. Azure Cache for Redis retires on 2028-09-30."
+  type        = bool
+  default     = false
+}
+
+variable "use_managed_redis" {
+  description = "Point Braintrust services at Azure Managed Redis instead of Azure Cache for Redis. Requires create_managed_redis. Change it only while all Braintrust services are scaled to zero."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.use_managed_redis || var.create_managed_redis
+    error_message = "use_managed_redis requires create_managed_redis = true."
+  }
+}
+
+variable "managed_redis_sku_name" {
   description = "SKU name for the Azure Managed Redis instance, for example Balanced_B5. Managed Redis cannot scale down."
   type        = string
   default     = "Balanced_B5"

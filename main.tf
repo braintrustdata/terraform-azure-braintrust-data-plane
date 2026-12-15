@@ -105,13 +105,21 @@ module "redis" {
   location            = var.location
 
   redis_sku_name = var.redis_sku_name
+  redis_family   = var.redis_family
+  redis_capacity = var.redis_capacity
+  redis_version  = var.redis_version
+
+  create_managed_redis   = var.create_managed_redis
+  use_managed_redis      = var.use_managed_redis
+  managed_redis_sku_name = var.managed_redis_sku_name
 
   virtual_network_id         = local.vnet_id
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
   key_vault_id               = local.key_vault_id
 
-  existing_redis_private_dns_zone_id = var.existing_redis_private_dns_zone_id
-  custom_tags                        = var.custom_tags
+  existing_redis_private_dns_zone_id         = var.existing_redis_private_dns_zone_id
+  existing_managed_redis_private_dns_zone_id = var.existing_managed_redis_private_dns_zone_id
+  custom_tags                                = var.custom_tags
 }
 
 module "storage" {
