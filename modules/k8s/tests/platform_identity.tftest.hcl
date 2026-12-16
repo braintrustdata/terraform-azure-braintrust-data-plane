@@ -44,6 +44,8 @@ run "platform_management_and_application_data_access_are_separate" {
 
   assert {
     condition = (
+      toset(azurerm_kubernetes_cluster.aks.identity[0].identity_ids) == toset([azurerm_user_assigned_identity.aks_identity.id]) &&
+      azurerm_role_assignment.aks_identity["Contributor"].role_definition_name == "Contributor" &&
       azurerm_role_assignment.aks_identity["Contributor"].scope == var.resource_group_id &&
       azurerm_role_assignment.aks_identity["Contributor"].principal_id == azurerm_user_assigned_identity.aks_identity.principal_id
     )
@@ -53,6 +55,14 @@ run "platform_management_and_application_data_access_are_separate" {
   assert {
     condition = (
       azurerm_user_assigned_identity.aks_identity.principal_id != azurerm_user_assigned_identity.braintrust_service_account.principal_id &&
+      azurerm_federated_identity_credential.braintrust_api.user_assigned_identity_id == azurerm_user_assigned_identity.braintrust_service_account.id &&
+      azurerm_federated_identity_credential.brainstore.user_assigned_identity_id == azurerm_user_assigned_identity.braintrust_service_account.id
+    )
+    error_message = "API and Brainstore must federate to the application identity and remain separate from the AKS control plane."
+  }
+
+  assert {
+    condition = (
       azurerm_role_assignment.braintrust_key_vault.role_definition_name == "Key Vault Secrets User" &&
       azurerm_role_assignment.braintrust_key_vault.scope == var.key_vault_id &&
       azurerm_role_assignment.braintrust_key_vault.principal_id == azurerm_user_assigned_identity.braintrust_service_account.principal_id
