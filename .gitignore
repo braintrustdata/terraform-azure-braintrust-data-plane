@@ -45,3 +45,7 @@ terraform.rc
 
 # Ignore Terraform dependency lock files
 .terraform.lock.hcl
+# Keep reviewed provider selections for repository validation and the runnable example.
+!/.terraform.lock.hcl
+!/modules/k8s/.terraform.lock.hcl
+!/examples/default/.terraform.lock.hcl

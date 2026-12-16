@@ -3,6 +3,13 @@
 This Terraform module deploys the Braintrust data plane on Azure. It creates all the necessary core infrastructure to run Braintrust in your own Azure subscription.
 
 
+## Supported Terraform and provider versions
+
+Terraform **1.10.0 or newer** and AzureRM **5.15.0 or newer within 5.x** are required.
+Development uses Terraform **1.17.3**; CI checks both the minimum and development
+versions with reviewed provider lock files. See [version compatibility](docs/version-compatibility.md)
+for upgrade guidance and qualification results.
+
 ## Resources
 
 This module creates the following resources by default:
@@ -21,6 +28,16 @@ The VNet and AKS cluster can be optionally disabled so you can bring your own ne
 ### 1. Copy the example directory to a new directory in your own repository
 ```bash
 cp -r terraform-azure-braintrust-data-plane/examples/default <path-in-your-git-repo>/braintrust-data-plane
+```
+
+The example uses `source = "../.."` so running it in this checkout always tests
+the matching module. **When copying it out of the repository**, replace that
+line in `main.tf` with a Git source pinned to the same commit or release tag.
+Use `git -C terraform-azure-braintrust-data-plane rev-parse HEAD` to get the
+commit of a published checkout.
+
+```hcl
+source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data-plane.git?ref=<commit-or-tag>"
 ```
 
 ### 2. Modify terraform files to match your environment and needs

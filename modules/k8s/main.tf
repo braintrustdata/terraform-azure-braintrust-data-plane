@@ -67,6 +67,11 @@ resource "azurerm_kubernetes_cluster" "aks" {
   # private_dns_zone_id                 = azurerm_private_dns_zone.aks.id
   workload_identity_enabled = true
 
+  # Retain Terraform-managed node pools when using the AzureRM 5 schema.
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   storage_profile {
     blob_driver_enabled         = true
     disk_driver_enabled         = false
