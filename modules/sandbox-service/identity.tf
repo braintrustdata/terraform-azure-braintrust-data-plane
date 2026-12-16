@@ -27,7 +27,7 @@ resource "azurerm_role_assignment" "dns_zone" {
 # external-dns lists the resource group's private zones to find its own; this
 # role allows that listing and nothing else.
 resource "azurerm_role_definition" "dns_zone_reader" {
-  name        = "${local.cluster_name}-private-dns-zone-reader"
+  name        = "${local.cluster_name}-private-dns-zone-reader-${local.role_suffix}"
   scope       = var.resource_group_id
   description = "List private DNS zones for the Sandbox Service external-dns."
 

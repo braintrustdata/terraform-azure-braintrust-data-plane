@@ -250,6 +250,16 @@ run "defaults" {
     error_message = "external-dns discovers zones in the resource group and manages only its own zone."
   }
   assert {
+    condition = alltrue([
+      for name in [
+        azurerm_role_definition.dns_zone_reader.name,
+        azurerm_role_definition.blob_data.name,
+        azurerm_role_definition.installer_pki.name,
+      ] : endswith(name, "-${local.role_suffix}")
+    ])
+    error_message = "Custom role names are unique per tenant, so each one carries the resource group suffix."
+  }
+  assert {
     condition     = kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["braintrust.io/workload"] == "sandbox-system" && kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["kubernetes.io/arch"] == "amd64"
     error_message = "The installer Job runs on the amd64 system node."
   }
