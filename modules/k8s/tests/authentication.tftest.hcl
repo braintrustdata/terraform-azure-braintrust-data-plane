@@ -54,17 +54,21 @@ run "customer_administrator_groups" {
     authentication = {
       tenant_id = "00000000-0000-0000-0000-000000000001"
       admin_group_object_ids = [
-        "00000000-0000-0000-0000-000000000003",
+        "00000000-0000-0000-0000-00000000000A",
+        "00000000-0000-0000-0000-00000000000a",
         "00000000-0000-0000-0000-000000000002",
       ]
     }
   }
   assert {
-    condition = toset(azurerm_kubernetes_cluster.aks.azure_active_directory_role_based_access_control[0].admin_group_object_ids) == toset([
-      "00000000-0000-0000-0000-000000000002",
-      "00000000-0000-0000-0000-000000000003",
-    ])
-    error_message = "Only the supplied customer administrator groups should be configured."
+    condition = (
+      length(azurerm_kubernetes_cluster.aks.azure_active_directory_role_based_access_control[0].admin_group_object_ids) == 2 &&
+      toset(azurerm_kubernetes_cluster.aks.azure_active_directory_role_based_access_control[0].admin_group_object_ids) == toset([
+        "00000000-0000-0000-0000-000000000002",
+        "00000000-0000-0000-0000-00000000000a",
+      ])
+    )
+    error_message = "Each supplied administrator group should be configured once, regardless of UUID casing."
   }
 }
 

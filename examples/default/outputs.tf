@@ -43,6 +43,11 @@ output "key_vault_uri" {
   value       = module.braintrust.key_vault_uri
 }
 
+output "aks_cluster_id" {
+  description = "AKS resource ID for Azure role assignments"
+  value       = module.braintrust.aks_cluster_id
+}
+
 output "connect_to_cluster" {
   description = "Command to connect to the AKS cluster"
   value       = "az aks get-credentials --resource-group ${module.braintrust.resource_group_name} --name ${module.braintrust.aks_cluster_name}"

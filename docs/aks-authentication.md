@@ -6,13 +6,11 @@ to Azure services, remains enabled independently.
 
 ## Configuration
 
-Add the following to the `module "braintrust"` block in `examples/default/main.tf`,
-replacing the example UUID with an existing customer administrator group object
-ID in the subscription tenant:
+The default example already sets `create_aks_cluster = true`. Uncomment the
+`aks_authentication` block in `examples/default/main.tf` and supply the object
+ID of an existing administrator group in the subscription tenant.
 
 ```hcl
-create_aks_cluster = true
-
 aks_authentication = {
   admin_group_object_ids = ["11111111-1111-1111-1111-111111111111"]
 }
@@ -64,10 +62,12 @@ Use `aks_cluster_id` as the scope for separately managed Azure access assignment
 The output is `null` when the module does not create AKS. The existing `kube_config`
 output is marked sensitive; prefer user sign-in rather than distributing that output.
 
-With Azure RBAC enabled, configure the necessary assignments separately. With native
-Kubernetes RBAC, configure the appropriate RoleBindings or ClusterRoleBindings.
-An empty administrator group set is supported for externally managed assignments,
-but it does not establish a working administrator path by itself.
+With Azure RBAC enabled, you can leave the administrator group set empty and
+assign access separately using the resource ID from `terraform output aks_cluster_id`
+in the default example. With native Kubernetes RBAC, configure an administrator
+group when creating a cluster with local accounts disabled. Otherwise you may
+have no way to create the initial RoleBindings or ClusterRoleBindings. On an
+existing cluster, verify any externally managed bindings before removing access.
 
 ## Existing clusters
 

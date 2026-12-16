@@ -1,6 +1,6 @@
 locals {
   cluster_name             = "${var.deployment_name}-${var.cluster_name}"
-  authentication_tenant_id = var.authentication == null ? null : coalesce(var.authentication.tenant_id, data.azurerm_client_config.current[0].tenant_id)
+  authentication_tenant_id = var.authentication == null ? null : lower(coalesce(var.authentication.tenant_id, data.azurerm_client_config.current[0].tenant_id))
   tags = merge(
     {
       BraintrustDeploymentName = var.deployment_name
@@ -51,7 +51,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
     content {
       tenant_id              = local.authentication_tenant_id
       azure_rbac_enabled     = azure_active_directory_role_based_access_control.value.azure_rbac_enabled
-      admin_group_object_ids = sort(tolist(azure_active_directory_role_based_access_control.value.admin_group_object_ids))
+      admin_group_object_ids = sort(distinct([for id in azure_active_directory_role_based_access_control.value.admin_group_object_ids : lower(id)]))
     }
   }
 
@@ -104,7 +104,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
     precondition {
       condition = var.authentication == null ? true : (
         !var.authentication.azure_rbac_enabled ||
-        lower(local.authentication_tenant_id) == lower(data.azurerm_client_config.current[0].tenant_id)
+        local.authentication_tenant_id == lower(data.azurerm_client_config.current[0].tenant_id)
       )
       error_message = "Azure RBAC for Kubernetes authorization requires the authentication tenant to match the AKS subscription tenant."
     }
