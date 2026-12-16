@@ -141,3 +141,8 @@ terraform apply
 ```
 
 Front Door will often take up to 45 minutes to be fully deployed and available even after your terraform apply is complete. Visiting `https://<your-front-door-endpoint-hostname>/` should return a 200 OK response.
+
+## AKS identity permissions
+
+See [AKS platform and workload identities](docs/aks-platform-identity.md) for the
+resource-group management grant, application identity wiring, and upgrade guidance.
