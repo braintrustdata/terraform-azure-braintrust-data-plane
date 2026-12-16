@@ -43,12 +43,14 @@ output "private_link_service_network_security_group_id" {
   description = "ID of the private link service subnet's network security group"
 }
 
+# Both subnets ignore address_prefixes changes, so read the deployed prefix.
+# The configured value can differ on deployments created with an earlier layout.
 output "services_subnet_cidr" {
-  value       = local.services_subnet_cidr
-  description = "CIDR of the services subnet"
+  value       = azurerm_subnet.services.address_prefixes[0]
+  description = "Deployed CIDR of the services subnet"
 }
 
 output "private_endpoint_subnet_cidr" {
-  value       = local.private_endpoint_subnet_cidr
-  description = "CIDR of the private endpoint subnet"
+  value       = azurerm_subnet.private_endpoint.address_prefixes[0]
+  description = "Deployed CIDR of the private endpoint subnet"
 }

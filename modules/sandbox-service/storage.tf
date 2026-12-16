@@ -89,14 +89,24 @@ resource "azurerm_storage_management_policy" "checkpoints" {
 }
 
 # Blocks deleting the checkpoints in the portal, CLI, or another deployment.
-# Terraform destroys this lock before the account, so it does not stop
-# terraform destroy.
+# The lock is inherited by everything under the account, so it also blocks
+# control-plane deletes of the container, management policy and role
+# assignments there. depends_on makes Terraform remove the lock before the
+# account's dependents on destroy, so it does not stop terraform destroy.
+# Replacing one of them in place still needs checkpoint_delete_lock = false first.
 resource "azurerm_management_lock" "checkpoints" {
   count      = var.checkpoint_delete_lock ? 1 : 0
   name       = "${local.cluster_name}-checkpoints"
   scope      = azurerm_storage_account.checkpoints.id
   lock_level = "CanNotDelete"
   notes      = "Sandbox filesystem checkpoints. Set checkpoint_delete_lock = false to allow deletion."
+
+  depends_on = [
+    azurerm_storage_container.checkpoints,
+    azurerm_storage_management_policy.checkpoints,
+    azurerm_private_endpoint.checkpoints,
+    azurerm_role_assignment.kubelet_checkpoints,
+  ]
 }
 
 resource "azurerm_private_endpoint" "checkpoints" {

@@ -16,7 +16,7 @@ In your `module "braintrust"` block:
 
 ```hcl
 create_sandbox_service      = true
-sandbox_service_version_tag = "v2.27.0" # match the Loop Runtime release
+sandbox_service_version_tag = "v2.27.0" # release for the workers and Loop Runtime
 # Only if the caller needs this grant on the sandbox cluster:
 # sandbox_service_grant_terraform_cluster_admin = true
 ```
@@ -40,11 +40,13 @@ helm upgrade braintrust oci://public.ecr.aws/braintrust/helm/braintrust \
   --namespace braintrust --values helm-values.yaml --values loop-runtime-values.yaml
 ```
 
-The output sets the Loop Runtime workload identity, the sandbox endpoint and
-image, the Key Vault secrets that hold the sandbox client certificate, and the
-internal load balancer address of Loop's Git forward proxy. Use namespace
-`braintrust` and service account `braintrust-loop-runtime` for the managed
-federated identity. Set the runtime image tag to match the selected release.
+The output sets the Loop Runtime workload identity and image tag, the sandbox
+endpoint and image, the Key Vault secrets that hold the sandbox client
+certificate, and the internal load balancer address of Loop's Git forward
+proxy. Use namespace `braintrust` and service account `braintrust-loop-runtime`
+for the managed federated identity. The overlay sets `loopRuntime.image.tag` to
+`sandbox_service_version_tag`, so apply it last to keep the runtime on the same
+release as the workers.
 
 ## Kubernetes provider
 
@@ -156,7 +158,10 @@ the application vault and verify mTLS before resuming traffic. There is no
 automatic PKI migration.
 
 Upgrading replaces the account-wide Loop grant, the kubelet checkpoint grant
-and the installer’s Secrets Officer grant. Allow for RBAC propagation. Verify
+and the installer’s Secrets Officer grant. The checkpoint delete lock blocks
+removing the old kubelet grant: apply `sandbox_checkpoint_delete_lock = false`
+with the original module version first, and restore it after the upgrade.
+Allow for RBAC propagation. Verify
 artifact and checkpoint read/write, TLS renewal and denied access to unrelated
 containers before resuming traffic.
 
@@ -271,9 +276,26 @@ The storage account has a `CanNotDelete` lock that blocks deletion outside
 Terraform. `terraform destroy`, or setting `create_sandbox_service = false`,
 removes the lock and then deletes the account and its checkpoints.
 
+Azure applies the lock to everything under the account, including the
+container, the lifecycle policy and role assignments scoped there. A change
+that replaces one of them fails with `ScopeLocked`. Apply
+`sandbox_checkpoint_delete_lock = false` first, make the change, then restore
+the lock.
+
 ## Upgrades
 
 Node image upgrades are disabled on this cluster, because reimaging a worker
 stops the sandboxes on it. To change the worker size, change
 `sandbox_worker_vm_size`. Terraform creates the new pool before it deletes the
 old one.
+
+To upgrade Kubernetes, set `sandbox_service_kubernetes_version`. Terraform
+upgrades the control plane and the system node, then replaces the worker pool
+the same way. Left unset, the cluster stays on the version AKS selected at
+creation. Setting it for the first time replaces the worker pool even when the
+version does not change. Do not upgrade the worker pool outside Terraform:
+`az aks upgrade` upgrades workers in place and stops the sandboxes on them.
+
+To move to a new Braintrust release, change `sandbox_service_version_tag`,
+apply, then apply the regenerated `loop_runtime_helm_values` overlay so the
+runtime follows the workers.

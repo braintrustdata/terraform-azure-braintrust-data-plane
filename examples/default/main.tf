@@ -81,7 +81,7 @@ module "braintrust" {
   # create_sandbox_service      = true
   # Only if the caller does not already have these permissions:
   # sandbox_service_grant_terraform_cluster_admin = true
-  # sandbox_service_version_tag = "<braintrust-release-tag>" # same release as the Loop Runtime image
+  # sandbox_service_version_tag = "<braintrust-release-tag>" # release for the workers and Loop Runtime
   # Limit the sandbox cluster API to your Terraform runner and operators.
   # sandbox_service_api_authorized_ip_ranges = ["<terraform-runner-egress-cidr>"]
 }

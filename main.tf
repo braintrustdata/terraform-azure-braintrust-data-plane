@@ -265,6 +265,7 @@ module "sandbox_service" {
   drain                        = var.sandbox_service_drain
   loop_egress_gateway_ip       = local.sandbox_loop_egress_gateway_ip
 
+  kubernetes_version     = var.sandbox_service_kubernetes_version
   worker_vm_size         = var.sandbox_worker_vm_size
   worker_max_count       = var.sandbox_worker_max_count
   pod_cidr               = var.sandbox_service_pod_cidr

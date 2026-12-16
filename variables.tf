@@ -288,7 +288,7 @@ variable "create_sandbox_service" {
 }
 
 variable "sandbox_service_version_tag" {
-  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. Keep it compatible with the Loop Runtime image in the Helm chart."
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release."
   type        = string
   default     = null
 
@@ -333,6 +333,12 @@ variable "sandbox_checkpoint_delete_lock" {
 
 variable "sandbox_service_pod_cidr" {
   description = "Azure CNI Overlay pod CIDR for the Sandbox Service cluster. Leave null for the module default (10.248.0.0/14). Must not overlap the VNet or any peered network."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_kubernetes_version" {
+  description = "Kubernetes version for the Sandbox Service cluster. Leave null to keep the version AKS selected at creation. Changing it upgrades the control plane and system node, then replaces the worker pool: the new pool starts first and the controller drains the old one."
   type        = string
   default     = null
 }

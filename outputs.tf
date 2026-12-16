@@ -267,6 +267,10 @@ output "loop_runtime_helm_values" {
   value = var.create_sandbox_service ? {
     loopRuntime = {
       enabled = !var.sandbox_service_drain
+      # Run Loop Runtime from the same release as the workers.
+      image = {
+        tag = var.sandbox_service_version_tag
+      }
       serviceAccount = {
         azureClientId = local.sandbox_loop_runtime_client_id
       }

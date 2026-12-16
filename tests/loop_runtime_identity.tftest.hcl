@@ -99,6 +99,10 @@ run "managed_runtime" {
     )
     error_message = "Loop must federate to its own service account on the application cluster."
   }
+  assert {
+    condition     = output.loop_runtime_helm_values.loopRuntime.image.tag == var.sandbox_service_version_tag
+    error_message = "The overlay must run Loop Runtime from the Sandbox Service release."
+  }
 }
 
 run "external_containers" {
