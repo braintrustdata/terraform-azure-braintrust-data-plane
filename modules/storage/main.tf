@@ -47,6 +47,9 @@ resource "azurerm_role_assignment" "storage_cmk" {
 }
 
 resource "azurerm_storage_account" "main" {
+  # Storage validates CMK access during creation. Establish the identity grants first.
+  depends_on = [azurerm_role_assignment.storage_cmk]
+
   name                       = local.storage_account_name
   resource_group_name        = var.resource_group_name
   location                   = var.location
