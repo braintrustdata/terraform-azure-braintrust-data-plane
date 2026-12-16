@@ -71,6 +71,7 @@ module "k8s" {
   services_pool_max_count   = var.aks_services_pool_max_count
   services_pool_min_count   = var.aks_services_pool_min_count
   system_pool_vm_size       = var.aks_system_pool_vm_size
+  authentication            = var.aks_authentication
   location                  = var.location
   key_vault_id              = local.key_vault_id
   storage_account_id        = module.storage.storage_account_id
