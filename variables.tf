@@ -46,9 +46,10 @@ variable "key_vault_id" {
 }
 
 variable "grant_terraform_key_vault_administrator" {
-  description = "Grant the identity running Terraform Key Vault Administrator on the Key Vault this module creates, which it needs to create secrets and keys there. Set false if another tool grants it. If the identity already has this exact assignment on the vault, import it or set false. Unused with key_vault_id."
+  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
   type        = bool
-  default     = true
+  default     = false
+  nullable    = false
 }
 
 variable "brainstore_license_key" {
@@ -246,7 +247,7 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
 
 ## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
 variable "create_sandbox_service" {
-  description = "Create the Sandbox Service: a dedicated AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM and storage costs. Needs a configured kubernetes.sandbox_service provider; see modules/sandbox-service/README.md."
+  description = "Create the Sandbox Service: a dedicated AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM and storage costs. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
   type        = bool
   default     = false
 }
@@ -257,7 +258,7 @@ variable "sandbox_service_version_tag" {
   default     = null
 
   validation {
-    condition     = !var.create_sandbox_service || var.sandbox_service_version_tag != null
+    condition     = !var.create_sandbox_service || try(trimspace(var.sandbox_service_version_tag) != "", false)
     error_message = "Set sandbox_service_version_tag when create_sandbox_service is true."
   }
 }
@@ -342,7 +343,31 @@ variable "sandbox_service_api_authorized_ip_ranges" {
 }
 
 variable "sandbox_service_grant_terraform_cluster_admin" {
-  description = "Grant the identity running Terraform Azure Kubernetes Service RBAC Cluster Admin on the Sandbox Service cluster, which it needs to create the installer Job. Set false if another tool grants it before the apply."
+  description = "Opt in to granting the Terraform caller sandbox AKS Cluster Admin. Otherwise supply the caller's Kubernetes permissions separately."
   type        = bool
-  default     = true
+  default     = false
+  nullable    = false
+}
+
+variable "sandbox_vault_private_dns_zone_id" {
+  description = "With an existing application vault, supply the privatelink.vaultcore.azure.net zone linked to the deployment VNet for the sandbox PKI endpoint."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.create_sandbox_service || var.key_vault_id == null || can(regex("(?i)/privateDnsZones/privatelink[.]vaultcore[.]azure[.]net$", var.sandbox_vault_private_dns_zone_id))
+    error_message = "With key_vault_id and Sandbox Service enabled, set sandbox_vault_private_dns_zone_id to the linked Key Vault private DNS zone ID."
+  }
+}
+
+variable "sandbox_service_drain" {
+  description = "Drain workers and uninstall the Sandbox Service while retaining its infrastructure and checkpoint storage. Keep create_sandbox_service enabled during this step."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.sandbox_service_drain || var.create_sandbox_service
+    error_message = "Drain while create_sandbox_service is true. Clear both flags only after the drain and installer cleanup."
+  }
 }

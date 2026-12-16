@@ -17,7 +17,7 @@ provider "azurerm" {
 # module creates the Sandbox Service installer Job there with this provider.
 # Its API server accepts Entra ID tokens for the AKS server application.
 # kubelogin renews the token from your Azure CLI sign-in, because an apply can
-# create the cluster and then wait up to 50 minutes for the installer Job.
+# create the cluster and then wait up to two hours for the installer Job.
 # Install kubelogin with `az aks install-cli` or `brew install Azure/kubelogin/kubelogin`.
 # For a service principal or managed identity runner, use `--login spn` or
 # `--login msi`, or `--login azd`/`--login workloadidentity` as appropriate.

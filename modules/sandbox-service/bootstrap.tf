@@ -11,7 +11,7 @@
 # access to each one; private keys never enter Terraform state.
 
 locals {
-  key_vault_name          = element(split("/", var.key_vault_id), length(split("/", var.key_vault_id)) - 1)
+  license_vault_name      = element(split("/", var.key_vault_id), length(split("/", var.key_vault_id)) - 1)
   license_key_secret_name = element(split("/", var.brainstore_license_key_secret_id), length(split("/", var.brainstore_license_key_secret_id)) - 1)
 
   tls_secret_names = {
@@ -31,6 +31,12 @@ locals {
   installer_kubernetes_account = "sandbox-installer"
   installer_mount              = "/opt/sandbox-installer"
 
+  # Helm can spend a full timeout on upgrade and another on atomic rollback.
+  # Leave time for scheduling, Azure grant propagation and provider polling.
+  helm_timeout_seconds = 2400
+  job_timeout_seconds  = 2 * local.helm_timeout_seconds + 2400
+  installer_mode       = var.drain ? "delete" : "apply"
+
   installer_config = {
     # The Job reaches the API server through the in-cluster Service. The CA is
     # public; the Job mounts no service account token.
@@ -42,9 +48,10 @@ locals {
     hostname                = local.hostname
     chart_url               = local.chart_url
     helm                    = { url = local.installer_versions.helm_url, sha256 = local.installer_versions.helm_sha256 }
-    helm_timeout_seconds    = 2400
+    helm_timeout_seconds    = local.helm_timeout_seconds
     helm_values             = local.helm_values
-    key_vault_name          = local.key_vault_name
+    pki_vault_name          = azurerm_key_vault.pki.name
+    license_vault_name      = local.license_vault_name
     tls_secrets             = local.tls_secret_names
     license_key_secret_name = local.license_key_secret_name
     external_dns = {
@@ -55,6 +62,7 @@ locals {
     }
   }
   installer_revision = substr(sha256(jsonencode({
+    mode   = local.installer_mode
     config = local.installer_config
     script = sha256(local.installer_source)
     image  = local.installer_versions.image
@@ -69,7 +77,7 @@ locals {
     for site in /usr/lib64/az/lib/python3*/site-packages /usr/lib/az/lib/python3*/site-packages; do
       if [ -d "$site" ] && PYTHONPATH="$site" python3 -c 'import cryptography, yaml' 2>/dev/null; then
         export PYTHONPATH="$site"
-        exec python3 ${local.installer_mount}/installer.py apply
+        exec python3 ${local.installer_mount}/installer.py ${local.installer_mode}
       fi
     done
     echo "No Python with cryptography and PyYAML in the installer image" >&2
@@ -86,7 +94,7 @@ resource "azapi_resource" "tls" {
   for_each  = local.tls_secret_names
   type      = "Microsoft.KeyVault/vaults/secrets@2023-07-01"
   name      = each.value
-  parent_id = var.key_vault_id
+  parent_id = azurerm_key_vault.pki.id
 
   body = {
     properties = { contentType = "text/plain", value = local.tls_placeholder }
@@ -148,9 +156,8 @@ resource "azurerm_role_assignment" "loop_runtime_client_tls" {
   principal_type       = "ServicePrincipal"
 }
 
-# The Terraform caller creates the installer namespace, service account and
-# Job. Azure subscription roles such as Owner give no Kubernetes access on a
-# cluster with Azure RBAC, so the module grants it.
+# Only grant the caller sandbox admin when explicitly requested. The
+# installer's own grant remains independent of caller access.
 resource "azurerm_role_assignment" "terraform_cluster_admin" {
   count                = var.grant_terraform_cluster_admin ? 1 : 0
   scope                = azurerm_kubernetes_cluster.sandbox.id
@@ -163,6 +170,7 @@ resource "azurerm_role_assignment" "terraform_cluster_admin" {
 resource "time_sleep" "cluster_rbac" {
   create_duration = "180s"
   triggers = {
+    operators = jsonencode(sort([for role in azurerm_role_assignment.operators : role.id]))
     cluster   = azurerm_kubernetes_cluster.sandbox.id
     terraform = try(azurerm_role_assignment.terraform_cluster_admin[0].id, "")
   }
@@ -174,6 +182,23 @@ resource "terraform_data" "cluster" {
   triggers_replace = azurerm_kubernetes_cluster.sandbox.id
 }
 
+# A caller may already use a default Kubernetes provider for the application
+# cluster. Verify its trust root before writing anything to that endpoint.
+data "kubernetes_config_map_v1" "cluster_ca" {
+  metadata {
+    name      = "kube-root-ca.crt"
+    namespace = "default"
+  }
+  depends_on = [time_sleep.cluster_rbac]
+
+  lifecycle {
+    postcondition {
+      condition     = trimspace(self.data["ca.crt"]) == trimspace(local.installer_config.kubernetes.ca)
+      error_message = "The Kubernetes provider must target the sandbox AKS cluster. Check the provider mapping and sandbox_service_kubernetes output."
+    }
+  }
+}
+
 resource "kubernetes_namespace_v1" "installer" {
   metadata {
     name   = local.installer_namespace
@@ -182,7 +207,7 @@ resource "kubernetes_namespace_v1" "installer" {
   lifecycle {
     replace_triggered_by = [terraform_data.cluster]
   }
-  depends_on = [time_sleep.cluster_rbac]
+  depends_on = [data.kubernetes_config_map_v1.cluster_ca]
 }
 
 resource "kubernetes_service_account_v1" "installer" {
@@ -223,7 +248,7 @@ resource "kubernetes_job_v1" "install" {
   }
   spec {
     backoff_limit           = 0
-    active_deadline_seconds = 3000
+    active_deadline_seconds = local.job_timeout_seconds
     template {
       metadata {
         labels = {
@@ -280,8 +305,8 @@ resource "kubernetes_job_v1" "install" {
   }
   wait_for_completion = true
   timeouts {
-    create = "60m"
-    update = "60m"
+    create = "${local.job_timeout_seconds + 600}s"
+    update = "${local.job_timeout_seconds + 600}s"
   }
   lifecycle {
     replace_triggered_by = [terraform_data.installer_run, terraform_data.cluster]
@@ -295,7 +320,8 @@ resource "kubernetes_job_v1" "install" {
     azurerm_role_assignment.kubelet_checkpoints,
     azurerm_federated_identity_credential.installer,
     azurerm_federated_identity_credential.dns,
-    azurerm_private_dns_zone_virtual_network_link.sandbox,
+    azapi_resource.sandbox_dns_link,
+    azurerm_private_endpoint.pki,
     azurerm_private_endpoint.checkpoints,
     azurerm_kubernetes_cluster_node_pool.workers,
   ]

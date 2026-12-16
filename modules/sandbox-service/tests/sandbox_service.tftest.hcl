@@ -1,4 +1,9 @@
 mock_provider "azurerm" {
+  mock_resource "azurerm_key_vault" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-pki"
+    }
+  }
   mock_data "azurerm_client_config" {
     defaults = {
       tenant_id       = "00000000-0000-0000-0000-000000000001"
@@ -81,7 +86,11 @@ mock_provider "azapi" {
 }
 mock_provider "random" {}
 mock_provider "time" {}
-mock_provider "kubernetes" {}
+mock_provider "kubernetes" {
+  mock_data "kubernetes_config_map_v1" {
+    defaults = { data = { "ca.crt" = "CA-PEM" } }
+  }
+}
 
 mock_provider "http" {
   mock_data "http" {
@@ -113,6 +122,7 @@ variables {
   data_plane_subnet_cidrs          = ["10.175.0.0/21"]
   private_endpoint_subnet_id       = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo-main/subnets/pe"
   private_endpoint_subnet_cidr     = "10.175.8.0/26"
+  vault_private_dns_zone_id        = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
   blob_private_dns_zone_id         = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net"
   loop_egress_gateway_ip           = "10.175.7.250"
   key_vault_id                     = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv"
@@ -160,8 +170,8 @@ run "defaults" {
     error_message = "The Job mounts the installer source."
   }
   assert {
-    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 1 && azurerm_role_assignment.terraform_cluster_admin[0].principal_id == "00000000-0000-0000-0000-0000000000ee"
-    error_message = "The Terraform caller gets Kubernetes access to create the installer Job."
+    condition     = length(azurerm_role_assignment.terraform_cluster_admin) == 0
+    error_message = "Caller cluster admin must be opt-in."
   }
   assert {
     condition     = output.kubernetes.host == "https://demo-dp-sandbox-abc.hcp.eastus2.azmk8s.io:443"
@@ -201,8 +211,23 @@ run "defaults" {
     error_message = "Images come from the release metadata."
   }
   assert {
-    condition     = local.installer_config.key_vault_name == "demo-kv" && local.installer_config.license_key_secret_name == "brainstore-license-key"
+    condition     = local.installer_config.license_vault_name == "demo-kv" && local.installer_config.license_key_secret_name == "brainstore-license-key"
     error_message = "Installer config derives Key Vault and license names."
+  }
+  assert {
+    condition = (
+      local.installer_config.pki_vault_name != local.installer_config.license_vault_name &&
+      output.pki_vault_name == local.installer_config.pki_vault_name &&
+      !azurerm_key_vault.pki.public_network_access_enabled &&
+      azurerm_private_endpoint.pki.private_service_connection[0].private_connection_resource_id == azurerm_key_vault.pki.id &&
+      alltrue([for slot in azapi_resource.tls : slot.parent_id == azurerm_key_vault.pki.id && slot.parent_id != var.key_vault_id]) &&
+      azurerm_role_assignment.installer_license.scope == var.brainstore_license_key_secret_id
+    )
+    error_message = "Keep TLS material in the private PKI vault and license access on the application secret."
+  }
+  assert {
+    condition     = kubernetes_job_v1.install.spec[0].active_deadline_seconds > 2 * local.installer_config.helm_timeout_seconds
+    error_message = "The installer needs time for both the Helm upgrade and rollback."
   }
   assert {
     condition     = length(azurerm_role_assignment.loop_runtime_client_tls) == 3 && !contains(keys(azurerm_role_assignment.loop_runtime_client_tls), "server")
@@ -255,8 +280,9 @@ run "rejects_worker_sizes_without_local_nvme" {
 run "authorized_api_ranges_and_operators" {
   command = plan
   variables {
-    api_authorized_ip_ranges = ["192.0.2.10/32"]
-    operator_principal_ids   = ["00000000-0000-0000-0000-0000000000ee", "00000000-0000-0000-0000-0000000000ff"]
+    api_authorized_ip_ranges      = ["192.0.2.10/32"]
+    grant_terraform_cluster_admin = true
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000EE", "00000000-0000-0000-0000-0000000000ff", "00000000-0000-0000-0000-0000000000FF"]
   }
   assert {
     condition     = azurerm_kubernetes_cluster.sandbox.api_server_access_profile[0].authorized_ip_ranges == toset(["192.0.2.10/32"])
@@ -287,4 +313,28 @@ run "rejects_pod_cidr_too_small_for_workers" {
     worker_max_count = 400
   }
   expect_failures = [azurerm_kubernetes_cluster_node_pool.workers]
+}
+
+run "reject_wrong_installer_cluster" {
+  command = plan
+  override_data {
+    target = data.kubernetes_config_map_v1.cluster_ca
+    values = { data = { "ca.crt" = "APPLICATION-CLUSTER" } }
+  }
+  expect_failures = [data.kubernetes_config_map_v1.cluster_ca]
+}
+
+run "drain_retains_checkpoints" {
+  command = apply
+  variables {
+    drain = true
+  }
+  assert {
+    condition = (
+      strcontains(kubernetes_job_v1.install.spec[0].template[0].spec[0].container[0].command[2], "installer.py delete") &&
+      length(azurerm_management_lock.checkpoints) == 1 &&
+      output.checkpoint_store == run.defaults.checkpoint_store
+    )
+    error_message = "Run the drain and uninstall path without deleting checkpoint storage or its lock."
+  }
 }

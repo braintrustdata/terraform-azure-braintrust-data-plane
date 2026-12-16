@@ -268,7 +268,30 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(commands, [])
 
 
+class LicenseTest(unittest.TestCase):
+    def test_no_license_fallback_to_pki(self):
+        config = {"license_vault_name": "app", "pki_vault_name": "pki", "license_key_secret_name": "license"}
+        vaults = {"app": FakeSecrets(), "pki": FakeSecrets({"license": "wrong-vault"})}
+        with mock.patch.object(installer, "Secrets", side_effect=vaults.__getitem__):
+            with self.assertRaisesRegex(RuntimeError, "license secret has no value"):
+                installer.read_license(config)
+            vaults["app"].write("license", "valid")
+            self.assertEqual(installer.read_license(config), "valid")
+
+
 class ClusterAccessTest(unittest.TestCase):
+    def test_helm_can_renew_during_rollback(self):
+        with mock.patch.object(installer, "az", side_effect=[
+            {"accessToken": "initial", "expires_on": 2000000000},
+            {"accessToken": "renewed", "expires_on": 2000003600},
+        ]):
+            first = installer.helm_credential()
+            second = installer.helm_credential()
+        self.assertEqual(first["status"]["token"], "initial")
+        self.assertEqual(second["status"]["token"], "renewed")
+        expiry = installer.datetime.datetime.fromisoformat(first["status"]["expirationTimestamp"])
+        self.assertEqual(expiry.timestamp(), 2000000000 - 300)
+
     def test_uses_the_configured_server_and_ca(self):
         with __import__("tempfile").TemporaryDirectory() as path:
             server, ca_file = installer.cluster_access(

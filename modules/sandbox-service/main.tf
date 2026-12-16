@@ -185,6 +185,10 @@ resource "azurerm_kubernetes_cluster" "sandbox" {
   # Node images change only through worker pool replacement (kubernetes_version).
   node_os_upgrade_channel = "None"
 
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   oidc_issuer_enabled       = true
   workload_identity_enabled = true
 
@@ -305,10 +309,18 @@ resource "azurerm_private_dns_zone" "sandbox" {
   tags                = local.common_tags
 }
 
-resource "azurerm_private_dns_zone_virtual_network_link" "sandbox" {
-  name                  = "${local.cluster_name}-link"
-  resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.sandbox.name
-  virtual_network_id    = var.vnet_id
-  tags                  = local.common_tags
+# AzureRM 4 and 5 have incompatible VNet link schemas. Use the same ARM
+# contract on both so even callers with sandboxing disabled can initialize.
+resource "azapi_resource" "sandbox_dns_link" {
+  type      = "Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01"
+  name      = "${local.cluster_name}-link"
+  parent_id = azurerm_private_dns_zone.sandbox.id
+  location  = "global"
+  tags      = local.common_tags
+  body = {
+    properties = {
+      registrationEnabled = false
+      virtualNetwork      = { id = var.vnet_id }
+    }
+  }
 }

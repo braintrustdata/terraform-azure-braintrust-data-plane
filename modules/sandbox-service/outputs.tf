@@ -88,3 +88,8 @@ output "installer_execution_token" {
   description = "Installer Job name suffix, stable until the installer configuration changes or the run is replaced."
   value       = local.execution_token
 }
+
+output "pki_vault_name" {
+  description = "Dedicated sandbox TLS vault for the Loop Runtime CSI mount."
+  value       = azurerm_key_vault.pki.name
+}

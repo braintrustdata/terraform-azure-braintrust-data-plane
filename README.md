@@ -35,6 +35,8 @@ cp -r terraform-azure-braintrust-data-plane/examples/default <path-in-your-git-r
   * Pass it into terraform as a flag terraform apply -var 'brainstore_license_key=your-key'
   * Add it to an uncommitted terraform.tfvars or .auto.tfvars file.
 * Set `enable_front_door` in `main.tf` to false. Front Door will be enabled later below.
+* The Terraform caller needs key and secret access to the application Key Vault before the first apply. Subscription Owner alone does not grant data access. Supply access separately or explicitly set `grant_terraform_key_vault_administrator = true` to grant the caller Key Vault Administrator on a module-created application vault. Leave it off for existing grants or a caller-provided vault.
+* For Loop, follow the [Sandbox Service setup](modules/sandbox-service/README.md) before applying. The sandbox cluster and private TLS vault are optional. Deployments without Loop need no Kubernetes provider configuration.
 
 ### 3. Initialize and apply to create the base infrastructure
 
@@ -44,8 +46,6 @@ terraform apply
 ```
 
 Deployment takes approximately **15-20 minutes**.
-
-The Key Vault uses Azure RBAC, so Owner or Contributor on the subscription does not let Terraform create its secrets and keys. The module grants the identity running Terraform `Key Vault Administrator` on the vault it creates, then waits two minutes for the grant to apply. Set `grant_terraform_key_vault_administrator = false` if another tool grants it. If you already granted that role on the vault by hand, import the assignment or set the variable to false; Azure rejects a duplicate assignment.
 
 ### 3.1. Restart PostgreSQL (first deploy only)
 

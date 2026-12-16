@@ -31,8 +31,8 @@ variable "custom_tags" {
 }
 
 variable "grant_terraform_key_vault_administrator" {
+  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
   type        = bool
-  description = "Grant the identity running Terraform Key Vault Administrator on the vault, which it needs to create secrets and keys there."
-  default     = true
+  default     = false
   nullable    = false
 }

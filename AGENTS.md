@@ -26,7 +26,7 @@ This is a Terraform module that provisions Azure infrastructure for the Braintru
 - **`deployment_name`** prefixes all resource names and must be unique per deployment.
 - **Single storage account with three containers:** `brainstore` (index, WAL, locks), `responses` (response cache, shared with API layer), `code-bundles`. The `responses` container is shared between the API and Brainstore - the Helm chart isolates Brainstore data under a `/brainstore-cache` subpath.
 - **Workload Identity** uses AKS OIDC + federated credentials. Both the `braintrust-api` and `brainstore` Kubernetes service accounts have federated credentials registered against a single managed identity with `Storage Blob Data Contributor` on the storage account.
-- **Sandbox Service** (`create_sandbox_service`) runs its installer as a Kubernetes Job on the sandbox cluster, created through the aliased `kubernetes.sandbox_service` provider. Callers must pass that provider even when the service is off; the `validate` task stubs it. Never point it at the main cluster.
+- **Sandbox Service** (`create_sandbox_service`) runs its installer as a Kubernetes Job on the sandbox cluster, created through the aliased `kubernetes.sandbox_service` provider. Only enabled callers map that alias to the module’s default Kubernetes provider. The installer checks the cluster CA before creating its namespace. Sandbox PKI uses a separate private vault. Never point it at the main cluster.
 - **Azure Front Door** is optional and requires a two-phase deployment: first apply creates infra, second apply (after Helm) enables Front Door. The Private Link Service connection requires manual portal approval.
 
 ## Critical Safety Constraints

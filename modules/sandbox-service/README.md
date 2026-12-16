@@ -7,11 +7,27 @@ and of the GKE isolated workers.
 
 ## Enable it
 
-In the root module:
+Use a chart that supports `loopRuntime.sandbox.azureKeyVaultTls.keyVaultName`.
+The application vault and the private sandbox vault have different names.
+Keep `azure.keyVaultName` pointing to the application vault. A chart that
+ignores the sandbox setting cannot mount the client certificate.
+
+In your `module "braintrust"` block:
 
 ```hcl
 create_sandbox_service      = true
-sandbox_service_version_tag = "v2.26.0" # same release as the Loop Runtime image
+sandbox_service_version_tag = "v2.27.0" # match the Loop Runtime release
+# Only if the caller needs this grant on the sandbox cluster:
+# sandbox_service_grant_terraform_cluster_admin = true
+```
+
+Configure the sandbox provider and caller access below before applying.
+The default example re-exports the overlay. For another Terraform root, add:
+
+```hcl
+output "loop_runtime_helm_values" {
+  value = module.braintrust.loop_runtime_helm_values
+}
 ```
 
 `terraform apply` creates the cluster, installs the Sandbox Service chart, and
@@ -26,15 +42,16 @@ helm upgrade braintrust oci://public.ecr.aws/braintrust/helm/braintrust \
 
 The output sets the Loop Runtime workload identity, the sandbox endpoint and
 image, the Key Vault secrets that hold the sandbox client certificate, and the
-internal load balancer address of Loop's Git forward proxy.
+internal load balancer address of Loop's Git forward proxy. Use namespace
+`braintrust` and service account `braintrust-loop-runtime` for the managed
+federated identity. Set the runtime image tag to match the selected release.
 
 ## Kubernetes provider
 
-The installer is a Kubernetes Job on the sandbox cluster. The root module
-creates it with the `kubernetes.sandbox_service` provider. Every caller passes
-that provider, even without the Sandbox Service; it is unused unless
-`create_sandbox_service` is true. Configure it from the
-`sandbox_service_kubernetes` output:
+Skip this configuration when Loop is off. For Loop, map the caller's sandbox
+alias to the module's Kubernetes provider. Use the sandbox API and CA from
+`sandbox_service_kubernetes`. Before creating the installer namespace the
+module reads `default/kube-root-ca.crt` and checks it against the AKS CA.
 
 ```hcl
 provider "kubernetes" {
@@ -51,8 +68,8 @@ provider "kubernetes" {
 module "braintrust" {
   # ...
   providers = {
-    azurerm                    = azurerm
-    kubernetes.sandbox_service = kubernetes.sandbox_service
+    azurerm    = azurerm
+    kubernetes = kubernetes.sandbox_service
   }
 }
 ```
@@ -61,18 +78,43 @@ Do not pass a provider for the main cluster: the Job must run on the sandbox
 cluster.
 
 The cluster API server accepts Entra ID tokens only. `kubelogin` renews the
-token, because an apply can create the cluster and then wait up to 50 minutes
+token, because an apply can create the cluster and then wait up to two hours
 for the installer Job; a fixed token can expire and fail the apply with
 `401 Unauthorized`. With `--login azurecli`, Terraform and `kubelogin` must use
 the same Azure CLI sign-in. For a service principal or managed identity runner,
 use the matching `kubelogin` login mode (`spn`, `msi` or `workloadidentity`).
 
-The module grants the identity that runs Terraform
-`Azure Kubernetes Service RBAC Cluster Admin` on the sandbox cluster, and waits
-three minutes for the grant to reach the API server. Azure subscription roles
-such as Owner give no Kubernetes access on a cluster with Azure RBAC. Set
-`sandbox_service_grant_terraform_cluster_admin = false` if another tool grants
-it before the apply.
+Both caller admin grants default to off. Give the Terraform caller permission
+to read the CA and manage the installer namespace, service account, ConfigMap
+and Job. Alternatively, set `sandbox_service_grant_terraform_cluster_admin = true`
+to grant it AKS RBAC Cluster Admin on the sandbox cluster. The installer
+identity has a separate sandbox cluster admin assignment for chart RBAC.
+The caller also needs [application vault access](../../README.md) to create
+the deployment secrets and checkpoint encryption key.
+
+## Vault isolation
+
+The module creates a private, RBAC-enabled vault for the CA seed, server and
+client bundles. It shares the VNet's Key Vault private DNS zone. When supplying
+`key_vault_id`, also pass `sandbox_vault_private_dns_zone_id` for the linked
+`privatelink.vaultcore.azure.net` zone. Allow one additional private endpoint
+and DNS resolution from both clusters.
+
+The installer manages six named TLS secrets and can read the license in the
+application vault. Loop Runtime reads only the three client TLS secrets from
+the PKI vault. The application workload receives no grant on this vault.
+Check inherited grants before relying on that boundary. Terraform creates
+the empty secret slots over ARM without a PKI vault data role.
+
+### Upgrading an earlier preview
+
+Stop new sessions and drain workers with the original installer first. Preserve any caller grants still
+needed by setting their flags explicitly. Review the plan for the DNS link
+(now managed through AzAPI), new vault and replacement of the old TLS secret
+slots. An existing DNS link needs a state handoff to the new resource before
+apply to avoid duplicate ownership. A fresh vault generates new trust roots.
+Coordinate the worker and client rollout, remove superseded trust material
+and verify mTLS before resuming traffic. There is no automatic PKI migration.
 
 ## Prerequisites
 
@@ -87,8 +129,9 @@ it before the apply.
   and local NVMe disks, so `sandbox_worker_vm_size` accepts only Ddsv6, Dldsv6,
   Edsv6, and Lsv3 sizes. The default is `Standard_D16ds_v6`.
 - When you bring your own VNet, set `sandbox_service_existing_vnet_cidrs`,
-  `sandbox_service_nodes_subnet_cidr`, and `sandbox_loop_runtime_principal_id`
-  if Terraform does not create the main AKS cluster.
+  `sandbox_service_nodes_subnet_cidr` and `sandbox_service_loop_egress_gateway_ip`.
+  For an external application cluster, provide both
+  `sandbox_loop_runtime_principal_id` and `sandbox_loop_runtime_client_id`.
 
 ## What it creates
 
@@ -98,7 +141,7 @@ it before the apply.
 | Worker subnet, application security groups, and one NSG that allows only the cluster, the data plane, and the internet | `network.tf` |
 | Private DNS zone for the sandbox endpoint, with external-dns on Workload Identity | `main.tf`, `identity.tf` |
 | Private, zone-redundant checkpoint storage account with a customer-managed key, lifecycle expiry, and a delete lock | `storage.tf` |
-| Sandbox TLS secrets in the data-plane Key Vault, the installer identity, and the installer Job | `bootstrap.tf` |
+| Dedicated private sandbox TLS vault, installer identity and Job | `pki.tf`, `bootstrap.tf` |
 
 ## How the installer works
 
@@ -118,6 +161,10 @@ script:
    Braintrust release manifest.
 3. Runs `helm upgrade --install --wait --atomic`. A Helm post-renderer prepares
    the worker NVMe disks and configures external-dns for Azure Private DNS.
+
+The installer allows 40 minutes for Helm and a separate 40 minutes for
+atomic rollback. Helm renews its Entra credential during long operations.
+The Job deadline is two hours and the Terraform timeout is 130 minutes.
 
 The Job runs once. Terraform waits for it, and a failed Job fails the apply
 and blocks the `endpoint` and Key Vault secret outputs. The installer prints
@@ -141,9 +188,16 @@ endpoints for Key Vault.
 
 ## Removing the Sandbox Service
 
-Terraform no longer drains the workers on destroy. Before removing the
-service, make sure no sandboxes are active; the `delete` mode of
-`installer/installer.py` drains the workers and uninstalls the release.
+Stop accepting new Loop sessions. Leave `create_sandbox_service = true`,
+set `sandbox_service_drain = true` and apply. This reruns the installer in
+delete mode to drain workers and uninstall the worker chart. Wait for success
+before removing anything. A failed drain must be retried. The resulting Helm
+overlay disables Loop Runtime. Apply it on the application cluster.
+
+Leave both flags true to retain the infrastructure, checkpoints and keys.
+To resume, clear only the drain flag, apply and refresh the Helm overlay.
+A direct destroy bypasses the drain. Proceed below only for permanent removal
+after confirming that checkpoints are no longer needed.
 
 While `create_sandbox_service` is still true, destroy the installer namespace
 first. That removes its service account, ConfigMap, and Job. Once the service
@@ -154,7 +208,8 @@ terraform destroy -target='module.braintrust.module.sandbox_service[0].kubernete
 ```
 
 Use your module's address in place of `module.braintrust`. Then set
-`create_sandbox_service = false` and apply.
+both flags to false, inspect the deletion plan and apply. Keep the Kubernetes
+provider mapping until Terraform has removed all installer objects.
 
 ## Checkpoint storage
 

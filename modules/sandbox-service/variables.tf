@@ -132,7 +132,7 @@ variable "kubernetes_version" {
 
 variable "key_vault_id" {
   type        = string
-  description = "Key Vault holding the deployment license and the TLS bundles the installer generates."
+  description = "Application Key Vault holding the deployment license and checkpoint encryption key."
 }
 
 variable "brainstore_license_key_secret_id" {
@@ -196,8 +196,21 @@ variable "api_authorized_ip_ranges" {
 }
 
 variable "grant_terraform_cluster_admin" {
+  description = "Opt in to granting the Terraform caller sandbox AKS Cluster Admin. Otherwise supply the caller's Kubernetes permissions separately."
   type        = bool
-  description = "Grant the identity running Terraform Azure Kubernetes Service RBAC Cluster Admin on the sandbox cluster, which it needs to create the installer Job. Set false if another tool grants it; the grant must exist before the apply creates the Job."
-  default     = true
+  default     = false
   nullable    = false
+}
+
+variable "vault_private_dns_zone_id" {
+  type        = string
+  nullable    = false
+  description = "Existing Key Vault private DNS zone linked to the deployment VNet."
+}
+
+variable "drain" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Run the installer in delete mode without removing the cluster or checkpoint infrastructure."
 }

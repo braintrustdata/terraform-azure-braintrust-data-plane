@@ -16,8 +16,6 @@ terraform {
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = ">= 2.31, < 4.0"
-      # The Sandbox Service installer Job runs on the sandbox cluster, never on the main cluster.
-      configuration_aliases = [kubernetes.sandbox_service]
     }
     time = {
       source  = "hashicorp/time"

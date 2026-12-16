@@ -237,7 +237,8 @@ output "private_link_service_id" {
 output "sandbox_service" {
   description = "Sandbox Service details. Null unless create_sandbox_service is true."
   value = var.create_sandbox_service ? {
-    endpoint                     = module.sandbox_service[0].endpoint
+    endpoint                     = var.sandbox_service_drain ? null : module.sandbox_service[0].endpoint
+    pki_vault_name               = module.sandbox_service[0].pki_vault_name
     cluster_name                 = module.sandbox_service[0].cluster_name
     worker_node_pool_name        = module.sandbox_service[0].worker_node_pool_name
     checkpoint_store             = module.sandbox_service[0].checkpoint_store
@@ -257,7 +258,7 @@ output "loop_runtime_helm_values" {
   description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless create_sandbox_service is true."
   value = var.create_sandbox_service ? {
     loopRuntime = {
-      enabled = true
+      enabled = !var.sandbox_service_drain
       serviceAccount = {
         azureClientId = local.sandbox_loop_runtime_client_id
       }
@@ -270,6 +271,7 @@ output "loop_runtime_helm_values" {
           url          = module.sandbox_service[0].loop_egress_gateway_url
         }
         azureKeyVaultTls = {
+          keyVaultName         = module.sandbox_service[0].pki_vault_name
           clientCertSecretName = module.sandbox_service[0].client_tls_key_vault_secrets.client_cert
           clientKeySecretName  = module.sandbox_service[0].client_tls_key_vault_secrets.client_key
           serverCaSecretName   = module.sandbox_service[0].client_tls_key_vault_secrets.server_ca

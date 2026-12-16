@@ -246,12 +246,6 @@ module "sandbox_service" {
   source = "./modules/sandbox-service"
   count  = var.create_sandbox_service ? 1 : 0
 
-  # The installer Job runs on the sandbox cluster. Configure this provider from
-  # the sandbox_service_kubernetes output.
-  providers = {
-    kubernetes = kubernetes.sandbox_service
-  }
-
   deployment_name     = var.deployment_name
   version_tag         = var.sandbox_service_version_tag
   location            = var.location
@@ -267,6 +261,8 @@ module "sandbox_service" {
   private_endpoint_subnet_id   = local.private_endpoint_subnet_id
   private_endpoint_subnet_cidr = local.sandbox_private_endpoint_cidr
   blob_private_dns_zone_id     = module.storage.blob_private_dns_zone_id
+  vault_private_dns_zone_id    = var.key_vault_id == null ? module.kms[0].private_dns_zone_id : var.sandbox_vault_private_dns_zone_id
+  drain                        = var.sandbox_service_drain
   loop_egress_gateway_ip       = local.sandbox_loop_egress_gateway_ip
 
   worker_vm_size         = var.sandbox_worker_vm_size

@@ -7,12 +7,11 @@ modules/sandbox-service).
 
 Usage: installer.py apply | delete | post-render
 Configuration: SANDBOX_INSTALLER_CONFIG (JSON, see bootstrap.tf).
-The delete mode drains the workers and uninstalls the release; Terraform does
-not run it. Run it from a Job like the installer's before removing the service
-if sandboxes may still be active.
+Terraform selects delete mode when sandbox_service_drain is set. This drains
+the workers and uninstalls the release before infrastructure removal.
 
-Private keys stay in Key Vault and the cluster. The script output contains only
-the release name and a certificate revision.
+Private keys stay in Key Vault and the cluster. The internal credential command
+is invoked only by Helm and writes the ExecCredential to its stdout pipe.
 """
 import base64
 import datetime
@@ -81,7 +80,7 @@ DRAINING_ERROR = (
 
 
 def log(message):
-    print(message, flush=True)
+    print(message, file=sys.stderr, flush=True)
 
 
 def download(url, sha256, timeout=60):
@@ -442,6 +441,18 @@ def helm_binary(config, directory):
     return helm
 
 
+def helm_credential():
+    """Give client-go a renewable credential for upgrades and atomic rollbacks."""
+    token = Token()
+    value = token()
+    expiry = datetime.datetime.fromtimestamp(token.expires - 300, datetime.timezone.utc)
+    return {
+        "apiVersion": "client.authentication.k8s.io/v1",
+        "kind": "ExecCredential",
+        "status": {"token": value, "expirationTimestamp": expiry.isoformat()},
+    }
+
+
 def helm(binary, kubeconfig, *args):
     return subprocess.run([str(binary), *args], env={**os.environ, "KUBECONFIG": kubeconfig, "HOME": str(Path(kubeconfig).parent)},
                           capture_output=True, text=True, check=False)
@@ -537,12 +548,19 @@ def uninstall(config, kube, binary, kubeconfig):
     return {"release": RELEASE_NAME, "namespace": namespace, "uninstalled": True}
 
 
+def read_license(config):
+    license_key = Secrets(config["license_vault_name"]).read(config["license_key_secret_name"])
+    if license_key is None:
+        raise RuntimeError("Brainstore license secret has no value")
+    return license_key
+
+
 def run(mode, config, secrets=None, token_source=None):
     os.umask(0o077)
     if not re.fullmatch(r"[a-zA-Z0-9.-]+", config["hostname"]):
         raise RuntimeError("Invalid worker hostname")
     namespace = config["namespace"]
-    secrets = secrets or Secrets(config["key_vault_name"])
+    secrets = secrets or Secrets(config["pki_vault_name"])
     token_source = token_source or Token()
     with tempfile.TemporaryDirectory() as path:
         directory = Path(path)
@@ -554,7 +572,12 @@ def run(mode, config, secrets=None, token_source=None):
             return private_file(directory / "kubeconfig.json", json.dumps({
                 "apiVersion": "v1", "kind": "Config", "current-context": "sandbox",
                 "clusters": [{"name": "sandbox", "cluster": {"server": server, "certificate-authority": ca_file}}],
-                "users": [{"name": "installer", "user": {"token": token_source()}}],
+                "users": [{"name": "installer", "user": {"exec": {
+                    "apiVersion": "client.authentication.k8s.io/v1",
+                    "command": sys.executable,
+                    "args": [str(Path(__file__).resolve()), "credential"],
+                    "interactiveMode": "Never",
+                }}}],
                 "contexts": [{"name": "sandbox", "context": {"cluster": "sandbox", "user": "installer", "namespace": namespace}}],
             }))
 
@@ -574,10 +597,7 @@ def run(mode, config, secrets=None, token_source=None):
             "client.pem": client_bundle["cert"], "client.key": client_bundle["key"], "server-ca.pem": client_bundle["ca_cert"]})
         kube_upsert(kube, namespace, "sandbox-tls", {
             "cert.pem": server_bundle["cert"], "key.pem": server_bundle["key"], "ca_cert.pem": server_bundle["ca_cert"]})
-        license_key = secrets.read(config["license_key_secret_name"])
-        if license_key is None:
-            raise RuntimeError("Brainstore license secret has no value")
-        kube_upsert(kube, namespace, "sandbox-telemetry", {"license-key": license_key})
+        kube_upsert(kube, namespace, "sandbox-telemetry", {"license-key": read_license(config)})
         kube_upsert(kube, namespace, EXTERNAL_DNS_CONFIG_SECRET, {"azure.json": external_dns_config(config)})
 
         chart = directory / "sandbox-service.tgz"
@@ -605,6 +625,10 @@ def run(mode, config, secrets=None, token_source=None):
 
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "apply"
+    if mode == "credential":
+        # client-go consumes stdout. Never log the credential or save it to disk.
+        json.dump(helm_credential(), sys.stdout)
+        return 0
     config = json.loads(os.environ["SANDBOX_INSTALLER_CONFIG"])
     if mode == "post-render":
         import yaml

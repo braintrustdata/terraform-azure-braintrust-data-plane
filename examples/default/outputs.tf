@@ -67,3 +67,8 @@ output "azure_tenant_id" {
   description = "Azure tenant ID (use this for Kubernetes workload identity configuration)"
   value       = module.braintrust.azure_tenant_id
 }
+
+output "loop_runtime_helm_values" {
+  description = "Loop Runtime chart overlay for this deployment."
+  value       = module.braintrust.loop_runtime_helm_values
+}
