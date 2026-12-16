@@ -1,11 +1,16 @@
 locals {
-  cluster_name = "${var.deployment_name}-${var.cluster_name}"
+  cluster_name             = "${var.deployment_name}-${var.cluster_name}"
+  authentication_tenant_id = var.authentication == null ? null : lower(coalesce(var.authentication.tenant_id, data.azurerm_client_config.current[0].tenant_id))
   tags = merge(
     {
       BraintrustDeploymentName = var.deployment_name
     },
     var.custom_tags
   )
+}
+
+data "azurerm_client_config" "current" {
+  count = var.authentication == null ? 0 : 1
 }
 
 resource "azurerm_user_assigned_identity" "aks_identity" {
@@ -15,11 +20,11 @@ resource "azurerm_user_assigned_identity" "aks_identity" {
   tags                = local.tags
 }
 
+# Keep resource-group management on the control-plane identity. Application
+# secrets and storage use the separate workload identity below.
 resource "azurerm_role_assignment" "aks_identity" {
   for_each = toset([
     "Contributor",
-    "Azure Kubernetes Service RBAC Cluster Admin",
-    "Key Vault Secrets User"
   ])
   scope                = var.resource_group_id
   role_definition_name = each.value
@@ -36,6 +41,18 @@ resource "azurerm_kubernetes_cluster" "aks" {
     identity_ids = [
       azurerm_user_assigned_identity.aks_identity.id,
     ]
+  }
+
+  role_based_access_control_enabled = true
+  local_account_disabled            = var.authentication == null ? false : var.authentication.local_account_disabled
+
+  dynamic "azure_active_directory_role_based_access_control" {
+    for_each = var.authentication[*]
+    content {
+      tenant_id              = local.authentication_tenant_id
+      azure_rbac_enabled     = azure_active_directory_role_based_access_control.value.azure_rbac_enabled
+      admin_group_object_ids = sort(distinct([for id in azure_active_directory_role_based_access_control.value.admin_group_object_ids : lower(id)]))
+    }
   }
 
   sku_tier = "Standard"
@@ -67,6 +84,11 @@ resource "azurerm_kubernetes_cluster" "aks" {
   # private_dns_zone_id                 = azurerm_private_dns_zone.aks.id
   workload_identity_enabled = true
 
+  # Retain Terraform-managed node pools when using the AzureRM 5 schema.
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   storage_profile {
     blob_driver_enabled         = true
     disk_driver_enabled         = false
@@ -79,10 +101,21 @@ resource "azurerm_kubernetes_cluster" "aks" {
     labels_allowed      = "nodes=[*]"
   }
 
+  # Establish the control plane's management grant before provisioning AKS.
+  depends_on = [azurerm_role_assignment.aks_identity]
+
   lifecycle {
     ignore_changes = [
       default_node_pool[0].node_count
     ]
+
+    precondition {
+      condition = var.authentication == null ? true : (
+        !var.authentication.azure_rbac_enabled ||
+        local.authentication_tenant_id == lower(data.azurerm_client_config.current[0].tenant_id)
+      )
+      error_message = "Azure RBAC for Kubernetes authorization requires the authentication tenant to match the AKS subscription tenant."
+    }
   }
 }
 
@@ -92,6 +125,13 @@ resource "azurerm_kubernetes_cluster_extension" "container_storage" {
   name           = "acstor"
   cluster_id     = azurerm_kubernetes_cluster.aks.id
   extension_type = "microsoft.azurecontainerstoragev2"
+
+  # AKS rejects overlapping node-pool and extension operations. Finish both
+  # user pools before installing the extension; destroy it before the pools.
+  depends_on = [
+    azurerm_kubernetes_cluster_node_pool.brainstore,
+    azurerm_kubernetes_cluster_node_pool.services,
+  ]
 }
 
 resource "azurerm_kubernetes_cluster_node_pool" "brainstore" {

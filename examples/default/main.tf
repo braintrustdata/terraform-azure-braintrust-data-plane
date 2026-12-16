@@ -1,8 +1,6 @@
-# tflint-ignore-file: terraform_module_pinned_source
-
 module "braintrust" {
-  source = "github.com/braintrustdata/terraform-azure-braintrust-data-plane"
-  # Append '?ref=<version_tag>' to lock to a specific version of the module.
+  # Use the module from this checkout. When copying the example, pin the Git source as described in the README.
+  source = "../.."
 
   # Only required for the Sandbox Service. See provider.tf.
   providers = {
@@ -53,6 +51,14 @@ module "braintrust" {
   aks_services_pool_vm_size     = "Standard_D16s_v6" # 16 core, 64GB memory, no storage
   aks_services_pool_max_count   = 10
 
+
+  # Optional: managed Entra sign-in, Azure RBAC, and disabled local accounts.
+  # Use an existing customer administrator group object ID in the subscription tenant.
+  # Configure administrator access before using this setting on an existing cluster.
+  # See docs/aks-authentication.md for access prerequisites and migration guidance.
+  # aks_authentication = {
+  #   admin_group_object_ids = ["<customer-admin-group-object-id>"]
+  # }
 
   ### Ingress
   # This can only be enabled after the AKS cluster is created and the Helm chart is deployed. See the README for more details.

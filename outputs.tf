@@ -180,6 +180,11 @@ output "kube_config" {
   sensitive   = true
 }
 
+output "aks_cluster_id" {
+  value       = var.create_aks_cluster ? module.k8s[0].cluster_id : null
+  description = "AKS resource ID for separately managed Azure role assignments; null when the module does not create AKS."
+}
+
 output "aks_cluster_name" {
   value       = var.create_aks_cluster ? module.k8s[0].cluster_name : null
   description = "The AKS cluster name"
