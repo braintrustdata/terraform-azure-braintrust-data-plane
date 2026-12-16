@@ -30,6 +30,16 @@ The VNet and AKS cluster can be optionally disabled so you can bring your own ne
 cp -r terraform-azure-braintrust-data-plane/examples/default <path-in-your-git-repo>/braintrust-data-plane
 ```
 
+The example uses `source = "../.."` so running it in this checkout always tests
+the matching module. **When copying it out of the repository**, replace that
+line in `main.tf` with a Git source pinned to the same commit or release tag.
+Use `git -C terraform-azure-braintrust-data-plane rev-parse HEAD` to get the
+commit of a published checkout.
+
+```hcl
+source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data-plane.git?ref=<commit-or-tag>"
+```
+
 ### 2. Modify terraform files to match your environment and needs
 
 * `provider.tf` should be modified to use your Azure subscription and tenant.

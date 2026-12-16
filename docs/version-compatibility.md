@@ -7,9 +7,9 @@
 | Random | Existing module requirements unchanged | `3.9.1` |
 
 The root, child modules, and default example use consistent requirements. AzureRM
-5.15.0 is the selected previous minor release series for the module's planned
-2.0.0 release. The checked-in provider locks make CI/example selections explicit;
-consuming deployments retain their own root constraints and lockfiles.
+5.15.0 is the tested provider for the planned 2.0.0 module release. The repository
+lockfiles pin the providers for CI and the example. Consuming deployments use
+their own root constraints and lockfiles.
 
 ## Module release versioning
 
@@ -77,8 +77,9 @@ mise run validate
 mise run test
 ```
 
-The shared mocked test task is also introduced by AKS authentication PR #43. The
-baseline branch alone has no mocked cases until those AKS test suites land.
+Validation uses the checked-out module directly. If you copy the example into
+a separate repository, follow the [source pinning instructions](../README.md#how-to-use-this-module)
+so the provider constraints match the module revision.
 
 ## Upgrading an existing deployment from AzureRM 4.x
 
@@ -128,10 +129,9 @@ The 4.81.0 comparison create hit `ServerIsBusy` setting
 `azure.extensions`. Each recovery plan contained 63 unchanged instances and
 only the failed configuration; recovery succeeded. **The provider upgrade does
 not resolve PostgreSQL configuration lifecycle reliability.** Earlier 4.x tests
-also encountered busy responses resetting settings during teardown. Investigation
-of readiness and private-endpoint/configuration timing remains separate work;
-an observed overlap is not proof of causation. No sleeps, retry resources, or
-blanket serialization were added to this provider upgrade.
+also encountered busy responses resetting settings during teardown. [PR #46](https://github.com/braintrustdata/terraform-azure-braintrust-data-plane/pull/46)
+subsequently added a dependency on the endpoint security-group association.
+The original runs above predate that fix.
 
 These disposable East US 2 tests used local state, an existing fixture resource
 group/vault, module-managed VNet/PostgreSQL SameZone HA/Standard C0 Redis/Blob

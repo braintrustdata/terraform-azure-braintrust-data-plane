@@ -1,8 +1,6 @@
-# tflint-ignore-file: terraform_module_pinned_source
-
 module "braintrust" {
-  source = "github.com/braintrustdata/terraform-azure-braintrust-data-plane"
-  # Append '?ref=<version_tag>' to lock to a specific version of the module.
+  # Use the module from this checkout. When copying the example, pin the Git source as described in the README.
+  source = "../.."
 
   ### Examples below are set to production-sized defaults. Feel free to change them to your needs.
 
