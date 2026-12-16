@@ -277,8 +277,9 @@ Terraform. `terraform destroy`, or setting `create_sandbox_service = false`,
 removes the lock and then deletes the account and its checkpoints.
 
 Azure applies the lock to everything under the account, including the
-container, the lifecycle policy and role assignments scoped there. A change
-that replaces one of them fails with `ScopeLocked`. Apply
+container, the lifecycle policy, the private endpoint connection and role
+assignments scoped there. A change that replaces one of them fails with
+`ScopeLocked`. The lock does not stop deletion of individual blobs. Apply
 `sandbox_checkpoint_delete_lock = false` first, make the change, then restore
 the lock.
 
@@ -291,11 +292,22 @@ old one.
 
 To upgrade Kubernetes, set `sandbox_service_kubernetes_version`. Terraform
 upgrades the control plane and the system node, then replaces the worker pool
-the same way. Left unset, the cluster stays on the version AKS selected at
-creation. Setting it for the first time replaces the worker pool even when the
-version does not change. Do not upgrade the worker pool outside Terraform:
-`az aks upgrade` upgrades workers in place and stops the sandboxes on them.
+the same way. AKS does not skip minor versions, so move one minor version per
+apply. Setting the variable for the first time replaces the worker pool even
+when the version does not change.
+
+Left unset, the cluster starts on the AKS default version and Terraform never
+changes it. AKS can still change it: from June 2027, a cluster that is still on
+an unsupported version 60 days after that version's end of life is upgraded by
+the platform, control plane and node pools, regardless of the upgrade channel
+or maintenance windows. That upgrade reimages workers in place and stops the
+sandboxes on them, as `az aks upgrade` does. Advance the version through this
+variable before each version reaches end of life, and do not upgrade the worker
+pool outside Terraform.
 
 To move to a new Braintrust release, change `sandbox_service_version_tag`,
 apply, then apply the regenerated `loop_runtime_helm_values` overlay so the
-runtime follows the workers.
+runtime follows the workers. The overlay overrides the Helm chart's
+`loopRuntime.image.tag`, so a chart upgrade alone does not move Loop Runtime.
+Keep `sandbox_service_version_tag` on the same release as the chart's API and
+Brainstore images, and update it with each chart upgrade.

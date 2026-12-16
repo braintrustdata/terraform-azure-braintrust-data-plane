@@ -88,12 +88,15 @@ resource "azurerm_storage_management_policy" "checkpoints" {
   }
 }
 
-# Blocks deleting the checkpoints in the portal, CLI, or another deployment.
-# The lock is inherited by everything under the account, so it also blocks
-# control-plane deletes of the container, management policy and role
-# assignments there. depends_on makes Terraform remove the lock before the
-# account's dependents on destroy, so it does not stop terraform destroy.
-# Replacing one of them in place still needs checkpoint_delete_lock = false first.
+# Blocks deleting the checkpoint account in the portal, CLI, or another
+# deployment. The lock is inherited by everything under the account, so it also
+# blocks control-plane deletes of the container, management policy, private
+# endpoint connection and role assignments there. It does not block deleting
+# individual blobs, which is a data-plane operation.
+#
+# depends_on makes Terraform remove the lock before the account's dependents on
+# destroy, so it does not stop terraform destroy. Replacing one of them in place
+# still needs checkpoint_delete_lock = false first.
 resource "azurerm_management_lock" "checkpoints" {
   count      = var.checkpoint_delete_lock ? 1 : 0
   name       = "${local.cluster_name}-checkpoints"

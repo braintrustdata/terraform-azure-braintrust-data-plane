@@ -288,7 +288,7 @@ variable "create_sandbox_service" {
 }
 
 variable "sandbox_service_version_tag" {
-  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release."
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release, overriding the Helm chart default, so keep it on the release of the chart's other images."
   type        = string
   default     = null
 
@@ -299,7 +299,7 @@ variable "sandbox_service_version_tag" {
 }
 
 variable "sandbox_service_nodes_subnet_cidr" {
-  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet. It must hold sandbox_worker_max_count nodes."
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of the deployed address space for a managed VNet; required with existing_vnet. It must hold sandbox_worker_max_count nodes."
   type        = string
   default     = null
 }
@@ -338,7 +338,7 @@ variable "sandbox_service_pod_cidr" {
 }
 
 variable "sandbox_service_kubernetes_version" {
-  description = "Kubernetes version for the Sandbox Service cluster. Leave null to keep the version AKS selected at creation. Changing it upgrades the control plane and system node, then replaces the worker pool: the new pool starts first and the controller drains the old one."
+  description = "Kubernetes version for the Sandbox Service cluster. Null starts on the AKS default and leaves the version unmanaged. AKS upgrades unsupported versions in place, which stops sandboxes, so set this and advance it one minor version at a time before each version's end of life. Changing it upgrades the control plane and system node, then replaces the worker pool: the new pool starts first and the controller drains the old one."
   type        = string
   default     = null
 }

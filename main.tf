@@ -196,7 +196,7 @@ locals {
   #   sandbox nodes   10.175.12.0/22
   sandbox_nodes_subnet_cidr = try(coalesce(
     var.sandbox_service_nodes_subnet_cidr,
-    local.sandbox_managed_vnet ? cidrsubnet(var.vnet_address_space_cidr, 2, 3) : null,
+    local.sandbox_managed_vnet ? cidrsubnet(module.main_vnet[0].vnet_address_space, 2, 3) : null,
   ), null)
   sandbox_loop_egress_gateway_ip = try(coalesce(
     var.sandbox_service_loop_egress_gateway_ip,

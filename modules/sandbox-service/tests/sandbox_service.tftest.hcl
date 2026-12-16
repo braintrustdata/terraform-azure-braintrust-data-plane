@@ -394,6 +394,21 @@ run "defaults" {
   }
 }
 
+run "kubernetes_version_is_pinned" {
+  command = plan
+  variables {
+    kubernetes_version = "1.33"
+  }
+  assert {
+    condition = (
+      azurerm_kubernetes_cluster.sandbox.kubernetes_version == "1.33" &&
+      azurerm_kubernetes_cluster.sandbox.default_node_pool[0].orchestrator_version == "1.33" &&
+      azurerm_kubernetes_cluster_node_pool.workers.orchestrator_version == "1.33"
+    )
+    error_message = "The control plane, system node and worker pool must follow kubernetes_version."
+  }
+}
+
 run "unlocked_checkpoints" {
   command = plan
   variables {

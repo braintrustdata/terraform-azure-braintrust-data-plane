@@ -39,5 +39,5 @@ terraform -chdir=modules/k8s init -backend=false -input=false
 terraform -chdir=modules/k8s test
 
 echo "Testing the Sandbox Service installer"
-uv run --no-project --with cryptography --with pyyaml python -m unittest discover -s modules/sandbox-service/installer -p 'test_*.py'
+uv run --no-project --python 3.12 --with cryptography --with pyyaml python -m unittest discover -s modules/sandbox-service/installer -p 'test_*.py'
 """

@@ -39,6 +39,7 @@ override_module {
     vnet_id                    = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo"
     private_endpoint_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo/subnets/endpoint"
     services_subnet_cidr       = "10.175.0.0/21"
+    vnet_address_space         = "10.175.0.0/20"
   }
 }
 override_module {

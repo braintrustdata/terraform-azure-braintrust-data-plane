@@ -22,7 +22,7 @@ This is a Terraform module that provisions Azure infrastructure for the Braintru
 
 ### Key architecture concepts
 
-- **Pure infrastructure module.** This module creates VNet, AKS, PostgreSQL, Redis, Azure Storage, Key Vault, and optionally Azure Front Door. It does not manage application-level configuration (environment variables, image tags, etc.). All application config lives in the Helm chart deployed on top of this infrastructure.
+- **Pure infrastructure module.** This module creates VNet, AKS, PostgreSQL, Redis, Azure Storage, Key Vault, and optionally Azure Front Door. It does not manage application-level configuration (environment variables, image tags, etc.). All application config lives in the Helm chart deployed on top of this infrastructure. The one exception is the opt-in Sandbox Service: `sandbox_service_version_tag` selects the worker chart and images, and `loop_runtime_helm_values` passes the same release to the Helm chart as the Loop Runtime image tag.
 - **`deployment_name`** prefixes all resource names and must be unique per deployment.
 - **Single storage account with three containers:** `brainstore` (index, WAL, locks), `responses` (response cache, shared with API layer), `code-bundles`. The `responses` container is shared between the API and Brainstore - the Helm chart isolates Brainstore data under a `/brainstore-cache` subpath.
 - **Workload Identity** uses AKS OIDC + federated credentials. Both the `braintrust-api` and `brainstore` Kubernetes service accounts have federated credentials registered against a single managed identity with `Storage Blob Data Contributor` on the storage account.
