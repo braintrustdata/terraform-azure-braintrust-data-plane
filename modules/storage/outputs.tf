@@ -28,6 +28,14 @@ output "code_bundles_container_name" {
   value       = var.create_storage_container ? azurerm_storage_container.code_bundles[0].name : ""
 }
 
+output "loop_runtime_container_ids" {
+  description = "Managed containers for Loop's Brainstore and agent artifacts."
+  value = var.create_storage_container ? {
+    brainstore   = azurerm_storage_container.brainstore[0].id
+    code_bundles = azurerm_storage_container.code_bundles[0].id
+  } : {}
+}
+
 output "storage_identity_id" {
   description = "The ID of the user-assigned managed identity used by the storage account"
   value       = azurerm_user_assigned_identity.storage.id

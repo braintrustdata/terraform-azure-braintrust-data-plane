@@ -1,0 +1,136 @@
+mock_provider "azurerm" {
+  mock_resource "azurerm_user_assigned_identity" {
+    defaults = {
+      id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/mock"
+      principal_id = "00000000-0000-0000-0000-000000000001"
+      client_id    = "00000000-0000-0000-0000-000000000002"
+    }
+  }
+  mock_resource "azurerm_key_vault_key" {
+    defaults = { id = "https://demo-kv.vault.azure.net/keys/demo/00000000000000000000000000000001" }
+  }
+  mock_resource "azurerm_private_dns_zone" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.blob.core.windows.net" }
+  }
+  mock_resource "azurerm_storage_account" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/demostore"
+    }
+  }
+}
+mock_provider "random" {}
+mock_provider "kubernetes" {}
+mock_provider "http" {}
+mock_provider "azapi" {}
+mock_provider "time" {}
+
+variables {
+  location                    = "eastus2"
+  braintrust_org_name         = "demo"
+  brainstore_license_key      = "synthetic"
+  create_sandbox_service      = true
+  sandbox_service_version_tag = "v2.27.0"
+  create_aks_cluster          = true
+}
+
+override_module {
+  target = module.main_vnet[0]
+  outputs = {
+    vnet_id                    = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo"
+    private_endpoint_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo/subnets/endpoint"
+    services_subnet_cidr       = "10.175.0.0/21"
+  }
+}
+override_module {
+  target = module.kms[0]
+  outputs = {
+    key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv"
+  }
+}
+override_module {
+  target  = module.k8s[0]
+  outputs = { oidc_issuer_url = "https://oidc.example/" }
+}
+override_module {
+  target = module.sandbox_service[0]
+  outputs = {
+    blob_data_role_id            = "/subscriptions/00000000-0000-0000-0000-000000000002/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000003"
+    client_tls_key_vault_secrets = { client_cert = "cert", client_key = "key", server_ca = "ca" }
+  }
+}
+override_module {
+  target = module.database
+}
+override_module {
+  target = module.redis
+}
+
+override_resource {
+  target = module.storage.azurerm_storage_container.brainstore[0]
+  values = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/demostore/blobServices/default/containers/brainstore" }
+}
+override_resource {
+  target = module.storage.azurerm_storage_container.code_bundles[0]
+  values = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/demostore/blobServices/default/containers/code-bundles" }
+}
+
+run "managed_runtime" {
+  command = apply
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.loop_runtime_storage) == 2 &&
+      toset([for grant in azurerm_role_assignment.loop_runtime_storage : grant.scope]) == toset([
+        for name in ["brainstore", "code-bundles"] : "${module.storage.storage_account_id}/blobServices/default/containers/${name}"
+      ]) &&
+      alltrue([for grant in azurerm_role_assignment.loop_runtime_storage :
+        grant.principal_id == azurerm_user_assigned_identity.loop_runtime[0].principal_id &&
+        grant.role_definition_id == module.sandbox_service[0].blob_data_role_id
+      ])
+    )
+    error_message = "Grant Loop blob access only on brainstore and code-bundles."
+  }
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.loop_runtime[0].issuer == module.k8s[0].oidc_issuer_url &&
+      azurerm_federated_identity_credential.loop_runtime[0].subject == "system:serviceaccount:braintrust:braintrust-loop-runtime" &&
+      azurerm_federated_identity_credential.loop_runtime[0].user_assigned_identity_id == azurerm_user_assigned_identity.loop_runtime[0].id &&
+      output.sandbox_service.loop_runtime_principal_id == azurerm_user_assigned_identity.loop_runtime[0].principal_id
+    )
+    error_message = "Loop must federate to its own service account on the application cluster."
+  }
+}
+
+run "external_containers" {
+  command = apply
+  variables { create_storage_container = false }
+  assert {
+    condition     = length(azurerm_role_assignment.loop_runtime_storage) == 0 && output.sandbox_service.loop_runtime_principal_id != null
+    error_message = "Expose the principal for caller-managed containers without falling back to account access."
+  }
+}
+
+run "external_identity" {
+  command = apply
+  variables {
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  assert {
+    condition = (
+      length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
+      length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
+      output.sandbox_service.loop_runtime_principal_id == var.sandbox_loop_runtime_principal_id
+    )
+    error_message = "The caller controls federation and storage for an existing identity."
+  }
+}
+
+run "disabled" {
+  command = apply
+  variables { create_sandbox_service = false }
+  assert {
+    condition     = length(azurerm_role_assignment.loop_runtime_storage) == 0 && length(azurerm_user_assigned_identity.loop_runtime) == 0
+    error_message = "Loop must create no identity or storage grants when disabled."
+  }
+}

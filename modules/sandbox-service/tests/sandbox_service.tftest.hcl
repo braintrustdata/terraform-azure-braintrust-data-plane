@@ -130,6 +130,53 @@ variables {
   loop_runtime_principal_id        = "00000000-0000-0000-0000-0000000000aa"
 }
 
+# Distinct principals and role IDs catch swapped assignments.
+override_resource {
+  target = azurerm_user_assigned_identity.installer
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/installer"
+    principal_id = "00000000-0000-0000-0000-000000000011"
+  }
+}
+
+override_resource {
+  target = azurerm_user_assigned_identity.dns
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/dns"
+    principal_id = "00000000-0000-0000-0000-000000000012"
+  }
+}
+
+override_resource {
+  target = azurerm_user_assigned_identity.kubelet
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/kubelet"
+    principal_id = "00000000-0000-0000-0000-000000000013"
+  }
+}
+
+override_resource {
+  target = azurerm_user_assigned_identity.checkpoints_cmk
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.ManagedIdentity/userAssignedIdentities/checkpoints-cmk"
+    principal_id = "00000000-0000-0000-0000-000000000014"
+  }
+}
+
+override_resource {
+  target = azurerm_role_definition.installer_pki
+  values = {
+    role_definition_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000002/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000021"
+  }
+}
+
+override_resource {
+  target = azurerm_role_definition.blob_data
+  values = {
+    role_definition_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000002/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000022"
+  }
+}
+
 run "defaults" {
   command = apply
 
@@ -138,8 +185,69 @@ run "defaults" {
     error_message = "Azure requires NSG rule names to be unique across both directions."
   }
   assert {
-    condition     = azurerm_role_assignment.installer_pki.scope == azurerm_key_vault.pki.id && azurerm_role_assignment.installer_pki.role_definition_name == "Key Vault Secrets Officer"
-    error_message = "The installer creates the TLS secrets itself, so Terraform holds no secret it would later have to delete."
+    condition = (
+      azurerm_role_assignment.installer_pki.scope == azurerm_key_vault.pki.id &&
+      azurerm_role_assignment.installer_pki.principal_id == azurerm_user_assigned_identity.installer.principal_id &&
+      azurerm_role_assignment.installer_pki.role_definition_id == azurerm_role_definition.installer_pki.role_definition_resource_id &&
+      length(one(azurerm_role_definition.installer_pki.permissions).actions) == 0 &&
+      toset(one(azurerm_role_definition.installer_pki.permissions).data_actions) == toset([
+        "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+        "Microsoft.KeyVault/vaults/secrets/setSecret/action",
+      ])
+    )
+    error_message = "The installer can only get and set secrets in the sandbox PKI vault."
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.installer_license.principal_id == azurerm_user_assigned_identity.installer.principal_id &&
+      azurerm_role_assignment.installer_license.role_definition_name == "Key Vault Secrets User" &&
+      azurerm_role_assignment.installer_cluster.principal_id == azurerm_user_assigned_identity.installer.principal_id &&
+      azurerm_role_assignment.installer_cluster.scope == azurerm_kubernetes_cluster.sandbox.id &&
+      azurerm_role_assignment.installer_cluster.role_definition_name == "Azure Kubernetes Service RBAC Cluster Admin"
+    )
+    error_message = "The installer needs the application license and cluster RBAC on sandbox AKS."
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.kubelet_checkpoints.scope == azurerm_storage_container.checkpoints.id &&
+      azurerm_role_assignment.kubelet_checkpoints.principal_id == azurerm_user_assigned_identity.kubelet.principal_id &&
+      azurerm_role_assignment.kubelet_checkpoints.role_definition_id == output.blob_data_role_id &&
+      output.blob_data_role_id == azurerm_role_definition.blob_data.role_definition_resource_id &&
+      toset(one(azurerm_role_definition.blob_data.permissions).actions) == toset(["Microsoft.Storage/storageAccounts/blobServices/containers/read"]) &&
+      toset(one(azurerm_role_definition.blob_data.permissions).data_actions) == toset([
+        for verb in ["read", "write", "add/action", "delete"] : "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/${verb}"
+      ])
+    )
+    error_message = "Allow blob operations on checkpoints without container management."
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.checkpoints_cmk.scope == azurerm_key_vault_key.checkpoints.resource_versionless_id &&
+      azurerm_role_assignment.checkpoints_cmk.principal_id == azurerm_user_assigned_identity.checkpoints_cmk.principal_id &&
+      azurerm_role_assignment.checkpoints_cmk.role_definition_name == "Key Vault Crypto Service Encryption User" &&
+      azurerm_role_assignment.cluster_network.role_definition_name == "Network Contributor" &&
+      azurerm_role_assignment.cluster_network.scope == azurerm_subnet.nodes.id &&
+      azurerm_role_assignment.cluster_network.principal_id == azurerm_user_assigned_identity.cluster.principal_id &&
+      azurerm_role_assignment.cluster_kubelet_operator.role_definition_name == "Managed Identity Operator" &&
+      azurerm_role_assignment.cluster_kubelet_operator.scope == azurerm_user_assigned_identity.kubelet.id &&
+      azurerm_role_assignment.cluster_kubelet_operator.principal_id == azurerm_user_assigned_identity.cluster.principal_id
+    )
+    error_message = "Keep checkpoint encryption on its key and sandbox AKS grants on the node subnet and kubelet identity."
+  }
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.dns.subject == "system:serviceaccount:braintrust-sandbox:external-dns" &&
+      azurerm_federated_identity_credential.dns.issuer == azurerm_kubernetes_cluster.sandbox.oidc_issuer_url &&
+      azurerm_federated_identity_credential.dns.user_assigned_identity_id == azurerm_user_assigned_identity.dns.id &&
+      azurerm_role_assignment.dns_zone.role_definition_name == "Private DNS Zone Contributor" &&
+      azurerm_role_assignment.dns_zone.scope == azurerm_private_dns_zone.sandbox.id &&
+      azurerm_role_assignment.dns_zone.principal_id == azurerm_user_assigned_identity.dns.principal_id &&
+      azurerm_role_assignment.dns_zone_reader.principal_id == azurerm_user_assigned_identity.dns.principal_id &&
+      azurerm_role_assignment.dns_zone_reader.scope == var.resource_group_id &&
+      azurerm_role_assignment.dns_zone_reader.role_definition_id == azurerm_role_definition.dns_zone_reader.role_definition_resource_id &&
+      toset(one(azurerm_role_definition.dns_zone_reader.permissions).actions) == toset(["Microsoft.Network/privateDnsZones/read"])
+    )
+    error_message = "external-dns discovers zones in the resource group and manages only its own zone."
   }
   assert {
     condition     = kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["braintrust.io/workload"] == "sandbox-system" && kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["kubernetes.io/arch"] == "amd64"
@@ -154,7 +262,11 @@ run "defaults" {
     error_message = "The installer Job uses the installer identity through Workload Identity."
   }
   assert {
-    condition     = azurerm_federated_identity_credential.installer.subject == "system:serviceaccount:braintrust-sandbox-installer:sandbox-installer" && azurerm_federated_identity_credential.installer.issuer == azurerm_kubernetes_cluster.sandbox.oidc_issuer_url
+    condition = (
+      azurerm_federated_identity_credential.installer.subject == "system:serviceaccount:braintrust-sandbox-installer:sandbox-installer" &&
+      azurerm_federated_identity_credential.installer.issuer == azurerm_kubernetes_cluster.sandbox.oidc_issuer_url &&
+      azurerm_federated_identity_credential.installer.user_assigned_identity_id == azurerm_user_assigned_identity.installer.id
+    )
     error_message = "The installer identity trusts only the installer service account on the sandbox cluster."
   }
   assert {
@@ -230,7 +342,14 @@ run "defaults" {
     error_message = "The installer needs time for both the Helm upgrade and rollback."
   }
   assert {
-    condition     = length(azurerm_role_assignment.loop_runtime_client_tls) == 3 && !contains(keys(azurerm_role_assignment.loop_runtime_client_tls), "server")
+    condition = (
+      toset([for grant in azurerm_role_assignment.loop_runtime_client_tls : grant.scope]) == toset([
+        for suffix in ["client-cert", "client-key", "server-ca"] : "${azurerm_key_vault.pki.id}/secrets/demo-dp-sandbox-${suffix}"
+      ]) &&
+      alltrue([for grant in azurerm_role_assignment.loop_runtime_client_tls :
+        grant.principal_id == var.loop_runtime_principal_id && grant.role_definition_name == "Key Vault Secrets User"
+      ])
+    )
     error_message = "Loop Runtime reads only the three client TLS secrets."
   }
   assert {

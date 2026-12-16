@@ -215,7 +215,7 @@ variable "redis_version" {
 
 ## Storage
 variable "create_storage_container" {
-  description = "Create containers for the blobstorage. Defaults to true. Disable this if CI CD cannot reach the storage APIs."
+  description = "Create the application blob containers. Disable if CI cannot reach storage APIs. When managing containers separately with Loop enabled, grant Loop Runtime blob access to brainstore and code-bundles."
   type        = bool
   default     = true
 }
@@ -315,7 +315,7 @@ variable "sandbox_service_operator_principal_ids" {
 }
 
 variable "sandbox_loop_runtime_principal_id" {
-  description = "Object ID of an existing managed identity for Loop Runtime. Leave null to create a dedicated identity federated to the module's AKS cluster; required when create_aks_cluster is false."
+  description = "Object ID of an existing Loop Runtime identity. Supply its federation and blob permissions separately. Omit to create a dedicated identity on managed AKS. Required with Sandbox Service when create_aks_cluster is false."
   type        = string
   default     = null
 

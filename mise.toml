@@ -18,6 +18,8 @@ echo "Validating module"
 terraform init
 terraform validate
 
+terraform test -filter=tests/loop_runtime_identity.tftest.hcl
+
 echo "Testing Sandbox Service"
 terraform -chdir=modules/sandbox-service init -backend=false
 terraform -chdir=modules/sandbox-service test

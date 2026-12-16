@@ -122,13 +122,28 @@ resource "azurerm_role_assignment" "installer_cluster" {
   principal_type       = "ServicePrincipal"
 }
 
-# The PKI vault holds only the sandbox TLS secrets, so a vault-wide grant
-# covers exactly the secrets the installer creates and maintains.
+# The installer must create the first generation of secrets. Grant get/set
+# on the dedicated vault, without Secrets Officer's delete and purge rights.
+resource "azurerm_role_definition" "installer_pki" {
+  name              = "${local.cluster_name}-pki-installer-${local.role_suffix}"
+  scope             = var.resource_group_id
+  assignable_scopes = [var.resource_group_id]
+  description       = "Read and write sandbox TLS secrets by name."
+
+  permissions {
+    actions = []
+    data_actions = [
+      "Microsoft.KeyVault/vaults/secrets/getSecret/action",
+      "Microsoft.KeyVault/vaults/secrets/setSecret/action",
+    ]
+  }
+}
+
 resource "azurerm_role_assignment" "installer_pki" {
-  scope                = azurerm_key_vault.pki.id
-  role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = azurerm_user_assigned_identity.installer.principal_id
-  principal_type       = "ServicePrincipal"
+  scope              = azurerm_key_vault.pki.id
+  role_definition_id = azurerm_role_definition.installer_pki.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.installer.principal_id
+  principal_type     = "ServicePrincipal"
 }
 
 resource "azurerm_role_assignment" "installer_license" {

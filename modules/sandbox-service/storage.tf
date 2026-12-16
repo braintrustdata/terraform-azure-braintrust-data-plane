@@ -1,6 +1,6 @@
 # Dedicated private storage for filesystem checkpoints, like the AWS
-# deployment-owned checkpoint bucket. Only the worker nodes' identity can use
-# it; workers get no API or Brainstore storage permissions.
+# deployment-owned checkpoint bucket. The sandbox kubelet identity has
+# checkpoint access and receives no grants on the application account.
 resource "random_string" "storage_suffix" {
   length  = 10
   lower   = true

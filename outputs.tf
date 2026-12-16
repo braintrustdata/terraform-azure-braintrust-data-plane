@@ -177,6 +177,7 @@ output "key_vault_application_security_group_name" {
 output "kube_config" {
   value       = var.create_aks_cluster ? module.k8s[0].kube_config : null
   description = "The AKS cluster kubeconfig"
+  sensitive   = true
 }
 
 output "aks_cluster_name" {
@@ -246,6 +247,7 @@ output "sandbox_service" {
     loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
     loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
     loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
+    loop_runtime_principal_id    = local.sandbox_loop_runtime_principal_id
   } : null
 }
 
@@ -255,6 +257,7 @@ output "sandbox_service_kubernetes" {
 }
 
 output "loop_runtime_helm_values" {
+  depends_on  = [azurerm_federated_identity_credential.loop_runtime, azurerm_role_assignment.loop_runtime_storage]
   description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless create_sandbox_service is true."
   value = var.create_sandbox_service ? {
     loopRuntime = {

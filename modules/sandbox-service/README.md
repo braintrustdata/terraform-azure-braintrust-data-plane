@@ -103,6 +103,32 @@ identity has a separate sandbox cluster admin assignment for chart RBAC.
 The caller also needs [application vault access](../../README.md) to create
 the deployment secrets and checkpoint encryption key.
 
+## Runtime access
+
+These are the direct grants the module creates when Loop is enabled. Review
+inherited assignments too. In particular, resource-group-wide AKS admin or
+Key Vault secret access also reaches sandbox resources in that group.
+
+| Identity | Access and purpose |
+| --- | --- |
+| Loop Runtime on application AKS | Blob access to `brainstore` and `code-bundles` for state and artifacts. Reads the client certificate, client key and server CA from the PKI vault. |
+| Installer Job | Gets and sets secrets by name across the dedicated PKI vault. Reads the single Brainstore license secret in the application vault. AKS RBAC Cluster Admin on the sandbox cluster lets Helm install cluster roles and bindings. |
+| Sandbox kubelet | Blob access to `sandbox-filesystems` for checkpoints. All sandbox node pools share this identity. |
+| Checkpoint storage account | Key Vault Crypto Service Encryption User on the checkpoint encryption key. |
+| Sandbox AKS control plane | Network Contributor on the nodes subnet and Managed Identity Operator on the kubelet identity. |
+| external-dns | Lists private zones in the resource group and has Private DNS Zone Contributor on the sandbox zone. |
+
+The shared blob role reads container properties and allows reading, writing,
+appending and deleting blobs within each assigned container. It cannot
+delete containers. Loop receives no assignment on `responses` or the storage
+account itself. Keep the PKI vault dedicated to sandbox TLS because the
+installer can read and overwrite any secret there.
+
+If you supply a Loop identity, configure its federation and blob access.
+If `create_storage_container = false`, grant blob access on both application
+containers to `sandbox_service.loop_runtime_principal_id` when you create them.
+Verify access before deploying the Helm release.
+
 ## Vault isolation
 
 The module creates a private, RBAC-enabled vault for the CA seed, server and
@@ -111,13 +137,10 @@ client bundles. It shares the VNet's Key Vault private DNS zone. When supplying
 `privatelink.vaultcore.azure.net` zone. Allow one additional private endpoint
 and DNS resolution from both clusters.
 
-The installer creates and maintains six named TLS secrets in the PKI vault,
-with a secrets grant on that vault only, and can read the license in the
-application vault. Loop Runtime reads only the three client TLS secrets, and
-its grants are created after the installer has written them. The application
-workload receives no grant on this vault. Check inherited grants before
-relying on that boundary. Terraform manages no secrets in the PKI vault, so
-the Terraform caller needs no data role on it and has nothing to delete there.
+The installer maintains six named TLS secrets. Terraform waits for the Job
+before granting Loop access to its three secrets. The shared application
+workload gets no direct grant here. Terraform manages no secrets in the PKI
+vault, so its caller needs no data role there.
 
 ### Upgrading an earlier preview
 
@@ -131,6 +154,11 @@ secret. A fresh vault generates new trust roots. Coordinate the worker and
 client rollout, delete the superseded `<deployment>-sandbox-*` secrets from
 the application vault and verify mTLS before resuming traffic. There is no
 automatic PKI migration.
+
+Upgrading replaces the account-wide Loop grant, the kubelet checkpoint grant
+and the installer’s Secrets Officer grant. Allow for RBAC propagation. Verify
+artifact and checkpoint read/write, TLS renewal and denied access to unrelated
+containers before resuming traffic.
 
 ## Prerequisites
 

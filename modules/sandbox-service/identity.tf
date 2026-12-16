@@ -45,13 +45,37 @@ resource "azurerm_role_assignment" "dns_zone_reader" {
   principal_type     = "ServicePrincipal"
 }
 
-# Workers read and write filesystem checkpoints as the node identity; that is
-# the identity's only data access.
+# Custom role names must be unique across the tenant.
+locals {
+  role_suffix = substr(sha256(lower(var.resource_group_id)), 0, 10)
+}
+
+# Use the same object permissions on separate containers. The built-in
+# Storage Blob Data Contributor can also delete the container itself.
+resource "azurerm_role_definition" "blob_data" {
+  name              = "${local.cluster_name}-blob-data-${local.role_suffix}"
+  scope             = var.resource_group_id
+  assignable_scopes = [var.resource_group_id]
+  description       = "Read container properties and manage blobs for Loop."
+
+  permissions {
+    actions = ["Microsoft.Storage/storageAccounts/blobServices/containers/read"]
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+    ]
+  }
+}
+
+# All sandbox pools share the kubelet identity. Its only storage grant is
+# on the dedicated checkpoint container.
 resource "azurerm_role_assignment" "kubelet_checkpoints" {
-  scope                = azurerm_storage_container.checkpoints.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.kubelet.principal_id
-  principal_type       = "ServicePrincipal"
+  scope              = azurerm_storage_container.checkpoints.id
+  role_definition_id = azurerm_role_definition.blob_data.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.kubelet.principal_id
+  principal_type     = "ServicePrincipal"
 }
 
 # The Terraform caller's own grant is in bootstrap.tf; a second assignment of

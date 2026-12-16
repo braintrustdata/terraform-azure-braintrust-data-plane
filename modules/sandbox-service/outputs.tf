@@ -94,3 +94,8 @@ output "pki_vault_name" {
   description = "Dedicated sandbox TLS vault for the Loop Runtime CSI mount."
   value       = azurerm_key_vault.pki.name
 }
+
+output "blob_data_role_id" {
+  description = "Role definition for container-scoped Loop blob access."
+  value       = azurerm_role_definition.blob_data.role_definition_resource_id
+}

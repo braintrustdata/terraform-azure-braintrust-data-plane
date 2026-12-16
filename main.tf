@@ -201,9 +201,8 @@ locals {
     var.sandbox_service_loop_egress_gateway_ip,
     local.sandbox_services_subnet_cidr != null ? cidrhost(local.sandbox_services_subnet_cidr, -6) : null,
   ), null)
-  # A dedicated Loop Runtime identity, like the GCP module's Loop service
-  # account: main storage access plus the three client TLS secrets, and none of
-  # the other Key Vault secrets the shared Braintrust identity can read.
+  # Loop uses its own identity for Brainstore, code bundles and client TLS.
+  # Callers supplying an identity manage its federation and storage grants.
   create_loop_runtime_identity = var.create_sandbox_service && var.create_aks_cluster && var.sandbox_loop_runtime_principal_id == null
   sandbox_loop_runtime_principal_id = try(coalesce(
     var.sandbox_loop_runtime_principal_id,
@@ -235,11 +234,11 @@ resource "azurerm_federated_identity_credential" "loop_runtime" {
 }
 
 resource "azurerm_role_assignment" "loop_runtime_storage" {
-  count                = local.create_loop_runtime_identity ? 1 : 0
-  scope                = module.storage.storage_account_id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.loop_runtime[0].principal_id
-  principal_type       = "ServicePrincipal"
+  for_each           = local.create_loop_runtime_identity ? module.storage.loop_runtime_container_ids : {}
+  scope              = each.value
+  role_definition_id = module.sandbox_service[0].blob_data_role_id
+  principal_id       = azurerm_user_assigned_identity.loop_runtime[0].principal_id
+  principal_type     = "ServicePrincipal"
 }
 
 module "sandbox_service" {
