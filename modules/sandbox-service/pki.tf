@@ -1,6 +1,6 @@
 # No application identity is granted access to this vault. The installer
-# provisions its secrets via the private endpoint. The Terraform caller uses
-# ARM for the empty secret slots and needs no vault data role here.
+# creates and maintains its secrets via the private endpoint. Terraform manages
+# no secrets here, so the Terraform caller needs no vault data role.
 resource "random_id" "pki" {
   byte_length = 8
 }

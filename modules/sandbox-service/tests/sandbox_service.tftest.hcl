@@ -80,7 +80,7 @@ mock_provider "azurerm" {
 mock_provider "azapi" {
   mock_resource "azapi_resource" {
     defaults = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv/secrets/mock"
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/demo-dp.sandbox.internal/virtualNetworkLinks/mock"
     }
   }
 }
@@ -138,8 +138,8 @@ run "defaults" {
     error_message = "Azure requires NSG rule names to be unique across both directions."
   }
   assert {
-    condition     = alltrue([for secret in azapi_resource.tls : secret.type == "Microsoft.KeyVault/vaults/secrets@2023-07-01"])
-    error_message = "TLS secrets must be created through ARM, which never returns their values to Terraform state."
+    condition     = azurerm_role_assignment.installer_pki.scope == azurerm_key_vault.pki.id && azurerm_role_assignment.installer_pki.role_definition_name == "Key Vault Secrets Officer"
+    error_message = "The installer creates the TLS secrets itself, so Terraform holds no secret it would later have to delete."
   }
   assert {
     condition     = kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["braintrust.io/workload"] == "sandbox-system" && kubernetes_job_v1.install.spec[0].template[0].spec[0].node_selector["kubernetes.io/arch"] == "amd64"
@@ -220,7 +220,7 @@ run "defaults" {
       output.pki_vault_name == local.installer_config.pki_vault_name &&
       !azurerm_key_vault.pki.public_network_access_enabled &&
       azurerm_private_endpoint.pki.private_service_connection[0].private_connection_resource_id == azurerm_key_vault.pki.id &&
-      alltrue([for slot in azapi_resource.tls : slot.parent_id == azurerm_key_vault.pki.id && slot.parent_id != var.key_vault_id]) &&
+      alltrue([for grant in azurerm_role_assignment.loop_runtime_client_tls : startswith(grant.scope, "${azurerm_key_vault.pki.id}/secrets/") && !startswith(grant.scope, var.key_vault_id)]) &&
       azurerm_role_assignment.installer_license.scope == var.brainstore_license_key_secret_id
     )
     error_message = "Keep TLS material in the private PKI vault and license access on the application secret."
@@ -232,6 +232,13 @@ run "defaults" {
   assert {
     condition     = length(azurerm_role_assignment.loop_runtime_client_tls) == 3 && !contains(keys(azurerm_role_assignment.loop_runtime_client_tls), "server")
     error_message = "Loop Runtime reads only the three client TLS secrets."
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.loop_runtime_client_tls["client_key"].scope == "${azurerm_key_vault.pki.id}/secrets/demo-dp-sandbox-client-key" &&
+      output.client_tls_key_vault_secrets.client_key == "demo-dp-sandbox-client-key"
+    )
+    error_message = "Loop Runtime grants are scoped to the secrets the installer writes."
   }
   assert {
     condition     = length(azurerm_management_lock.checkpoints) == 1
@@ -311,6 +318,15 @@ run "rejects_pod_cidr_too_small_for_workers" {
   variables {
     pod_cidr         = "10.248.0.0/16"
     worker_max_count = 400
+  }
+  expect_failures = [azurerm_kubernetes_cluster_node_pool.workers]
+}
+
+run "rejects_nodes_subnet_too_small_for_workers" {
+  command = plan
+  variables {
+    nodes_subnet_cidr = "10.175.12.0/24"
+    worker_max_count  = 400
   }
   expect_failures = [azurerm_kubernetes_cluster_node_pool.workers]
 }

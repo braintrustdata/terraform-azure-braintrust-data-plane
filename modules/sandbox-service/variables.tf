@@ -43,7 +43,7 @@ variable "vnet_resource_group_name" {
 variable "nodes_subnet_cidr" {
   nullable    = false
   type        = string
-  description = "Dedicated CIDR for Sandbox Service nodes. Must be inside the VNet address space and unused."
+  description = "Dedicated CIDR for Sandbox Service nodes. Must be inside the VNet address space and unused, and hold worker_max_count plus the system node and upgrade surge."
 }
 
 variable "pod_cidr" {

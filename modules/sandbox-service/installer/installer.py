@@ -31,6 +31,7 @@ import urllib.request
 from pathlib import Path
 
 TLS_SECRET_FIELDS = ("cert", "key", "ca_cert")
+# Earlier module revisions seeded each secret with this value. Treat it as absent.
 PLACEHOLDER = "pending-installer"
 WORKER_STATEFULSET = "sandbox-service"
 RELEASE_NAME = "sandbox-service"

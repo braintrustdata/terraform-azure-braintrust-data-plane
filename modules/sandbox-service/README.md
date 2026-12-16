@@ -77,6 +77,17 @@ module "braintrust" {
 Do not pass a provider for the main cluster: the Job must run on the sandbox
 cluster.
 
+The module also uses the AzAPI provider for the sandbox private DNS link.
+AzAPI does not read your `azurerm` provider block. If that block sets the
+subscription, tenant or credentials, give AzAPI the same ones:
+
+```hcl
+provider "azapi" {
+  subscription_id = "<your-azure-subscription-id>"
+  tenant_id       = "<your-azure-tenant-id>"
+}
+```
+
 The cluster API server accepts Entra ID tokens only. `kubelogin` renews the
 token, because an apply can create the cluster and then wait up to two hours
 for the installer Job; a fixed token can expire and fail the apply with
@@ -100,21 +111,26 @@ client bundles. It shares the VNet's Key Vault private DNS zone. When supplying
 `privatelink.vaultcore.azure.net` zone. Allow one additional private endpoint
 and DNS resolution from both clusters.
 
-The installer manages six named TLS secrets and can read the license in the
-application vault. Loop Runtime reads only the three client TLS secrets from
-the PKI vault. The application workload receives no grant on this vault.
-Check inherited grants before relying on that boundary. Terraform creates
-the empty secret slots over ARM without a PKI vault data role.
+The installer creates and maintains six named TLS secrets in the PKI vault,
+with a secrets grant on that vault only, and can read the license in the
+application vault. Loop Runtime reads only the three client TLS secrets, and
+its grants are created after the installer has written them. The application
+workload receives no grant on this vault. Check inherited grants before
+relying on that boundary. Terraform manages no secrets in the PKI vault, so
+the Terraform caller needs no data role on it and has nothing to delete there.
 
 ### Upgrading an earlier preview
 
 Stop new sessions and drain workers with the original installer first. Preserve any caller grants still
 needed by setting their flags explicitly. Review the plan for the DNS link
-(now managed through AzAPI), new vault and replacement of the old TLS secret
-slots. An existing DNS link needs a state handoff to the new resource before
-apply to avoid duplicate ownership. A fresh vault generates new trust roots.
-Coordinate the worker and client rollout, remove superseded trust material
-and verify mTLS before resuming traffic. There is no automatic PKI migration.
+(now managed through AzAPI) and the new vault. An existing DNS link needs a
+state handoff to the new resource before apply to avoid duplicate ownership.
+Terraform releases the old TLS secrets in the application vault from state
+without deleting them, because the Key Vault management API cannot delete a
+secret. A fresh vault generates new trust roots. Coordinate the worker and
+client rollout, delete the superseded `<deployment>-sandbox-*` secrets from
+the application vault and verify mTLS before resuming traffic. There is no
+automatic PKI migration.
 
 ## Prerequisites
 
@@ -125,6 +141,9 @@ and verify mTLS before resuming traffic. There is no automatic PKI migration.
   `sandbox_service_api_authorized_ip_ranges`, include the runner's egress.
 - The subscription has the `Microsoft.ContainerService` resource provider
   registered.
+- The nodes subnet has an address for every worker. The managed default is the
+  last quarter of the VNet. For a small VNet, lower `sandbox_worker_max_count`
+  or set `sandbox_service_nodes_subnet_cidr`.
 - The worker size has quota in the region. Workers need nested virtualization
   and local NVMe disks, so `sandbox_worker_vm_size` accepts only Ddsv6, Dldsv6,
   Edsv6, and Lsv3 sizes. The default is `Standard_D16ds_v6`.
@@ -157,8 +176,9 @@ script:
 1. Creates or reuses the sandbox TLS root and server certificates in Key Vault,
    and writes the client certificate, key, and server CA as separate secrets
    that Loop Runtime mounts.
-2. Reads the chart and values for `sandbox_service_version_tag` from the
-   Braintrust release manifest.
+2. Downloads the chart that Terraform selected for
+   `sandbox_service_version_tag` from the Braintrust release manifest, and
+   verifies its digest.
 3. Runs `helm upgrade --install --wait --atomic`. A Helm post-renderer prepares
    the worker NVMe disks and configures external-dns for Azure Private DNS.
 
@@ -196,8 +216,9 @@ overlay disables Loop Runtime. Apply it on the application cluster.
 
 Leave both flags true to retain the infrastructure, checkpoints and keys.
 To resume, clear only the drain flag, apply and refresh the Helm overlay.
-A direct destroy bypasses the drain. Proceed below only for permanent removal
-after confirming that checkpoints are no longer needed.
+Drain only a service that has been installed. A direct destroy bypasses the
+drain. Proceed below only for permanent removal after confirming that
+checkpoints are no longer needed.
 
 While `create_sandbox_service` is still true, destroy the installer namespace
 first. That removes its service account, ConfigMap, and Job. Once the service
@@ -209,7 +230,8 @@ terraform destroy -target='module.braintrust.module.sandbox_service[0].kubernete
 
 Use your module's address in place of `module.braintrust`. Then set
 both flags to false, inspect the deletion plan and apply. Keep the Kubernetes
-provider mapping until Terraform has removed all installer objects.
+provider mapping until Terraform has removed all installer objects. The PKI
+vault is deleted with its secrets and stays recoverable for seven days.
 
 ## Checkpoint storage
 

@@ -6,9 +6,9 @@
 # and writes Key Vault and installs the chart through Azure RBAC, as the
 # Terraform caller would.
 #
-# TLS: the installer generates persistent CAs and mTLS bundles directly in Key
-# Vault. Terraform creates the secrets with a placeholder only so it can scope
-# access to each one; private keys never enter Terraform state.
+# TLS: the installer generates persistent CAs and mTLS bundles directly in the
+# PKI vault and owns those secrets. Terraform creates none of them, so private
+# keys never enter Terraform state and there is nothing for it to delete.
 
 locals {
   license_vault_name      = element(split("/", var.key_vault_id), length(split("/", var.key_vault_id)) - 1)
@@ -83,25 +83,16 @@ locals {
     echo "No Python with cryptography and PyYAML in the installer image" >&2
     exit 1
   EOT
-
-  tls_placeholder = "pending-installer"
 }
 
-# Created through ARM, which never returns secret values, so the keys the
-# installer writes here never enter Terraform state. The installer owns the
-# value after creation.
-resource "azapi_resource" "tls" {
-  for_each  = local.tls_secret_names
-  type      = "Microsoft.KeyVault/vaults/secrets@2023-07-01"
-  name      = each.value
-  parent_id = azurerm_key_vault.pki.id
-
-  body = {
-    properties = { contentType = "text/plain", value = local.tls_placeholder }
-  }
+# Earlier revisions created placeholder secrets through ARM. The Key Vault
+# management API cannot delete a secret, so release them from state instead.
+# They stay in their vault until it is deleted or they are removed by hand.
+removed {
+  from = azapi_resource.tls
 
   lifecycle {
-    ignore_changes = [body, tags]
+    destroy = false
   }
 }
 
@@ -131,9 +122,10 @@ resource "azurerm_role_assignment" "installer_cluster" {
   principal_type       = "ServicePrincipal"
 }
 
-resource "azurerm_role_assignment" "installer_tls" {
-  for_each             = azapi_resource.tls
-  scope                = each.value.id
+# The PKI vault holds only the sandbox TLS secrets, so a vault-wide grant
+# covers exactly the secrets the installer creates and maintains.
+resource "azurerm_role_assignment" "installer_pki" {
+  scope                = azurerm_key_vault.pki.id
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = azurerm_user_assigned_identity.installer.principal_id
   principal_type       = "ServicePrincipal"
@@ -147,13 +139,16 @@ resource "azurerm_role_assignment" "installer_license" {
 }
 
 # Loop Runtime gets the client certificate, key and server CA only; not the
-# server bundle or the CA seed.
+# server bundle or the CA seed. The installer creates these secrets, so the
+# grants wait for the Job.
 resource "azurerm_role_assignment" "loop_runtime_client_tls" {
   for_each             = toset(local.loop_runtime_tls_secrets)
-  scope                = azapi_resource.tls[each.value].id
+  scope                = "${azurerm_key_vault.pki.id}/secrets/${local.tls_secret_names[each.value]}"
   role_definition_name = "Key Vault Secrets User"
   principal_id         = var.loop_runtime_principal_id
   principal_type       = "ServicePrincipal"
+
+  depends_on = [kubernetes_job_v1.install]
 }
 
 # Only grant the caller sandbox admin when explicitly requested. The
@@ -313,7 +308,7 @@ resource "kubernetes_job_v1" "install" {
   }
   depends_on = [
     azurerm_role_assignment.installer_cluster,
-    azurerm_role_assignment.installer_tls,
+    azurerm_role_assignment.installer_pki,
     azurerm_role_assignment.installer_license,
     azurerm_role_assignment.dns_zone,
     azurerm_role_assignment.dns_zone_reader,

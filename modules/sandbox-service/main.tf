@@ -294,6 +294,13 @@ resource "azurerm_kubernetes_cluster_node_pool" "workers" {
       condition     = pow(2, 24 - tonumber(split("/", var.pod_cidr)[1])) >= var.worker_max_count + var.worker_min_count + 2
       error_message = "pod_cidr has too few /24 node blocks for worker_max_count. Use a larger pod_cidr or a smaller worker_max_count."
     }
+
+    # Every node takes one address in the nodes subnet, and Azure reserves
+    # five. Count the same nodes as above.
+    precondition {
+      condition     = pow(2, 32 - tonumber(split("/", var.nodes_subnet_cidr)[1])) - 5 >= var.worker_max_count + var.worker_min_count + 2
+      error_message = "nodes_subnet_cidr has too few addresses for worker_max_count. Use a larger nodes subnet or a smaller worker_max_count."
+    }
   }
 
   timeouts {

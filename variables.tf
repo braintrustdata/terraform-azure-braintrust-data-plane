@@ -264,7 +264,7 @@ variable "sandbox_service_version_tag" {
 }
 
 variable "sandbox_service_nodes_subnet_cidr" {
-  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet."
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of vnet_address_space_cidr for a managed VNet; required with existing_vnet. It must hold sandbox_worker_max_count nodes."
   type        = string
   default     = null
 }

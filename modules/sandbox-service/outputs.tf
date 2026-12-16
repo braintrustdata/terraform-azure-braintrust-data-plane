@@ -8,11 +8,12 @@ output "endpoint" {
 output "client_tls_key_vault_secrets" {
   description = "Key Vault secret names Loop Runtime mounts as client.pem, client.key and server-ca.pem. Populated by the installer."
   value = {
-    client_cert = azapi_resource.tls["client_cert"].name
-    client_key  = azapi_resource.tls["client_key"].name
-    server_ca   = azapi_resource.tls["server_ca"].name
+    client_cert = local.tls_secret_names["client_cert"]
+    client_key  = local.tls_secret_names["client_key"]
+    server_ca   = local.tls_secret_names["server_ca"]
   }
-  depends_on = [kubernetes_job_v1.install]
+  # Loop Runtime cannot mount them before the installer writes them and its grants exist.
+  depends_on = [kubernetes_job_v1.install, azurerm_role_assignment.loop_runtime_client_tls]
 }
 
 output "cluster_name" {

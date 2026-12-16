@@ -13,6 +13,14 @@ provider "azurerm" {
   storage_use_azuread = true
 }
 
+# Used only with create_sandbox_service = true, for the sandbox private DNS
+# link. AzAPI does not read the azurerm block above, so give it the same
+# subscription, tenant and credentials.
+provider "azapi" {
+  subscription_id = "<your-azure-subscription-id>"
+  tenant_id       = "<your-azure-tenant-id>"
+}
+
 # The Sandbox Service cluster, used only with create_sandbox_service = true. The
 # module creates the Sandbox Service installer Job there with this provider.
 # Its API server accepts Entra ID tokens for the AKS server application.
