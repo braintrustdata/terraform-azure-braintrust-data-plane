@@ -148,8 +148,13 @@ variable "loop_runtime_principal_id" {
 
 variable "operator_principal_ids" {
   type        = list(string)
-  description = "Optional Entra principals granted cluster admin on the sandbox cluster."
+  description = "Optional Entra principals granted cluster admin on the sandbox cluster. IDs must be known at plan time. Exclude terraform_principal_id when its separate admin grant is enabled."
   default     = []
+
+  validation {
+    condition     = !var.grant_terraform_cluster_admin || !contains([for id in var.operator_principal_ids : lower(id)], try(lower(var.terraform_principal_id), ""))
+    error_message = "Exclude terraform_principal_id from operator_principal_ids when grant_terraform_cluster_admin is true. Its separate assignment already grants admin."
+  }
 }
 
 variable "checkpoint_retention_days" {

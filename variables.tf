@@ -350,9 +350,14 @@ variable "sandbox_worker_max_count" {
 }
 
 variable "sandbox_service_operator_principal_ids" {
-  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster."
+  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster. IDs must be known at plan time. Exclude sandbox_service_terraform_principal_id when its separate admin grant is enabled."
   type        = list(string)
   default     = []
+
+  validation {
+    condition     = !var.enable_loop_runtime || !var.sandbox_service_grant_terraform_cluster_admin || !contains([for id in var.sandbox_service_operator_principal_ids : lower(id)], try(lower(var.sandbox_service_terraform_principal_id), ""))
+    error_message = "Exclude sandbox_service_terraform_principal_id from sandbox_service_operator_principal_ids when sandbox_service_grant_terraform_cluster_admin is true. Its separate assignment already grants admin."
+  }
 }
 
 variable "sandbox_loop_runtime_principal_id" {

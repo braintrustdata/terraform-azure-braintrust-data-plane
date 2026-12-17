@@ -174,3 +174,13 @@ run "admin_grant_requires_pinned_principal" {
   variables { sandbox_service_grant_terraform_cluster_admin = true }
   expect_failures = [var.sandbox_service_terraform_principal_id]
 }
+
+run "reject_duplicate_admin_operator" {
+  command = plan
+  variables {
+    sandbox_service_grant_terraform_cluster_admin = true
+    sandbox_service_terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
+    sandbox_service_operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee"]
+  }
+  expect_failures = [var.sandbox_service_operator_principal_ids]
+}

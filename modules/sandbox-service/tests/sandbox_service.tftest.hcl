@@ -434,7 +434,7 @@ run "authorized_api_ranges_and_operators" {
     api_authorized_ip_ranges      = ["192.0.2.10/32"]
     grant_terraform_cluster_admin = true
     terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
-    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000EE", "00000000-0000-0000-0000-0000000000ff", "00000000-0000-0000-0000-0000000000FF"]
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ff", "00000000-0000-0000-0000-0000000000FF"]
   }
   assert {
     condition     = azurerm_kubernetes_cluster.sandbox.api_server_access_profile[0].authorized_ip_ranges == toset(["192.0.2.10/32"])
@@ -442,7 +442,7 @@ run "authorized_api_ranges_and_operators" {
   }
   assert {
     condition     = keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
-    error_message = "The pinned Terraform principal must not receive a duplicate operator grant."
+    error_message = "Operator IDs must be deduplicated case-insensitively."
   }
 }
 
@@ -506,7 +506,7 @@ run "another_runner_keeps_ci_admin" {
   variables {
     grant_terraform_cluster_admin = true
     terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
-    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee", "00000000-0000-0000-0000-0000000000ff"]
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ff"]
   }
   override_data {
     target = data.azurerm_client_config.current
@@ -521,7 +521,7 @@ run "another_runner_keeps_ci_admin" {
       lower(azurerm_role_assignment.terraform_cluster_admin[0].principal_id) == "00000000-0000-0000-0000-0000000000ee" &&
       keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
     )
-    error_message = "Changing the signed-in runner must not reassign CI admin or alter operator deduplication."
+    error_message = "Changing the signed-in runner must not reassign CI admin or change the configured operators."
   }
 }
 
@@ -529,4 +529,44 @@ run "admin_grant_requires_pinned_principal" {
   command = plan
   variables { grant_terraform_cluster_admin = true }
   expect_failures = [var.terraform_principal_id]
+}
+
+run "computed_admin_can_plan" {
+  command = plan
+  providers = {
+    azurerm    = azurerm
+    azapi      = azapi
+    kubernetes = kubernetes
+    http       = http
+    time       = time
+    random     = random
+  }
+  module {
+    source = "./tests/fixtures/computed-admin"
+  }
+}
+
+run "reject_duplicate_admin_operator" {
+  command = plan
+  variables {
+    grant_terraform_cluster_admin = true
+    terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee"]
+  }
+  expect_failures = [var.operator_principal_ids]
+}
+
+run "computed_admin_can_apply" {
+  command = apply
+  providers = {
+    azurerm    = azurerm
+    azapi      = azapi
+    kubernetes = kubernetes
+    http       = http
+    time       = time
+    random     = random
+  }
+  module {
+    source = "./tests/fixtures/computed-admin"
+  }
 }

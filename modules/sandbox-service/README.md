@@ -123,9 +123,20 @@ Entra object ID. Keep the same configured ID across CI and developer applies.
 A developer needs separate operator/group access to run the installer resources.
 The installer identity has its own sandbox admin assignment for chart RBAC.
 
+The pinned Terraform ID can come from a managed identity created in the same
+Terraform root. Operator IDs must be known during planning. When the optional
+Terraform grant is enabled, omit that principal from the operator list because
+its separate assignment already grants admin. Overlap is rejected with a
+validation error, including a case-only match, once the ID is known.
+
 Earlier previews assigned the optional grant to whoever ran Terraform.
 Before upgrading a preview that enabled it, set the new principal input to
 the ID already granted in Terraform state. This keeps the assignment stable.
+Earlier previews also silently excluded the Terraform principal from the
+operator list. Remove that redundant entry before upgrading, keeping the
+separate pinned grant enabled. The remaining operator resource addresses are
+unchanged.
+
 Changing the configured ID intentionally replaces the grant, so arrange
 replacement access first. The grant remains off by default.
 The caller also needs [application vault access](../../README.md) to create
