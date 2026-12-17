@@ -196,10 +196,21 @@ variable "api_authorized_ip_ranges" {
 }
 
 variable "grant_terraform_cluster_admin" {
-  description = "Opt in to granting the Terraform caller sandbox AKS Cluster Admin. Otherwise supply the caller's Kubernetes permissions separately."
+  description = "Grant sandbox AKS Cluster Admin to terraform_principal_id. Otherwise supply runner access through operator_principal_ids or separately managed grants."
   type        = bool
   default     = false
   nullable    = false
+}
+
+variable "terraform_principal_id" {
+  description = "Pinned Entra object ID for the optional Terraform admin grant. Keep this value identical across CI and developer applies."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.grant_terraform_cluster_admin || try(trimspace(var.terraform_principal_id) != "", false)
+    error_message = "Set terraform_principal_id explicitly when grant_terraform_cluster_admin is true."
+  }
 }
 
 variable "vault_private_dns_zone_id" {

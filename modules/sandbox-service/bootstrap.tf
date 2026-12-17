@@ -31,8 +31,9 @@ locals {
   installer_kubernetes_account = "sandbox-installer"
   installer_mount              = "/opt/sandbox-installer"
 
-  # Helm can spend a full timeout on upgrade and another on atomic rollback.
-  # Leave time for scheduling, Azure grant propagation and provider polling.
+  # Successful Helm and worker readiness each get a full timeout. A failed
+  # Helm operation can instead spend that second window on atomic rollback.
+  # Leave another 40 minutes for setup, scheduling and Azure propagation.
   helm_timeout_seconds = 2400
   job_timeout_seconds  = 2 * local.helm_timeout_seconds + 2400
   installer_mode       = var.drain ? "delete" : "apply"
@@ -166,13 +167,13 @@ resource "azurerm_role_assignment" "loop_runtime_client_tls" {
   depends_on = [kubernetes_job_v1.install]
 }
 
-# Only grant the caller sandbox admin when explicitly requested. The
-# installer's own grant remains independent of caller access.
+# Pin the Terraform principal explicitly so another runner's apply does not
+# revoke CI's access. The installer has its own independent grant.
 resource "azurerm_role_assignment" "terraform_cluster_admin" {
   count                = var.grant_terraform_cluster_admin ? 1 : 0
   scope                = azurerm_kubernetes_cluster.sandbox.id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
-  principal_id         = data.azurerm_client_config.current.object_id
+  principal_id         = var.terraform_principal_id
 }
 
 # Azure RBAC grants take a few minutes to reach the AKS API server, and the

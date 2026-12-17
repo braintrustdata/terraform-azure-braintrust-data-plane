@@ -433,6 +433,7 @@ run "authorized_api_ranges_and_operators" {
   variables {
     api_authorized_ip_ranges      = ["192.0.2.10/32"]
     grant_terraform_cluster_admin = true
+    terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
     operator_principal_ids        = ["00000000-0000-0000-0000-0000000000EE", "00000000-0000-0000-0000-0000000000ff", "00000000-0000-0000-0000-0000000000FF"]
   }
   assert {
@@ -441,7 +442,7 @@ run "authorized_api_ranges_and_operators" {
   }
   assert {
     condition     = keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
-    error_message = "The Terraform caller's own grant is not duplicated as an operator grant."
+    error_message = "The pinned Terraform principal must not receive a duplicate operator grant."
   }
 }
 
@@ -497,4 +498,35 @@ run "drain_retains_checkpoints" {
     )
     error_message = "Run the drain and uninstall path without deleting checkpoint storage or its lock."
   }
+}
+
+
+run "another_runner_keeps_ci_admin" {
+  command = plan
+  variables {
+    grant_terraform_cluster_admin = true
+    terraform_principal_id        = "00000000-0000-0000-0000-0000000000EE"
+    operator_principal_ids        = ["00000000-0000-0000-0000-0000000000ee", "00000000-0000-0000-0000-0000000000ff"]
+  }
+  override_data {
+    target = data.azurerm_client_config.current
+    values = {
+      object_id       = "00000000-0000-0000-0000-000000000099"
+      tenant_id       = "00000000-0000-0000-0000-000000000001"
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+    }
+  }
+  assert {
+    condition = (
+      lower(azurerm_role_assignment.terraform_cluster_admin[0].principal_id) == "00000000-0000-0000-0000-0000000000ee" &&
+      keys(azurerm_role_assignment.operators) == ["00000000-0000-0000-0000-0000000000ff"]
+    )
+    error_message = "Changing the signed-in runner must not reassign CI admin or alter operator deduplication."
+  }
+}
+
+run "admin_grant_requires_pinned_principal" {
+  command = plan
+  variables { grant_terraform_cluster_admin = true }
+  expect_failures = [var.terraform_principal_id]
 }

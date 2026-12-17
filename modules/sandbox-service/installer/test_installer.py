@@ -207,6 +207,77 @@ class UninstallTest(unittest.TestCase):
         self.assertEqual(calls, ["status", "uninstall"])
 
 
+class InstallReadinessTest(unittest.TestCase):
+    def setUp(self):
+        self.now = 0
+        self.ready_at = 49
+        self.helm_result = completed()
+        self.kube = mock.Mock()
+        self.kube.request.side_effect = self.request
+        self.config = {
+            **CONFIG, "namespace": "sandbox-service",
+            "hostname": "nodes.example.sandbox.internal",
+            "pki_vault_name": "sandbox-pki",
+            "tls_secrets": NAMES, "helm_timeout_seconds": 40,
+            "helm_values": {"replicas": 1},
+            "chart_url": "https://bucket.s3.amazonaws.com/sandbox-service/" + "a" * 64 + "/sandbox-service-0.1.0.tgz",
+        }
+
+    def request(self, path, *args, **kwargs):
+        if "/statefulsets/" not in path:
+            return {}
+        ready = int(self.ready_at is not None and self.now >= self.ready_at)
+        return {
+            "metadata": {"generation": 1}, "spec": {"replicas": 1},
+            "status": {"observedGeneration": 1, "replicas": 1,
+                       "updatedReplicas": 1, "readyReplicas": ready},
+        }
+
+    def sleep(self, seconds):
+        self.now += seconds
+        if self.now > 200:
+            raise AssertionError("Worker readiness must have a bounded timeout")
+
+    def helm(self, *args):
+        self.now += 39  # Almost the entire Helm timeout.
+        return self.helm_result
+
+    def run_installer(self):
+        bundles = {
+            kind: {"cert": kind + "-cert", "key": kind + "-key", "ca_cert": "ca"}
+            for kind in ("server", "client")
+        }
+        with mock.patch.multiple(
+            installer,
+            cluster_access=mock.Mock(return_value=("https://sandbox", "ca.pem")),
+            Kube=mock.Mock(return_value=self.kube),
+            helm_binary=mock.Mock(return_value="helm"),
+            tls_bundles=mock.Mock(return_value=bundles),
+            read_license=mock.Mock(return_value="synthetic-license"),
+            kube_upsert=mock.Mock(), download=mock.Mock(return_value=b"chart"),
+            helm=mock.Mock(side_effect=self.helm),
+        ), mock.patch.object(installer.time, "monotonic", side_effect=lambda: self.now), \
+                mock.patch.object(installer.time, "sleep", side_effect=self.sleep):
+            return installer.run("apply", self.config, secrets=FakeSecrets(), token_source=lambda: "token")
+
+    def test_slow_helm_leaves_full_time_for_worker_startup(self):
+        result = self.run_installer()
+        self.assertEqual(result["release"], installer.RELEASE_NAME)
+        self.assertEqual(self.now, 49)
+
+    def test_unready_workers_exhaust_their_own_timeout(self):
+        self.ready_at = None
+        with self.assertRaisesRegex(RuntimeError, "workers are not ready"):
+            self.run_installer()
+        self.assertEqual(self.now, 79)
+
+    def test_failed_helm_does_not_wait_for_workers(self):
+        self.helm_result = completed(1, "helm failed")
+        with self.assertRaisesRegex(RuntimeError, "install failed"):
+            self.run_installer()
+        self.assertFalse(any("/statefulsets/" in call.args[0] for call in self.kube.request.call_args_list))
+
+
 class SecretsTest(unittest.TestCase):
     def test_waits_for_key_vault_role_assignments(self):
         results = [completed(1, "(Forbidden) Caller is not authorized"), subprocess.CompletedProcess([], 0, '{"value": "v"}', "")]

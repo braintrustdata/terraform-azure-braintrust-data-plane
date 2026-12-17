@@ -277,6 +277,7 @@ module "sandbox_service" {
   operator_principal_ids           = var.sandbox_service_operator_principal_ids
   api_authorized_ip_ranges         = var.sandbox_service_api_authorized_ip_ranges
   grant_terraform_cluster_admin    = var.sandbox_service_grant_terraform_cluster_admin
+  terraform_principal_id           = var.sandbox_service_terraform_principal_id
 
   custom_tags = var.custom_tags
 }

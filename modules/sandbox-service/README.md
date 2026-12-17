@@ -19,6 +19,7 @@ In your `module "braintrust"` block:
 sandbox_service_version_tag = "v2.27.0" # release for the workers and Loop Runtime
 # Only if the caller needs this grant on the sandbox cluster:
 # sandbox_service_grant_terraform_cluster_admin = true
+# sandbox_service_terraform_principal_id = "<stable-ci-principal-object-id>"
 ```
 
 Loop is enabled by default. Supply the release tag and sandbox provider
@@ -114,9 +115,19 @@ use the matching `kubelogin` login mode (`spn`, `msi` or `workloadidentity`).
 
 Both caller admin grants default to off. Give the Terraform caller permission
 to read the CA and manage the installer namespace, service account, ConfigMap
-and Job. Alternatively, set `sandbox_service_grant_terraform_cluster_admin = true`
-to grant it AKS RBAC Cluster Admin on the sandbox cluster. The installer
-identity has a separate sandbox cluster admin assignment for chart RBAC.
+and Job. Prefer stable CI principals and operator groups in
+`sandbox_service_operator_principal_ids`, or supply access separately.
+Alternatively, set `sandbox_service_grant_terraform_cluster_admin = true`
+and `sandbox_service_terraform_principal_id` to the intended CI identity's
+Entra object ID. Keep the same configured ID across CI and developer applies.
+A developer needs separate operator/group access to run the installer resources.
+The installer identity has its own sandbox admin assignment for chart RBAC.
+
+Earlier previews assigned the optional grant to whoever ran Terraform.
+Before upgrading a preview that enabled it, set the new principal input to
+the ID already granted in Terraform state. This keeps the assignment stable.
+Changing the configured ID intentionally replaces the grant, so arrange
+replacement access first. The grant remains off by default.
 The caller also needs [application vault access](../../README.md) to create
 the deployment secrets and checkpoint encryption key.
 
@@ -230,9 +241,11 @@ script:
 3. Runs `helm upgrade --install --wait --atomic`. A Helm post-renderer prepares
    the worker NVMe disks and configures external-dns for Azure Private DNS.
 
-The installer allows 40 minutes for Helm and a separate 40 minutes for
-atomic rollback. Helm renews its Entra credential during long operations.
-The Job deadline is two hours and the Terraform timeout is 130 minutes.
+The installer allows 40 minutes for Helm. After a successful Helm operation,
+workers get a fresh 40-minute readiness window. If Helm fails, its atomic
+rollback can instead use a second 40-minute window. Helm renews its Entra
+credential during long operations. The Job deadline is two hours and the
+Terraform timeout is 130 minutes.
 
 The Job runs once. Terraform waits for it, and a failed Job fails the apply
 and blocks the `endpoint` and Key Vault secret outputs. The installer prints

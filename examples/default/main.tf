@@ -81,6 +81,7 @@ module "braintrust" {
   # Enabled by default; set enable_loop_runtime = false to opt out.
   # Only if the caller does not already have these permissions:
   # sandbox_service_grant_terraform_cluster_admin = true
+  # sandbox_service_terraform_principal_id = "<stable-ci-principal-object-id>"
   sandbox_service_version_tag = var.sandbox_service_version_tag
   # Limit the sandbox cluster API to your Terraform runner and operators.
   # sandbox_service_api_authorized_ip_ranges = ["<terraform-runner-egress-cidr>"]

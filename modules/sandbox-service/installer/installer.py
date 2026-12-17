@@ -608,7 +608,6 @@ def run(mode, config, secrets=None, token_source=None):
         renderer.write_text(f"#!/bin/sh\nexec {sys.executable} {Path(__file__).resolve()} post-render\n")
         renderer.chmod(0o700)
         log("Installing chart and waiting for readiness")
-        deadline = time.monotonic() + config["helm_timeout_seconds"]
         result = helm(binary, kubeconfig(), "upgrade", "--install", RELEASE_NAME, str(chart), "--namespace", namespace,
                       "--values", values, "--post-renderer", str(renderer), "--wait", "--atomic",
                       "--timeout", f"{config['helm_timeout_seconds']}s", "--history-max", "5")
@@ -616,8 +615,11 @@ def run(mode, config, secrets=None, token_source=None):
             # Helm errors name the failed objects and API responses. They contain no chart values.
             print(result.stderr[-4000:], file=sys.stderr, flush=True)
             raise RuntimeError(f"Sandbox Service install failed (exit {result.returncode}); inspect worker rollout events")
+        # OnDelete workers need a full readiness window after Helm succeeds.
+        # A slow Helm upgrade must not consume their startup budget.
+        worker_deadline = time.monotonic() + config["helm_timeout_seconds"]
         try:
-            wait_for_workers(kube, namespace, config["helm_values"].get("replicas", 1), deadline)
+            wait_for_workers(kube, namespace, config["helm_values"].get("replicas", 1), worker_deadline)
         except TimeoutError:
             raise RuntimeError(ROLLOUT_ERROR) from None
         log("Sandbox Service installed; TLS retained in Key Vault")

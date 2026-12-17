@@ -168,3 +168,9 @@ run "default_enabled_requires_release" {
   variables { sandbox_service_version_tag = null }
   expect_failures = [var.sandbox_service_version_tag]
 }
+
+run "admin_grant_requires_pinned_principal" {
+  command = plan
+  variables { sandbox_service_grant_terraform_cluster_admin = true }
+  expect_failures = [var.sandbox_service_terraform_principal_id]
+}

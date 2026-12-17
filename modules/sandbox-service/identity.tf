@@ -83,7 +83,7 @@ resource "azurerm_role_assignment" "kubelet_checkpoints" {
 resource "azurerm_role_assignment" "operators" {
   for_each = toset([
     for id in var.operator_principal_ids : lower(id)
-    if !(var.grant_terraform_cluster_admin && lower(id) == lower(data.azurerm_client_config.current.object_id))
+    if !(var.grant_terraform_cluster_admin && lower(id) == try(lower(var.terraform_principal_id), ""))
   ])
   scope                = azurerm_kubernetes_cluster.sandbox.id
   role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
