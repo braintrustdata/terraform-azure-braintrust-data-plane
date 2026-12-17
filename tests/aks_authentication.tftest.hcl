@@ -9,6 +9,7 @@ variables {
   braintrust_org_name    = "auth-test"
   brainstore_license_key = "test-only"
   location               = "eastus2"
+  enable_loop_runtime    = false
 }
 
 override_module {
@@ -61,7 +62,7 @@ run "externally_managed_cluster_has_no_id" {
       length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
       output.loop_runtime_helm_values == null
     )
-    error_message = "Omitting enable_loop_runtime must leave Loop infrastructure, identities and Helm values disabled."
+    error_message = "Explicitly disabling Loop must leave its infrastructure, identities and Helm values disabled."
   }
   assert {
     condition     = output.aks_cluster_id == null

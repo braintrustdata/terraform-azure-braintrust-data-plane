@@ -282,9 +282,9 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
 
 ## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
 variable "enable_loop_runtime" {
-  description = "Provision the Azure Loop sandbox infrastructure, install its workers and TLS, and expose ready Loop Runtime Helm values. Adds a dedicated AKS cluster, VM and storage costs. Deploy the application runtime separately with Helm. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
+  description = "Provision the Azure Loop sandbox infrastructure, install its workers and TLS, and expose ready Loop Runtime Helm values. Enabled by default; set false to opt out. Adds a dedicated AKS cluster, VM and storage costs. Deploy the application runtime separately with Helm. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "sandbox_service_version_tag" {

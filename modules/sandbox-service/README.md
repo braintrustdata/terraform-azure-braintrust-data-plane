@@ -15,15 +15,22 @@ ignores the sandbox setting cannot mount the client certificate.
 In your `module "braintrust"` block:
 
 ```hcl
-enable_loop_runtime         = true
+# enable_loop_runtime defaults to true.
 sandbox_service_version_tag = "v2.27.0" # release for the workers and Loop Runtime
 # Only if the caller needs this grant on the sandbox cluster:
 # sandbox_service_grant_terraform_cluster_admin = true
 ```
 
-Loop is off by default. Setting `enable_loop_runtime = true` provisions the
-required sandbox infrastructure and prepares the application Helm values.
-Apply the generated values in the separate Helm deployment to start Loop Runtime.
+Loop is enabled by default. Supply the release tag and sandbox provider
+configuration to provision its infrastructure and prepare the application Helm
+values. Apply the generated values in the separate Helm deployment to start Loop
+Runtime. This adds a dedicated AKS cluster, workers, storage and private endpoints.
+
+Set `enable_loop_runtime = false` to opt out before provisioning. That path needs
+no sandbox release tag or Kubernetes provider configuration. When upgrading from
+an earlier preview with Loop disabled, explicitly set false to preserve that
+configuration. For an installed service, follow the drain and removal steps
+below before disabling it.
 
 Earlier revisions of this unreleased preview used `create_sandbox_service`.
 Rename that input to `enable_loop_runtime` with the same value. Resource

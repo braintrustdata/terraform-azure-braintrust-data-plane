@@ -42,6 +42,17 @@ source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data
 
 ### 2. Modify terraform files to match your environment and needs
 
+Loop is enabled by default through `enable_loop_runtime = true`. Supply
+`sandbox_service_version_tag` for the same release as your Helm application
+images and configure the sandbox Kubernetes provider. Terraform provisions a
+dedicated AKS cluster, workers, storage and private endpoints. Deploy Loop
+Runtime with the generated `loop_runtime_helm_values` in the Helm step.
+
+Set `enable_loop_runtime = false` before provisioning to omit Loop. Upgrades
+from a configuration without Loop need that explicit setting to avoid adding
+its infrastructure. See [Sandbox Service setup and removal](modules/sandbox-service/README.md).
+
+
 * `provider.tf` should be modified to use your Azure subscription and tenant.
 * `terraform.tf` should be modified to use the remote backend that your company uses. Typically this is an Azure Blob Storage.
 * `main.tf` should be modified to match your environment and needs. It is preconfigured for a production-sized deployment.

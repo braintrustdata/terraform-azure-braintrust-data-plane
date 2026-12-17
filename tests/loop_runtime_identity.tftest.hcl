@@ -28,7 +28,6 @@ variables {
   location                    = "eastus2"
   braintrust_org_name         = "demo"
   brainstore_license_key      = "synthetic"
-  enable_loop_runtime         = true
   sandbox_service_version_tag = "v2.27.0"
   create_aks_cluster          = true
 }
@@ -75,12 +74,12 @@ override_resource {
   values = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/demostore/blobServices/default/containers/code-bundles" }
 }
 
-run "managed_runtime" {
+run "default_enabled_runtime" {
   command = apply
 
   assert {
     condition     = length(module.sandbox_service) == 1 && output.loop_runtime_helm_values.loopRuntime.enabled
-    error_message = "Enabling Loop must provision its sandbox and produce enabled runtime Helm values."
+    error_message = "Omitting enable_loop_runtime must provision the sandbox and produce enabled runtime Helm values."
   }
 
   assert {
@@ -138,7 +137,10 @@ run "external_identity" {
 
 run "disabled" {
   command = apply
-  variables { enable_loop_runtime = false }
+  variables {
+    enable_loop_runtime         = false
+    sandbox_service_version_tag = null
+  }
   assert {
     condition = (
       length(module.sandbox_service) == 0 &&
@@ -161,7 +163,7 @@ run "draining_runtime" {
   }
 }
 
-run "enabled_requires_release" {
+run "default_enabled_requires_release" {
   command = plan
   variables { sandbox_service_version_tag = null }
   expect_failures = [var.sandbox_service_version_tag]
