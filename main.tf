@@ -204,7 +204,7 @@ locals {
   ), null)
   # Loop uses its own identity for Brainstore, code bundles and client TLS.
   # Callers supplying an identity manage its federation and storage grants.
-  create_loop_runtime_identity = var.create_sandbox_service && var.create_aks_cluster && var.sandbox_loop_runtime_principal_id == null
+  create_loop_runtime_identity = var.enable_loop_runtime && var.create_aks_cluster && var.sandbox_loop_runtime_principal_id == null
   sandbox_loop_runtime_principal_id = try(coalesce(
     var.sandbox_loop_runtime_principal_id,
     local.create_loop_runtime_identity ? azurerm_user_assigned_identity.loop_runtime[0].principal_id : null,
@@ -244,7 +244,7 @@ resource "azurerm_role_assignment" "loop_runtime_storage" {
 
 module "sandbox_service" {
   source = "./modules/sandbox-service"
-  count  = var.create_sandbox_service ? 1 : 0
+  count  = var.enable_loop_runtime ? 1 : 0
 
   deployment_name     = var.deployment_name
   version_tag         = var.sandbox_service_version_tag

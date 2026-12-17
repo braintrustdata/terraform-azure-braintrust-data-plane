@@ -241,8 +241,8 @@ output "private_link_service_id" {
 }
 
 output "sandbox_service" {
-  description = "Sandbox Service details. Null unless create_sandbox_service is true."
-  value = var.create_sandbox_service ? {
+  description = "Sandbox Service details. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
     endpoint                     = var.sandbox_service_drain ? null : module.sandbox_service[0].endpoint
     pki_vault_name               = module.sandbox_service[0].pki_vault_name
     cluster_name                 = module.sandbox_service[0].cluster_name
@@ -257,14 +257,14 @@ output "sandbox_service" {
 }
 
 output "sandbox_service_kubernetes" {
-  description = "Sandbox Service cluster API endpoint and CA for the kubernetes.sandbox_service provider, which creates the installer Job. Authenticate with kubelogin. Null unless create_sandbox_service is true."
-  value       = var.create_sandbox_service ? module.sandbox_service[0].kubernetes : null
+  description = "Sandbox Service cluster API endpoint and CA for the kubernetes.sandbox_service provider, which creates the installer Job. Authenticate with kubelogin. Null unless enable_loop_runtime is true."
+  value       = var.enable_loop_runtime ? module.sandbox_service[0].kubernetes : null
 }
 
 output "loop_runtime_helm_values" {
   depends_on  = [azurerm_federated_identity_credential.loop_runtime, azurerm_role_assignment.loop_runtime_storage]
-  description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless create_sandbox_service is true."
-  value = var.create_sandbox_service ? {
+  description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
     loopRuntime = {
       enabled = !var.sandbox_service_drain
       # Run Loop Runtime from the same release as the workers.

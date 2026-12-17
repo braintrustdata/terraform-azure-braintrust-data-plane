@@ -52,6 +52,17 @@ override_module {
 
 run "externally_managed_cluster_has_no_id" {
   command = plan
+
+  assert {
+    condition = (
+      length(module.sandbox_service) == 0 &&
+      length(azurerm_user_assigned_identity.loop_runtime) == 0 &&
+      length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
+      length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
+      output.loop_runtime_helm_values == null
+    )
+    error_message = "Omitting enable_loop_runtime must leave Loop infrastructure, identities and Helm values disabled."
+  }
   assert {
     condition     = output.aks_cluster_id == null
     error_message = "The module must not report an AKS resource ID when it does not create the cluster."

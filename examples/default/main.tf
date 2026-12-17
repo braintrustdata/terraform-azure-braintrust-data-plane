@@ -78,7 +78,7 @@ module "braintrust" {
 
   ### Loop sandboxes (Sandbox Service)
   # A dedicated AKS cluster of Firecracker workers for Loop. Requires kubelogin; see provider.tf.
-  # create_sandbox_service      = true
+  # enable_loop_runtime = true
   # Only if the caller does not already have these permissions:
   # sandbox_service_grant_terraform_cluster_admin = true
   # sandbox_service_version_tag = "<braintrust-release-tag>" # release for the workers and Loop Runtime

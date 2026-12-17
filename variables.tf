@@ -281,20 +281,20 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
 }
 
 ## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
-variable "create_sandbox_service" {
-  description = "Create the Sandbox Service: a dedicated AKS cluster running Firecracker workers for Loop sandboxes, mirroring the AWS module's Sandbox Service on EKS. Adds AKS, VM and storage costs. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
+variable "enable_loop_runtime" {
+  description = "Provision the Azure Loop sandbox infrastructure, install its workers and TLS, and expose ready Loop Runtime Helm values. Adds a dedicated AKS cluster, VM and storage costs. Deploy the application runtime separately with Helm. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
   type        = bool
   default     = false
 }
 
 variable "sandbox_service_version_tag" {
-  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when create_sandbox_service is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release, overriding the Helm chart default, so keep it on the release of the chart's other images."
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when enable_loop_runtime is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release, overriding the Helm chart default, so keep it on the release of the chart's other images."
   type        = string
   default     = null
 
   validation {
-    condition     = !var.create_sandbox_service || try(trimspace(var.sandbox_service_version_tag) != "", false)
-    error_message = "Set sandbox_service_version_tag when create_sandbox_service is true."
+    condition     = !var.enable_loop_runtime || try(trimspace(var.sandbox_service_version_tag) != "", false)
+    error_message = "Set sandbox_service_version_tag when enable_loop_runtime is true."
   }
 }
 
@@ -326,7 +326,7 @@ variable "sandbox_worker_vm_size" {
 }
 
 variable "sandbox_checkpoint_delete_lock" {
-  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling create_sandbox_service, removes the lock and then the account."
+  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling enable_loop_runtime, removes the lock and then the account."
   type        = bool
   default     = true
 }
@@ -361,8 +361,8 @@ variable "sandbox_loop_runtime_principal_id" {
   default     = null
 
   validation {
-    condition     = !var.create_sandbox_service || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
-    error_message = "Set sandbox_loop_runtime_principal_id when create_sandbox_service is true and create_aks_cluster is false."
+    condition     = !var.enable_loop_runtime || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
+    error_message = "Set sandbox_loop_runtime_principal_id when enable_loop_runtime is true and create_aks_cluster is false."
   }
 }
 
@@ -396,19 +396,19 @@ variable "sandbox_vault_private_dns_zone_id" {
   default     = null
 
   validation {
-    condition     = !var.create_sandbox_service || var.key_vault_id == null || can(regex("(?i)/privateDnsZones/privatelink[.]vaultcore[.]azure[.]net$", var.sandbox_vault_private_dns_zone_id))
+    condition     = !var.enable_loop_runtime || var.key_vault_id == null || can(regex("(?i)/privateDnsZones/privatelink[.]vaultcore[.]azure[.]net$", var.sandbox_vault_private_dns_zone_id))
     error_message = "With key_vault_id and Sandbox Service enabled, set sandbox_vault_private_dns_zone_id to the linked Key Vault private DNS zone ID."
   }
 }
 
 variable "sandbox_service_drain" {
-  description = "Drain workers and uninstall the Sandbox Service while retaining its infrastructure and checkpoint storage. Keep create_sandbox_service enabled during this step."
+  description = "Drain workers and uninstall the Sandbox Service while retaining its infrastructure and checkpoint storage. Keep enable_loop_runtime enabled during this step."
   type        = bool
   default     = false
   nullable    = false
 
   validation {
-    condition     = !var.sandbox_service_drain || var.create_sandbox_service
-    error_message = "Drain while create_sandbox_service is true. Clear both flags only after the drain and installer cleanup."
+    condition     = !var.sandbox_service_drain || var.enable_loop_runtime
+    error_message = "Drain while enable_loop_runtime is true. Clear both flags only after the drain and installer cleanup."
   }
 }

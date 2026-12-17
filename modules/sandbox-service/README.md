@@ -15,11 +15,19 @@ ignores the sandbox setting cannot mount the client certificate.
 In your `module "braintrust"` block:
 
 ```hcl
-create_sandbox_service      = true
+enable_loop_runtime         = true
 sandbox_service_version_tag = "v2.27.0" # release for the workers and Loop Runtime
 # Only if the caller needs this grant on the sandbox cluster:
 # sandbox_service_grant_terraform_cluster_admin = true
 ```
+
+Loop is off by default. Setting `enable_loop_runtime = true` provisions the
+required sandbox infrastructure and prepares the application Helm values.
+Apply the generated values in the separate Helm deployment to start Loop Runtime.
+
+Earlier revisions of this unreleased preview used `create_sandbox_service`.
+Rename that input to `enable_loop_runtime` with the same value. Resource
+addresses are unchanged, so the rename requires no Terraform state migration.
 
 Configure the sandbox provider and caller access below before applying.
 The default example re-exports the overlay. For another Terraform root, add:
@@ -241,7 +249,7 @@ endpoints for Key Vault.
 
 ## Removing the Sandbox Service
 
-Stop accepting new Loop sessions. Leave `create_sandbox_service = true`,
+Stop accepting new Loop sessions. Leave `enable_loop_runtime = true`,
 set `sandbox_service_drain = true` and apply. This reruns the installer in
 delete mode to drain workers and uninstall the worker chart. Wait for success
 before removing anything. A failed drain must be retried. The resulting Helm
@@ -253,7 +261,7 @@ Drain only a service that has been installed. A direct destroy bypasses the
 drain. Proceed below only for permanent removal after confirming that
 checkpoints are no longer needed.
 
-While `create_sandbox_service` is still true, destroy the installer namespace
+While `enable_loop_runtime` is still true, destroy the installer namespace
 first. That removes its service account, ConfigMap, and Job. Once the service
 is off, the provider has no host, so Terraform could not delete them:
 
@@ -273,7 +281,7 @@ authenticate with the kubelet identity, which must stay the only identity on
 the worker scale sets. Checkpoints expire after `checkpoint_retention_days`.
 
 The storage account has a `CanNotDelete` lock that blocks deletion outside
-Terraform. `terraform destroy`, or setting `create_sandbox_service = false`,
+Terraform. `terraform destroy`, or setting `enable_loop_runtime = false`,
 removes the lock and then deletes the account and its checkpoints.
 
 Azure applies the lock to everything under the account, including the

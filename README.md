@@ -138,7 +138,7 @@ lb_ip_address=$(
 )
 # Find the resource ID of the internal load balancer frontend IP configuration.
 # Select the frontend by its IP: the load balancer can have other frontends, such as
-# Loop's egress gateway when create_sandbox_service is true.
+# Loop's egress gateway when enable_loop_runtime is true.
 az network lb list \
   --query "[].frontendIPConfigurations[?privateIPAddress=='$lb_ip_address'][].{
      LB_IPAddress: privateIPAddress,
