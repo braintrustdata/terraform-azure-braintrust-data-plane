@@ -1,0 +1,23 @@
+{
+  "permissions": [
+    {
+      "actions": [
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/read",
+        "Microsoft.DBforPostgreSQL/flexibleServers/configurations/write",
+        "Microsoft.DBforPostgreSQL/flexibleServers/restart/action",
+        "Microsoft.Cache/redis/read",
+        "Microsoft.Cache/redis/forceReboot/action",
+        "Microsoft.Cache/redisEnterprise/read",
+        "Microsoft.Cache/redisEnterprise/databases/read",
+        "Microsoft.Cdn/profiles/afdendpoints/routes/read",
+        "Microsoft.Cdn/profiles/origingroups/read",
+        "Microsoft.Cdn/profiles/origingroups/origins/read",
+        "Microsoft.Cdn/profiles/rulesets/read",
+        "Microsoft.Cdn/profiles/rulesets/rules/read"
+      ],
+      "notActions": [],
+      "dataActions": [],
+      "notDataActions": []
+    }
+  ]
+}
