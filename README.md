@@ -42,6 +42,17 @@ source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data
 
 ### 2. Modify terraform files to match your environment and needs
 
+Loop is enabled by default through `enable_loop_runtime = true`. Supply
+`sandbox_service_version_tag` for the same release as your Helm application
+images and configure the sandbox Kubernetes provider. Terraform provisions a
+dedicated AKS cluster, workers, storage and private endpoints. Deploy Loop
+Runtime with the generated `loop_runtime_helm_values` in the Helm step.
+
+Set `enable_loop_runtime = false` before provisioning to omit Loop. Upgrades
+from a configuration without Loop need that explicit setting to avoid adding
+its infrastructure. See [Sandbox Service setup and removal](modules/sandbox-service/README.md).
+
+
 * `provider.tf` should be modified to use your Azure subscription and tenant.
 * `terraform.tf` should be modified to use the remote backend that your company uses. Typically this is an Azure Blob Storage.
 * `main.tf` should be modified to match your environment and needs. It is preconfigured for a production-sized deployment.
@@ -52,6 +63,8 @@ source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data
   * Pass it into terraform as a flag terraform apply -var 'brainstore_license_key=your-key'
   * Add it to an uncommitted terraform.tfvars or .auto.tfvars file.
 * Set `enable_front_door` in `main.tf` to false. Front Door will be enabled later below.
+* The Terraform caller needs key and secret access to the application Key Vault before the first apply. Subscription Owner alone does not grant data access. Supply access separately or explicitly set `grant_terraform_key_vault_administrator = true` to grant the caller Key Vault Administrator on a module-created application vault. Leave it off for existing grants or a caller-provided vault.
+* For Loop, follow the [Sandbox Service setup](modules/sandbox-service/README.md) before applying. The sandbox cluster and private TLS vault are optional. Deployments without Loop need no Kubernetes provider configuration.
 
 ### 3. Initialize and apply to create the base infrastructure
 
@@ -134,11 +147,13 @@ After the Helm chart is deployed, you will need to enable Front Door to allow ex
 lb_ip_address=$(
   kubectl get service braintrust-api -n braintrust -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 )
-# Find the resource ID of the internal load balancer frontend IP configuration
+# Find the resource ID of the internal load balancer frontend IP configuration.
+# Select the frontend by its IP: the load balancer can have other frontends, such as
+# Loop's egress gateway when enable_loop_runtime is true.
 az network lb list \
-  --query "[?frontendIPConfigurations[?privateIPAddress=='$lb_ip_address']].{
-     LB_IPAddress: frontendIPConfigurations[0].privateIPAddress,
-     LB_FrontendIPConfigId: frontendIPConfigurations[0].id
+  --query "[].frontendIPConfigurations[?privateIPAddress=='$lb_ip_address'][].{
+     LB_IPAddress: privateIPAddress,
+     LB_FrontendIPConfigId: id
   }" -o table
 ```
 

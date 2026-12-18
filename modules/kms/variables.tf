@@ -29,3 +29,10 @@ variable "custom_tags" {
   description = "Additional tags to apply to all resources"
   default     = {}
 }
+
+variable "grant_terraform_key_vault_administrator" {
+  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
+  type        = bool
+  default     = false
+  nullable    = false
+}

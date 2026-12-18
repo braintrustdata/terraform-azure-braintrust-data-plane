@@ -45,6 +45,13 @@ variable "key_vault_id" {
   default     = null
 }
 
+variable "grant_terraform_key_vault_administrator" {
+  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "brainstore_license_key" {
   type        = string
   description = "The license key for the Brainstore instance. You can find this in the Braintrust UI under Settings > Data Plane > Brainstore License Key."
@@ -243,7 +250,7 @@ variable "redis_version" {
 
 ## Storage
 variable "create_storage_container" {
-  description = "Create containers for the blobstorage. Defaults to true. Disable this if CI CD cannot reach the storage APIs."
+  description = "Create the application blob containers. Disable if CI cannot reach storage APIs. When managing containers separately with Loop enabled, grant Loop Runtime blob access to brainstore and code-bundles."
   type        = bool
   default     = true
 }
@@ -271,4 +278,153 @@ variable "front_door_load_balancer_frontend_ip_config_id" {
   description = "Resource ID of the AKS internal load balancer frontend IP configuration (required if enable_front_door is true)."
   type        = string
   default     = null
+}
+
+## Sandbox Service (Loop sandboxes: Firecracker workers on a dedicated AKS cluster)
+variable "enable_loop_runtime" {
+  description = "Provision the Azure Loop sandbox infrastructure, install its workers and TLS, and expose ready Loop Runtime Helm values. Enabled by default; set false to opt out. Adds a dedicated AKS cluster, VM and storage costs. Deploy the application runtime separately with Helm. Map the module kubernetes provider to the sandbox cluster; see modules/sandbox-service/README.md."
+  type        = bool
+  default     = true
+}
+
+variable "sandbox_service_version_tag" {
+  description = "Braintrust release tag (for example v2.26.0) selecting the Sandbox Service worker image, guest image and chart. Required when enable_loop_runtime is true. loop_runtime_helm_values sets the Loop Runtime image tag to the same release, overriding the Helm chart default, so keep it on the release of the chart's other images."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.enable_loop_runtime || try(trimspace(var.sandbox_service_version_tag) != "", false)
+    error_message = "Set sandbox_service_version_tag when enable_loop_runtime is true."
+  }
+}
+
+variable "sandbox_service_nodes_subnet_cidr" {
+  description = "Dedicated, unused CIDR in the VNet for Sandbox Service nodes. Defaults to the last quarter of the deployed address space for a managed VNet; required with existing_vnet. It must hold sandbox_worker_max_count nodes."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_loop_egress_gateway_ip" {
+  description = "Static private IP in the services subnet for Loop's internal forward-proxy load balancer (TCP 4002). Defaults to a high address of the managed services subnet; required with existing_vnet."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_existing_vnet_cidrs" {
+  description = "With existing_vnet: CIDRs of the services and private endpoint subnets."
+  type = object({
+    services_subnet_cidr         = string
+    private_endpoint_subnet_cidr = string
+  })
+  default = null
+}
+
+variable "sandbox_worker_vm_size" {
+  description = "Sandbox worker VM size: an Intel Ddsv6, Dldsv6, Edsv6 or Lsv3 size, which support nested virtualization and have local NVMe disks."
+  type        = string
+  default     = "Standard_D16ds_v6"
+}
+
+variable "sandbox_checkpoint_delete_lock" {
+  description = "Put a CanNotDelete lock on the Sandbox Service checkpoint storage account. The lock blocks deletion outside Terraform; terraform destroy, or disabling enable_loop_runtime, removes the lock and then the account."
+  type        = bool
+  default     = true
+}
+
+variable "sandbox_service_pod_cidr" {
+  description = "Azure CNI Overlay pod CIDR for the Sandbox Service cluster. Leave null for the module default (10.248.0.0/14). Must not overlap the VNet or any peered network."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_service_kubernetes_version" {
+  description = "Kubernetes version for the Sandbox Service cluster. Null starts on the AKS default and leaves the version unmanaged. AKS upgrades unsupported versions in place, which stops sandboxes, so set this and advance it one minor version at a time before each version's end of life. Changing it upgrades the control plane and system node, then replaces the worker pool: the new pool starts first and the controller drains the old one."
+  type        = string
+  default     = null
+}
+
+variable "sandbox_worker_max_count" {
+  description = "Maximum number of Sandbox Service worker nodes."
+  type        = number
+  default     = 400
+}
+
+variable "sandbox_service_operator_principal_ids" {
+  description = "Optional Entra principals granted cluster admin on the Sandbox Service cluster. IDs must be known at plan time. Exclude sandbox_service_terraform_principal_id when its separate admin grant is enabled."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !var.enable_loop_runtime || !var.sandbox_service_grant_terraform_cluster_admin || !contains([for id in var.sandbox_service_operator_principal_ids : lower(id)], try(lower(var.sandbox_service_terraform_principal_id), ""))
+    error_message = "Exclude sandbox_service_terraform_principal_id from sandbox_service_operator_principal_ids when sandbox_service_grant_terraform_cluster_admin is true. Its separate assignment already grants admin."
+  }
+}
+
+variable "sandbox_loop_runtime_principal_id" {
+  description = "Object ID of an existing Loop Runtime identity. Supply its federation and blob permissions separately. Omit to create a dedicated identity on managed AKS. Required with Sandbox Service when create_aks_cluster is false."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.enable_loop_runtime || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
+    error_message = "Set sandbox_loop_runtime_principal_id when enable_loop_runtime is true and create_aks_cluster is false."
+  }
+}
+
+variable "sandbox_loop_runtime_client_id" {
+  description = "Client ID of the identity in sandbox_loop_runtime_principal_id, returned in loop_runtime_helm_values. Required with sandbox_loop_runtime_principal_id."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = (var.sandbox_loop_runtime_principal_id == null) == (var.sandbox_loop_runtime_client_id == null)
+    error_message = "Set sandbox_loop_runtime_client_id and sandbox_loop_runtime_principal_id together."
+  }
+}
+
+variable "sandbox_service_api_authorized_ip_ranges" {
+  description = "CIDRs allowed to reach the Sandbox Service cluster's API server, which accepts Entra ID tokens only. Include the Terraform runner's egress and operator ranges. Empty allows any address."
+  type        = list(string)
+  default     = []
+}
+
+variable "sandbox_service_grant_terraform_cluster_admin" {
+  description = "Grant sandbox_service_terraform_principal_id AKS Cluster Admin on the Sandbox Service cluster for installer Job management. Otherwise supply runner access through sandbox_service_operator_principal_ids or separately managed grants."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "sandbox_service_terraform_principal_id" {
+  description = "Pinned Entra object ID for the optional sandbox Terraform admin grant. Required with sandbox_service_grant_terraform_cluster_admin. Keep identical across CI and developer applies."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.enable_loop_runtime || !var.sandbox_service_grant_terraform_cluster_admin || try(trimspace(var.sandbox_service_terraform_principal_id) != "", false)
+    error_message = "Set sandbox_service_terraform_principal_id explicitly when sandbox_service_grant_terraform_cluster_admin is true."
+  }
+}
+
+variable "sandbox_vault_private_dns_zone_id" {
+  description = "With an existing application vault, supply the privatelink.vaultcore.azure.net zone linked to the deployment VNet for the sandbox PKI endpoint."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.enable_loop_runtime || var.key_vault_id == null || can(regex("(?i)/privateDnsZones/privatelink[.]vaultcore[.]azure[.]net$", var.sandbox_vault_private_dns_zone_id))
+    error_message = "With key_vault_id and Sandbox Service enabled, set sandbox_vault_private_dns_zone_id to the linked Key Vault private DNS zone ID."
+  }
+}
+
+variable "sandbox_service_drain" {
+  description = "Drain workers and uninstall the Sandbox Service while retaining its infrastructure and checkpoint storage. Keep enable_loop_runtime enabled during this step."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.sandbox_service_drain || var.enable_loop_runtime
+    error_message = "Drain while enable_loop_runtime is true. Clear both flags only after the drain and installer cleanup."
+  }
 }

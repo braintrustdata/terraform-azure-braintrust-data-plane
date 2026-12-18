@@ -1,10 +1,15 @@
 mock_provider "azurerm" {}
 mock_provider "random" {}
+mock_provider "azapi" {}
+mock_provider "http" {}
+mock_provider "kubernetes" {}
+mock_provider "time" {}
 
 variables {
   braintrust_org_name    = "auth-test"
   brainstore_license_key = "test-only"
   location               = "eastus2"
+  enable_loop_runtime    = false
 }
 
 override_module {
@@ -48,6 +53,17 @@ override_module {
 
 run "externally_managed_cluster_has_no_id" {
   command = plan
+
+  assert {
+    condition = (
+      length(module.sandbox_service) == 0 &&
+      length(azurerm_user_assigned_identity.loop_runtime) == 0 &&
+      length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
+      length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
+      output.loop_runtime_helm_values == null
+    )
+    error_message = "Explicitly disabling Loop must leave its infrastructure, identities and Helm values disabled."
+  }
   assert {
     condition     = output.aks_cluster_id == null
     error_message = "The module must not report an AKS resource ID when it does not create the cluster."

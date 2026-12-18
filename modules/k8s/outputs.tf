@@ -25,6 +25,11 @@ output "workload_identity_principal_id" {
   description = "The principal ID of the Braintrust workload identity"
 }
 
+output "oidc_issuer_url" {
+  value       = azurerm_kubernetes_cluster.aks.oidc_issuer_url
+  description = "OIDC issuer of the AKS cluster, for Workload Identity federated credentials"
+}
+
 output "cluster_id" {
   value       = azurerm_kubernetes_cluster.aks.id
   description = "AKS resource ID for separately managed Azure role assignments."

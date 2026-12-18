@@ -2,6 +2,12 @@ module "braintrust" {
   # Use the module from this checkout. When copying the example, pin the Git source as described in the README.
   source = "../.."
 
+  # Only required for the Sandbox Service. See provider.tf.
+  providers = {
+    azurerm    = azurerm
+    kubernetes = kubernetes.sandbox_service
+  }
+
   ### Examples below are set to production-sized defaults. Feel free to change them to your needs.
 
   # This is primarily used for tagging and naming resources in your Azure account.
@@ -19,6 +25,8 @@ module "braintrust" {
 
   # You can get this License Key from the Braintrust UI in Settings > Data Plane > Brainstore License Key.
   brainstore_license_key = var.brainstore_license_key
+  # Opt in only when the Terraform caller lacks application vault data access.
+  # grant_terraform_key_vault_administrator = true
 
   ### Postgres configuration
   # Postgres Compute: https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-compute
@@ -67,4 +75,14 @@ module "braintrust" {
 
   # CIDR block for the VNet. The core Braintrust services will be deployed in this VNet.
   vnet_address_space_cidr = "10.185.0.0/20"
+
+  ### Loop sandboxes (Sandbox Service)
+  # A dedicated AKS cluster of Firecracker workers for Loop. Requires kubelogin; see provider.tf.
+  # Enabled by default; set enable_loop_runtime = false to opt out.
+  # Only if the caller does not already have these permissions:
+  # sandbox_service_grant_terraform_cluster_admin = true
+  # sandbox_service_terraform_principal_id = "<stable-ci-principal-object-id>"
+  sandbox_service_version_tag = var.sandbox_service_version_tag
+  # Limit the sandbox cluster API to your Terraform runner and operators.
+  # sandbox_service_api_authorized_ip_ranges = ["<terraform-runner-egress-cidr>"]
 }

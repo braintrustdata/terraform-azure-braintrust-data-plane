@@ -49,3 +49,7 @@ terraform.rc
 !/.terraform.lock.hcl
 !/modules/k8s/.terraform.lock.hcl
 !/examples/default/.terraform.lock.hcl
+!/modules/sandbox-service/.terraform.lock.hcl
+
+# Ignore Python bytecode from the installer tests
+__pycache__/

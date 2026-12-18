@@ -239,3 +239,56 @@ output "private_link_service_id" {
   value       = var.enable_front_door ? module.front_door[0].private_link_service_id : null
   description = "The ID of the Private Link Service"
 }
+
+output "sandbox_service" {
+  description = "Sandbox Service details. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
+    endpoint                     = var.sandbox_service_drain ? null : module.sandbox_service[0].endpoint
+    pki_vault_name               = module.sandbox_service[0].pki_vault_name
+    cluster_name                 = module.sandbox_service[0].cluster_name
+    worker_node_pool_name        = module.sandbox_service[0].worker_node_pool_name
+    checkpoint_store             = module.sandbox_service[0].checkpoint_store
+    client_tls_key_vault_secrets = module.sandbox_service[0].client_tls_key_vault_secrets
+    loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
+    loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
+    loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
+    loop_runtime_principal_id    = local.sandbox_loop_runtime_principal_id
+  } : null
+}
+
+output "sandbox_service_kubernetes" {
+  description = "Sandbox Service cluster API endpoint and CA for the kubernetes.sandbox_service provider, which creates the installer Job. Authenticate with kubelogin. Null unless enable_loop_runtime is true."
+  value       = var.enable_loop_runtime ? module.sandbox_service[0].kubernetes : null
+}
+
+output "loop_runtime_helm_values" {
+  depends_on  = [azurerm_federated_identity_credential.loop_runtime, azurerm_role_assignment.loop_runtime_storage]
+  description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
+    loopRuntime = {
+      enabled = !var.sandbox_service_drain
+      # Run Loop Runtime from the same release as the workers.
+      image = {
+        tag = var.sandbox_service_version_tag
+      }
+      serviceAccount = {
+        azureClientId = local.sandbox_loop_runtime_client_id
+      }
+      sandbox = {
+        dnsUrl = module.sandbox_service[0].endpoint
+        image  = module.sandbox_service[0].sandbox_image
+        egressGateway = {
+          address      = module.sandbox_service[0].loop_egress_gateway_ip
+          sourceRanges = [module.sandbox_service[0].nodes_subnet_cidr]
+          url          = module.sandbox_service[0].loop_egress_gateway_url
+        }
+        azureKeyVaultTls = {
+          keyVaultName         = module.sandbox_service[0].pki_vault_name
+          clientCertSecretName = module.sandbox_service[0].client_tls_key_vault_secrets.client_cert
+          clientKeySecretName  = module.sandbox_service[0].client_tls_key_vault_secrets.client_key
+          serverCaSecretName   = module.sandbox_service[0].client_tls_key_vault_secrets.server_ca
+        }
+      }
+    }
+  } : null
+}

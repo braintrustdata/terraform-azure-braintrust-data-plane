@@ -42,3 +42,15 @@ output "private_link_service_network_security_group_id" {
   value       = var.enable_front_door ? azurerm_network_security_group.private_link_service[0].id : null
   description = "ID of the private link service subnet's network security group"
 }
+
+# Both subnets ignore address_prefixes changes, so read the deployed prefix.
+# The configured value can differ on deployments created with an earlier layout.
+output "services_subnet_cidr" {
+  value       = azurerm_subnet.services.address_prefixes[0]
+  description = "Deployed CIDR of the services subnet"
+}
+
+output "private_endpoint_subnet_cidr" {
+  value       = azurerm_subnet.private_endpoint.address_prefixes[0]
+  description = "Deployed CIDR of the private endpoint subnet"
+}
