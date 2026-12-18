@@ -1,4 +1,4 @@
-# Native Deployment package; workload IAM tradeoff accepted for the MVP.
+# Deployment manages runtime IAM within enrolled workload groups.
 locals {
   deployment_role_specs = {
     author      = jsondecode(file("${path.module}/permissions/roles/deployment-author.json"))
@@ -30,14 +30,14 @@ locals {
     secrets    = "b86a8fe4-44ce-4948-aee5-eccb2c155cd7"
     kubernetes = "b1ff04bb-8a4e-4dc4-8eb5-8693973ce19b"
   }
-  workload_data_grants = var.enable_deployment_permissions ? {
+  workload_data_grants = {
     for pair in setproduct(keys(local.workload_groups), keys(local.workload_data_roles)) :
     "${pair[0]}/${pair[1]}" => { workload = pair[0], role = local.workload_data_roles[pair[1]] }
-  } : {}
+  }
 }
 
 resource "azurerm_role_definition" "deployment" {
-  for_each           = var.enable_deployment_permissions ? local.deployment_role_specs : {}
+  for_each           = local.deployment_role_specs
   role_definition_id = uuidv5("url", "${local.role_namespace}/deployment-${each.key}")
   name               = "bt-${var.binding_name}-deployment-${each.key}"
   scope              = local.subscription_scope
@@ -55,7 +55,7 @@ resource "azurerm_role_definition" "deployment" {
 }
 
 resource "azurerm_role_assignment" "role_author" {
-  for_each           = var.enable_deployment_permissions ? local.workload_groups : {}
+  for_each           = local.workload_groups
   name               = uuidv5("url", "${local.role_namespace}/deployment-author/${each.key}")
   scope              = each.value.id
   role_definition_id = azurerm_role_definition.deployment["author"].role_definition_resource_id
@@ -65,7 +65,7 @@ resource "azurerm_role_assignment" "role_author" {
 }
 
 resource "azurerm_role_assignment" "runtime_assignments" {
-  for_each           = var.enable_deployment_permissions ? local.workload_groups : {}
+  for_each           = local.workload_groups
   name               = uuidv5("url", "${local.role_namespace}/deployment-assignments/${each.key}")
   scope              = each.value.id
   role_definition_id = azurerm_role_definition.deployment["assignments"].role_definition_resource_id
@@ -89,7 +89,6 @@ resource "azurerm_role_assignment" "workload_data" {
 # specific wildcards (for example privateDnsZones/*) remain usable. This is not
 # a complete privilege ceiling; transitive workload escalation is confirmed.
 resource "azurerm_policy_definition" "runtime_role_content" {
-  count        = var.enable_deployment_permissions ? 1 : 0
   name         = "bt-${var.binding_name}-runtime-role-content"
   policy_type  = "Custom"
   mode         = "All"
@@ -98,9 +97,9 @@ resource "azurerm_policy_definition" "runtime_role_content" {
 }
 
 resource "azurerm_resource_group_policy_assignment" "runtime_role_content" {
-  for_each             = var.enable_deployment_permissions ? local.workload_groups : {}
+  for_each             = local.workload_groups
   name                 = "bt-${var.binding_name}-runtime-role-content"
   resource_group_id    = each.value.id
-  policy_definition_id = azurerm_policy_definition.runtime_role_content[0].id
+  policy_definition_id = azurerm_policy_definition.runtime_role_content.id
   enforce              = true
 }

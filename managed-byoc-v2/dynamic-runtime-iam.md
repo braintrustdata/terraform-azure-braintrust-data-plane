@@ -4,7 +4,7 @@
 
 Braintrust's deployment workflow manages runtime IAM as the data plane changes.
 Customers establish the initial trust and allowed resource groups through the
-regional bootstrap. The MVP uses native Azure scopes, RBAC conditions, and
+regional bootstrap. The design uses native Azure scopes, RBAC conditions, and
 Policy and accepts broad workload authority inside those groups.
 
 ## Resource boundary
@@ -57,18 +57,19 @@ Microsoft explicitly warns that blocking known privileged role IDs does not
 block another custom or newly added role that permits assignments, unless its
 ID is also excluded. See [Microsoft's delegation warning](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles).
 
-For example, an administrator-created custom role may permit role assignments
-inside an enrolled group. Deployment can assign that role to a runtime identity
-it controls, and that identity can grant additional workload IAM administration
-back to Deployment. A definition-write Policy does not prevent assigning such
-an existing role. Blocking Deployment's direct grant of a built-in administrator
-role does not prevent this indirect path.
+Deployment can gain additional IAM authority within enrolled groups through
+the workload identities and permissions it manages. For example, a preexisting
+custom role may permit role assignments inside an enrolled group. Deployment
+can assign that role to a runtime identity it controls. That identity can
+then grant additional IAM permissions to Deployment within the group.
+The role-content Policy checks definition writes and leaves existing roles
+available for assignment. Blocking direct grants of built-in administrator
+roles still permits this indirect path.
 
-**This workload IAM authority is an accepted MVP tradeoff.** Dynamic runtime
-roles do not depend on a fixed bootstrap inventory of allowed IDs. The blocked
-roles and definition checks remain additional safeguards; they do not establish
-an AWS-style runtime permission ceiling. Protected bootstrap resources and
-unapproved scopes remain outside the accepted authority.
+Treat Deployment as a privileged administrator within enrolled groups.
+The controls limit direct operations without setting a general permissions
+ceiling. The bootstrap delegates no administration of protected bootstrap
+resources or unapproved groups.
 
 ## Human access and customer governance
 
@@ -86,5 +87,5 @@ barrier to workload data changes, privileged sessions, or all destructive action
 
 New workload services or integrations can require broader permissions. Changes
 to customer-owned bootstrap grants require customer review and application.
-Deployment continues managing runtime IAM within the enrolled scopes; the MVP
-does not introduce a separate customer runtime-IAM deployment process.
+Deployment manages runtime IAM changes within enrolled scopes as part of
+ordinary releases.

@@ -62,12 +62,12 @@ resource "azurerm_storage_container" "evidence" {
   }
 }
 
-# This permits writing evidence, including overwriting a blob; it is not WORM.
+# Operation records can be overwritten.
 resource "azurerm_role_definition" "evidence_writer" {
   role_definition_id = uuidv5("url", "${local.role_namespace}/evidence-writer")
   name               = "bt-${var.binding_name}-evidence-writer"
   scope              = local.subscription_scope
-  description        = "Write operation records in designated evidence containers; no blob read/delete grant."
+  description        = "Write operation records in designated containers without granting blob read or delete access."
   dynamic "permissions" {
     for_each = local.evidence_role_spec.permissions
     content {

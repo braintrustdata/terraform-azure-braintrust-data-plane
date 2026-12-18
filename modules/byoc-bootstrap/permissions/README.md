@@ -4,7 +4,7 @@
 
 The files below are consumed by the Terraform bootstrap. They ship with this
 submodule; customers do not maintain a second set of permission documents.
-Deployment and human packages have independent preview opt-ins.
+The preview uses separate installation settings for Deployment and human roles.
 
 | File | Purpose |
 | --- | --- |
@@ -35,8 +35,9 @@ custom JSON files alone are not the complete effective-access reference.
 The five [Observer and Diagnostics permission bodies](roles/human/README.md) are
 canonical inputs to `human_permissions.tf`. With `enable_human_permissions=true`,
 Terraform creates their definitions, mapping all four permission/exclusion
-arrays. Optional `observer_groups` creates standing Observer assignments at every
-enrolled workload group. Diagnostics definitions receive no assignments here.
+arrays. Each group in `observer_groups` receives standing Observer access at
+every enrolled workload group. The regional example binds Diagnostics roles
+separately at individual targets.
 
 See the [capability and assignment map](../../../managed-byoc-v2/permissions.md#human-profiles)
 for scopes, direct-delegation exclusions, and remaining live qualification.

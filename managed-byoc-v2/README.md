@@ -1,27 +1,21 @@
 # Azure managed BYOC access model
 
-This package describes Braintrust's Azure access model and customer controls
-for managed BYOC. It is a security and architecture reference. The regional
-bootstrap is a separate Terraform module distributed in this repository.
+Braintrust operates the data plane. The customer owns the Entra directory,
+Azure subscriptions, regional bootstraps, deployment state and audit destinations.
+Customers choose which workload groups Braintrust may administer and which
+resources support engineers may troubleshoot.
 
-This preview includes the standalone bootstrap and permission definitions.
-Braintrust will provide the integrated data-plane deployment configuration
-separately after qualification; this branch is not a complete managed BYOC
-installation package.
+**Design preview.** Review the [human access architecture](directory-integration.md#trust-and-scope),
+[activation sequence](diagnostics.md#activation-and-closure) and
+[permission map](permissions.md#human-profiles) alongside Deployment.
+Isolated tests covered an existing Guest's package assignments and individual
+activation and removal through Microsoft Entra Privileged Identity Management
+(PIM). Automated enrollment, eligibility renewal and end-to-end workload access
+remain under review.
 
-**Preview:** Deployment is implemented and has been exercised in a sandbox.
-Customer rollout qualification is still in progress. Observer/Diagnostics
-definitions and optional standing Observer group assignments are available
-through a separate opt-in. Live human authorization, workforce integration,
-and Diagnostics activation/expiry remain unqualified. Observer's permission
-definitions and group delivery have a limited sandbox test-principal pass.
-See the [human permission map](permissions.md#human-profiles).
-
-Braintrust operates the data plane; the customer owns the Azure tenant,
-subscription, bootstrap, deployment state, and audit destinations. The customer
-selects the resource groups that Braintrust may administer. A regional bootstrap
-can support multiple data planes; each additional region requires its own
-bootstrap. An Azure subscription is not inherently a regional resource.
+**Prerequisites.** Use a dedicated Azure subscription for managed BYOC.
+Managed support requires Microsoft Entra ID Governance or Entra Suite and
+applicable guest governance billing. See [directory prerequisites](directory-integration.md#customer-prerequisites).
 
 For the operating model and shared responsibilities, see
 [Braintrust BYOC](https://docs.braintrust.dev/admin/deployment/byoc).
@@ -35,44 +29,49 @@ For the operating model and shared responsibilities, see
 | Exact custom permissions, built-in roles, scopes, and conditions | [Permission guide](permissions.md) |
 | Trusted automation identity and named engineer access | [Identity guide](identity.md) |
 | Azure scopes and runtime IAM safeguards | [Workload IAM guide](dynamic-runtime-iam.md) |
-| Planned temporary human operations | [Diagnostics guide](diagnostics.md) |
-| Terraform inputs, outputs, and setup | [Bootstrap module](../modules/byoc-bootstrap/README.md) |
+| Customer directory setup, licensing and delegated authority | [Directory integration](directory-integration.md) |
+| Temporary human operations | [Diagnostics guide](diagnostics.md) |
+| Terraform configuration and customer handoffs | [Directory example](../examples/byoc-directory-integration/README.md) · [Regional example](../examples/byoc-bootstrap/README.md) |
 
 ## From review to deployment
 
-1. Review the access model with Braintrust. Select the subscription, region,
-   workload groups, deployment storage, and network access required for the
-   intended configuration. Confirm service registrations and capacity quotas.
-   Choose and configure a customer-managed remote Terraform backend for bootstrap;
-   provision its storage first if an existing backend is not available.
-2. Run the regional bootstrap using customer administrative credentials and
-   its separate remote state backend. It creates the protected
-   Deployment identity, federation trust, storage, and initial scoped grants,
-   and creates or enrolls the selected workload groups.
-3. Provide the non-secret bootstrap outputs to Braintrust for registration and
-   verification. The outputs identify the trusted identity, approved scopes,
-   and per-plane state and operation-record destinations.
-4. With a qualified integrated release, Braintrust deploys and operates each
-   data plane using a reviewed Terraform module and Helm chart version through
-   the registered Deployment identity.
+1. **Select the scope.** Choose the subscription, region and workload resource
+   groups. Confirm service registrations, quotas and network access. Prepare
+   customer-managed remote state outside Deployment's access, with separate
+   keys for directory configuration and each regional bootstrap.
+2. **Configure support access once per participating Entra directory.**
+   The identity team reviews the [directory module](../modules/byoc-directory-integration/README.md),
+   links the incident checks in the Entra portal and reviews delegated consent
+   separately. Pass the complete `regional_support` output to each regional
+   administrator. Deployment can be configured independently.
+3. **Bootstrap before deployment.** The subscription administrator applies the
+   [regional bootstrap](../modules/byoc-bootstrap/README.md) to create the
+   protected identity, federation trust, storage and scoped grants, and create
+   or enroll the workload groups. One bootstrap supports multiple data planes
+   in a subscription and region. Each additional region needs its own bootstrap.
+4. **Register and deploy.** Share the reviewed identity, scope and storage
+   identifiers with Braintrust. Keep bootstrap state and installer credentials private.
+   Braintrust uses Deployment to apply the agreed Terraform and Helm releases.
+5. **Bind Diagnostics after deployment.** The customer reapplies the regional
+   bootstrap with [approved resources and application namespaces](../examples/byoc-bootstrap/README.md#directory-managed-support).
+   Until then, the Diagnostics group has no workload grants from this bootstrap.
+   Observer covers matching resources as they appear in enrolled groups.
 
-Bootstrap must run first. Applying the data-plane module does not create or
-update its own bootstrap. New workload groups require a customer bootstrap
-update; ordinary releases manage runtime identities and roles within enrolled
-groups. Changes to bootstrap permissions require customer review and application.
+Braintrust manages routine infrastructure and application releases. Customers
+update the regional bootstrap to enroll new data planes, change Diagnostics
+targets or adopt new bootstrap permissions.
 
 ## Roles and access
 
 | Profile | Purpose | Access and availability |
 | --- | --- | --- |
-| Deployment | Automated infrastructure and application lifecycle | Privileged workload administration, required service data, deployment state, and operation-record delivery; implemented in the preview |
-| Observer | Standing human inspection | Opt-in group bindings for selected health, metrics, and metadata; effective human access still needs qualification |
-| Diagnostics | Temporary human operations and troubleshooting | Permission definitions available; named activation for changes, logs, configuration, and sessions remains planned |
+| Deployment | Automated infrastructure and application lifecycle | Standing workload administration, access to service data and deployment state, and permission to write operation records |
+| Observer | Standing read access for enrolled engineers | Inspect selected health, metrics and infrastructure metadata without per-use approval or PIM activation |
+| Diagnostics | Temporary troubleshooting and recovery | Each engineer requests PIM activation for up to two hours. Customers can require an additional approval. |
 
 Deployment trusts one designated Braintrust source identity through Microsoft
 Entra workload identity federation. It uses Azure access tokens without storing
-a customer client secret. Engineers will use individual customer-tenant Entra
-identities rather than Deployment credentials. See the [identity guide](identity.md).
+a customer client secret. Engineers sign in as named Guests in the customer directory. See the [identity guide](identity.md).
 
 ```mermaid
 flowchart TD
@@ -96,19 +95,28 @@ flowchart TD
 
 ### Effective access
 
-This table describes the Deployment package when enabled and the capabilities
-of the opt-in human definitions. Bootstrap can install standing Observer grants;
-it creates no Diagnostics assignments. Human authorization remains unqualified.
-See the [human capability and scope map](permissions.md#human-profiles).
+**Observer is the standing baseline for managed support.** Engineers can use it
+while enrolled, subject to customer sign-in policies. It grants no direct read
+access to application logs, stored workload data or secrets. Resource names,
+tags and metric dimensions can contain customer-supplied text.
 
-| Capability | Deployment | Observer | Diagnostics, activation planned |
+Before binding Observer, verify the [AKS prerequisites](permissions.md#permission-choices-and-limits)
+for every current and future cluster in enrolled groups. On a cluster without
+Entra integration, the cluster-user credential can confer administrator access.
+
+**Diagnostics adds temporary permissions** to that baseline. The customer
+assigns roles to the Diagnostics group at selected targets. One activation
+covers every target assigned to that group, even across regions.
+See the [capability and scope map](permissions.md#human-profiles).
+
+| Capability | Deployment | Observer | Diagnostics during activation |
 | --- | --- | --- | --- |
-| Infrastructure health and metadata | Yes, within enrolled scopes | Approved inspection | Approved inspection |
+| Infrastructure health and metadata | Yes, within enrolled scopes | Standing read access | Same as Observer |
 | Infrastructure and application changes | Privileged lifecycle management | No | Defined operational changes |
 | Deployment state | Read/write/delete in designated workload state containers | No | No direct grant |
-| Workload secrets, keys, and Blob data | Broad access within enrolled workload groups | No | Through approved operational paths |
+| Workload secrets, keys, and Blob data | Broad access within enrolled workload groups | No | No direct grant. Workload sessions and changes can expose data |
 | AKS application administration | Cluster administration for Terraform/Helm operations | Node/namespace metadata and metrics only | Configuration, workload changes, and sessions in approved namespaces |
-| Runtime identities, federation, roles, and grants | Dynamic management within enrolled groups; see IAM limits below | No | No intended IAM administration |
+| Runtime identities, federation, roles, and grants | Dynamic management within enrolled groups; see IAM limits below | No | No direct grant. Workload identities can provide indirect access |
 | Protected bootstrap identity, trust, and storage configuration | No management grant | No intended management grant | No intended management grant |
 | New workload-group enrollment or subscription administration | Customer bootstrap operation | No | No |
 
@@ -121,21 +129,18 @@ the granted role families and storage scopes.
 ## Resource groups and regions
 
 Each data plane has a primary enrolled workload resource group. AKS also creates
-a service-managed [node resource group](https://learn.microsoft.com/en-us/azure/aks/faq#why-are-two-resource-groups-created-with-aks) for its infrastructure. The protected
+a service-managed [node resource group](https://learn.microsoft.com/en-us/azure/aks/faq#why-are-two-resource-groups-created-with-aks-) for its infrastructure. The protected
 bootstrap group is separate and must never be enrolled as a workload group.
 
-Deployment administers every enrolled group under its regional bootstrap.
-Separate groups, state containers, or resource names do not isolate data planes
-from that shared identity. Access to unrelated groups, shared networks, or other
-subscriptions requires a separately reviewed exception. Using explicit groups
-permits a design for shared subscriptions; that configuration still requires
-qualification of existing inherited grants and dependencies.
+One dedicated subscription can host multiple Braintrust data planes across
+regions. Each regional Deployment identity administers all enrolled groups
+and can access each plane's state within that bootstrap. Shared subscriptions
+are exceptions that require a separate customer security review of existing
+resources, inherited access and dependencies.
 
-Observer group assignments in each regional bootstrap cover all matching
-resources and current/future AKS clusters inside its enrolled groups. Reuse the
-approved Observer groups across regions. Diagnostics definitions are also
-regional; their temporary assignments remain future activation work. Neither
-profile needs subscription-wide assignment merely to cover multiple regions.
+Reuse the directory's support groups in each region. Observer covers current
+and future matching resources in enrolled groups. Diagnostics covers only
+the targets bound to its group. Neither requires a subscription-wide grant.
 
 ## Customer controls and responsibilities
 
@@ -167,12 +172,11 @@ Deployment manages runtime identities, federation, custom roles, and assignments
 as workloads change. Customers do not maintain an expected inventory of runtime
 role IDs or apply a separate runtime IAM package for each release.
 
-Azure's native assignment conditions can restrict recipients and known role
-IDs. They cannot generally reject an assigned role by inspecting its permission
-contents. An existing privileged custom role available at an enrolled group can
-therefore provide additional IAM administration inside that group. **The MVP
-accepts this workload authority.** The blocked-role list is an additional
-safeguard, not a general permissions ceiling. See the [workload IAM limits](dynamic-runtime-iam.md#workload-iam-limits)
+**Treat Deployment as a privileged administrator within enrolled groups.**
+Azure RBAC conditions restrict direct assignments and Azure Policy limits
+runtime role definitions. Deployment can still gain additional IAM authority
+within those groups through the identities and permissions it manages.
+See the [workload IAM limits](dynamic-runtime-iam.md#workload-iam-limits)
 and [Microsoft's documented limitation](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles).
 
 Protected bootstrap administration, unapproved resource groups, subscription
@@ -183,40 +187,35 @@ bootstrap permissions.
 
 ## Temporary Diagnostics
 
-The planned Diagnostics workflow activates access for named engineers, with a
-maximum requested duration of two hours. Braintrust-managed activation is the
-default design. Customer-approved activation is a proposed option that still
-requires proof that equivalent workload grants cannot bypass its approval gate.
-It is not an available independent security guarantee in this preview.
+Each named engineer requests up to two hours. Braintrust-managed activation
+checks an authorized incident. The optional customer approval path adds a
+decision in Entra and a second incident check before access starts. This
+control depends on the Braintrust callback and applies to the PIM workflow.
+It cannot prevent equivalent grants through workload administration.
 
 Operational access can expose or modify customer data. Assignment expiry or
 removal does not guarantee immediate token revocation or termination of an
 existing connection. See the [Diagnostics guide](diagnostics.md) for the planned
 lifecycle and its limits.
 
-## Data retention and important limits
+## Security boundaries and recovery
 
-Data-plane retirement and bootstrap retirement are separate operations. Agree
-on retained application data, backups, state history, and operation records
-before deprovisioning. Do not remove a resource-group enrollment as a substitute
-for retiring its data plane. Customers retain independent recovery and final
-retirement authority.
+| Area | What to review |
+| --- | --- |
+| Subscription | Use a dedicated subscription. All data planes under one regional bootstrap share a Deployment identity. |
+| Deployment | Can access workload data and gain additional IAM authority through workload identities in enrolled groups. |
+| Bootstrap | The customer controls trust, enrollment and bootstrap state. Deployment has separate access to workload state and operation records. |
+| Observer | Standing access to selected metadata and metrics. No per-use approval or direct workload data grant. |
+| Diagnostics | Named activation for up to two hours with optional customer approval. Issued credentials and active sessions can outlive membership. |
+| Audit and recovery | Keep independent customer logs and recovery access. Deployment can modify workload state and overwrite operation records. |
 
-Understand these boundaries:
+When [revoking access](identity.md#revocation-and-recovery), review issued credentials,
+active sessions and identities that can restore access. Agree on retention of
+application data, backups, state history and operation records. Retire the
+data plane before removing its enrollment or retiring the bootstrap.
 
-- **Privileged deployment:** automation can access data and acquire additional
-  IAM authority inside enrolled workload groups.
-- **Shared access:** data planes under one bootstrap share Deployment authority;
-  separate names and state files do not create separate operator identities.
-- **Retention is not immutability:** Deployment can modify its workload state,
-  and operation-record write access permits overwriting. Versioning and soft
-  deletion aid recovery but do not prevent every destructive change.
-- **Revocation takes coordination:** customer cutoff must address new token
-  issuance, effective grants, issued credentials, active sessions, and the
-  authority to recreate access.
-- **Preview scope:** shared-subscription operation, the final infrastructure
-  baseline, production execution, human profiles, and full credential-lifetime
-  behavior need further qualification before customer rollout.
+**Preview scope.** The final infrastructure release, production execution,
+end-to-end support access and credential lifetimes still require qualification.
 
 ## Preview change history
 
@@ -226,4 +225,6 @@ Understand these boundaries:
 | 2026-12-03 | Clarified the proposed human-access lifecycle and onboarding. | Braintrust-managed activation, optional customer-approved PIM activation, and licensing/revocation considerations. |
 | 2026-12-11 | Introduced the regional bootstrap and Deployment access model. | Customer-enrolled groups, durable remote bootstrap state, and accepted workload IAM authority under native Azure controls. |
 | 2026-12-11 | Published reviewable bootstrap permissions consumed directly by Terraform. | Custom permission JSON, the native Policy rule, assignment conditions, and the complete role/scope map, including Microsoft built-in definitions. |
-| 2026-12-11 | Added opt-in Observer and Diagnostics permission definitions and standing Observer group assignments. | Human capabilities and scopes, AKS prerequisites, log-workspace limits, and the remaining human-access and activation qualification. |
+| 2026-12-11 | Added a Terraform option to install human role definitions and standing Observer assignments. | Human capabilities and scopes, AKS prerequisites, log-workspace limits, and the remaining human-access and activation qualification. |
+| 2026-12-18 | Added the [Entra support access design](directory-integration.md), diagrams and Terraform examples. | Guest sign-in and enrollment, standing Observer access, [Diagnostics activation and removal](diagnostics.md), optional customer approval and regional targets. |
+| 2026-12-18 | Made the full [Deployment permission set](permissions.md#deployment-assignment-map) standard in the regional bootstrap. | Standing workload permissions, indirect IAM authority and restrictions on direct role assignments to the directory integration service principals. |

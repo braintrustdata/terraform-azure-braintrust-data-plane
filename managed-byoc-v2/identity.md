@@ -3,9 +3,9 @@
 [Back to overview](README.md#start-here)
 
 Deployment uses a customer-owned managed identity and Microsoft Entra workload
-identity federation. Bootstrap can separately create human role definitions and
-bind already-provisioned customer-tenant Entra groups to Observer. Named workforce
-integration and temporary Diagnostics activation remain planned.
+identity federation. Engineers sign in individually as B2B Guests. The
+[directory integration](directory-integration.md) separates engineer enrollment
+and access activation from the Deployment identity.
 
 ## Deployment trust
 
@@ -14,6 +14,9 @@ group. Its federation trust accepts the exact designated Braintrust AWS source
 role through the account-specific outbound issuer and Azure exchange audience.
 Braintrust supplies those identifiers for customer review during onboarding.
 The trust does not admit the entire Braintrust account or arbitrary engineers.
+
+Separately, Deployment manages the workload identities and federation
+relationships that applications use inside enrolled resource groups.
 
 Entra exchanges the signed source assertion for Azure access tokens associated
 with Deployment. Braintrust does not store a customer client secret. The source
@@ -27,9 +30,9 @@ sequenceDiagram
     participant E as Customer Entra token service
     participant A as Azure and AKS resources
     B->>S: Obtain signed workload assertion
-    B->>E: Exchange assertion for Deployment access
+    B->>E: Exchange assertion
     E-->>B: Azure access token
-    B->>A: Operate under assigned Deployment permissions
+    B->>A: Use Deployment permissions
 ```
 
 Authentication establishes the caller. Resource assignments determine access.
@@ -43,33 +46,34 @@ endpoints require their own reviewed connectivity and DNS path. See
 
 ## Named engineer access
 
-The intended human model represents each eligible Braintrust engineer
-individually in the customer tenant through an approved Entra integration.
-Customer external-access and applicable sign-in policies govern that access.
-Engineers use their own identities and do not receive Deployment credentials.
+Braintrust uses workforce group membership to determine which engineers
+qualify for each support profile. Engineers authenticate through Braintrust
+Entra ID and redeem an invitation to the customer directory on first use.
+Customer policies may require a separate MFA registration.
 
-Observer provides opt-in standing access to selected health, metrics, and
-metadata through existing customer-tenant groups. Diagnostics is planned as a
-temporary assignment for a named engineer; bootstrap creates its definitions
-without assigning them. Enabling Diagnostics for one engineer should not elevate
-the entire support group.
-Approved support scope should include the enrolled data planes across regions;
-new regions and groups must be covered by their bootstrap configuration.
+Before granting support access, verify the mapping between the engineer's
+home tenant and object ID and the customer tenant and Guest object ID.
+An email address alone cannot establish this link. The customer controls
+external access, sign-in policy and group ownership. Engineers do not receive
+Deployment credentials.
 
-The [human definitions and assignment map](permissions.md#human-profiles) describe
-the bootstrap opt-in. Effective-role qualification, the workforce lifecycle,
-group provisioning, and applicable licensing remain under development. Directory
-integration does not itself grant Azure resource or Kubernetes permissions. See the [Diagnostics guide](diagnostics.md) for the
-planned operational lifecycle.
+The Observer access package delivers standing group membership. Enrolled
+engineers need no incident, separate approval or activation to inspect
+infrastructure. The package can still expire or be revoked. A separate
+Diagnostics package makes an engineer eligible to request temporary membership
+through PIM. Activating one person does not activate the rest of the support
+team. Each group receives its [Azure permissions](permissions.md#human-profiles)
+from separate regional assignments. Every active member receives the combined
+scope of those assignments.
 
 ## Onboarding and authorization
 
 | Component | Customer administration |
 | --- | --- |
 | Deployment bootstrap | Authorize the source identity, apply the regional Terraform bootstrap, and approve enrolled groups and storage |
-| Directory integration, planned | Authorize named external identities and their lifecycle, external-access policy, and any required provisioning |
-| Observer resource access, opt-in preview | Supply existing Entra group IDs; bootstrap assigns the two Observer components at enrolled workload groups |
-| Diagnostics resource access, planned activation | Use the predefined roles for temporary named assignments at approved resource and AKS namespace scopes |
+| [Directory integration](directory-integration.md) | Authorize named external identities and their lifecycle, external-access policy, and any required provisioning |
+| Standing Observer access | Bind both Observer roles to the designated group across enrolled workload groups |
+| Diagnostics resource access | Bind the PIM group to approved resources and AKS namespaces in each region |
 
 Subscription administration and directory administration are separate
 authorities. Customers must provide the appropriate administrators for each
@@ -88,5 +92,5 @@ connections follow the affected service's behavior.
 A durable cutoff must consider runtime identities and other grants inside the
 enrolled groups, not only the primary Deployment identity. Human offboarding
 must reconcile active assignments and sessions as well as directory membership.
-Stopping identity synchronization alone is not proof that all resource access
-has ended.
+See [enrollment and removal](directory-integration.md#enrollment-and-removal)
+for the separate package, eligibility and Guest lifecycle checks.

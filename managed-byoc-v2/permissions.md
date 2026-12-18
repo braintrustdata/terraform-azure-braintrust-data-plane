@@ -6,27 +6,28 @@ Review the assignment map together with the custom permission files, built-in
 role definitions, and conditions below. The customer-applied Terraform bootstrap
 consumes the permission files directly and supplies customer-specific identity
 and scope values. Customers do not maintain a separate copy of those documents.
-The [human profiles](#human-profiles) are an independent opt-in preview; live
-human authorization and temporary activation remain unqualified.
+The [human profiles](#human-profiles) combine standing Observer access and
+incident-based Diagnostics. Review the separate
+[directory permissions](directory-integration.md#directory-permissions) for
+enrollment, delegated application access and PIM.
 
 ## Deployment assignment map
 
-Every grant in this table goes to the regional Deployment managed identity.
-“Always” grants are installed by the baseline bootstrap. “Enabled” grants require
-`enable_deployment_permissions=true`; disabling that option does not remove the
-baseline Contributor, state, or operation-record grants.
+The regional bootstrap installs all of these standing grants together for the
+Deployment managed identity. Review them alongside the assignment conditions
+and role-content Policy below.
 
-| Area | Role definition | Assignment scope | Installed | Assignment condition |
-| --- | --- | --- | --- | --- |
-| Infrastructure | [Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged#contributor) | Every enrolled workload group | Always | None |
-| Workload state | [Storage Blob Data Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-contributor) | Each designated workload state container | Always | None |
-| Operation records | [Custom record writer](../modules/byoc-bootstrap/permissions/roles/operation-record-writer.json) | Each designated operation-record container | Always | None |
-| Runtime role authoring | [Custom role author](../modules/byoc-bootstrap/permissions/roles/deployment-author.json) | Every enrolled workload group | Enabled | No assignment condition; role writes are subject to the content Policy below |
-| Runtime assignments | [Custom assignment manager](../modules/byoc-bootstrap/permissions/roles/deployment-assignments.json) | Every enrolled workload group | Enabled | [Recipient and role restrictions](#assignment-conditions) |
-| Workload Blob data | [Storage Blob Data Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-contributor) | Every enrolled workload group | Enabled | None |
-| Workload keys | [Key Vault Crypto Officer](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security#key-vault-crypto-officer) | Every enrolled workload group | Enabled | None |
-| Workload secrets | [Key Vault Secrets Officer](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security#key-vault-secrets-officer) | Every enrolled workload group | Enabled | None |
-| Kubernetes administration | [AKS RBAC Cluster Admin](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/containers#azure-kubernetes-service-rbac-cluster-admin) | Every enrolled workload group | Enabled | None |
+| Area | Role definition | Assignment scope | Assignment condition |
+| --- | --- | --- | --- |
+| Infrastructure | [Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/privileged#contributor) | Every enrolled workload group | None |
+| Workload state | [Storage Blob Data Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-contributor) | Each designated workload state container | None |
+| Operation records | [Custom record writer](../modules/byoc-bootstrap/permissions/roles/operation-record-writer.json) | Each designated operation-record container | None |
+| Runtime role authoring | [Custom role author](../modules/byoc-bootstrap/permissions/roles/deployment-author.json) | Every enrolled workload group | None. The role-content Policy below applies to role writes. |
+| Runtime assignments | [Custom assignment manager](../modules/byoc-bootstrap/permissions/roles/deployment-assignments.json) | Every enrolled workload group | [Recipient and role restrictions](#assignment-conditions) |
+| Workload Blob data | [Storage Blob Data Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-contributor) | Every enrolled workload group | None |
+| Workload keys | [Key Vault Crypto Officer](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security#key-vault-crypto-officer) | Every enrolled workload group | None |
+| Workload secrets | [Key Vault Secrets Officer](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/security#key-vault-secrets-officer) | Every enrolled workload group | None |
+| Kubernetes administration | [AKS RBAC Cluster Admin](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/containers#azure-kubernetes-service-rbac-cluster-admin) | Every enrolled workload group | None |
 
 Contributor and the workload data roles provide broad access within enrolled
 groups. Role exclusions in one grant do not cancel another grant. The assignment
@@ -72,30 +73,29 @@ The linked Microsoft definitions are the permission reference for these grants.
 The [condition template](../modules/byoc-bootstrap/permissions/conditions/runtime-assignments.tftpl)
 applies to Deployment's runtime assignment-management grant. It restricts direct
 assignment creation/update and deletion to service-principal recipients and
-excludes:
+excludes the following recipients and roles.
 
-- Deployment's own principal and additional protected principal IDs supplied to
-  bootstrap.
+- Deployment itself and any additional protected principals. When configured
+  with `regional_support`, the regional example automatically excludes the
+  assignment, interactive and callback service principals.
 - Owner, User Access Administrator, and Role Based Access Control Administrator.
 - This bootstrap's custom role-authoring, assignment-management, and record-writer
   roles, plus all five human roles when the human package is enabled.
 
 The same recipient and role restrictions are checked against the request when
 creating/updating a grant and the existing assignment when deleting it.
-Terraform supplies the concrete GUID lists and condition version. The resulting
-condition and assignment scopes are visible in the Terraform plan and Azure
-assignment readback.
+Terraform supplies the GUIDs and condition version. Review the planned scopes
+and verify the resolved condition on the Azure assignment after deployment.
 
-These conditions do not follow an identity through every later grant. An
-existing privileged custom role assignable inside an enrolled group can provide
-another route to IAM administration. This is the accepted native Azure workload
-IAM tradeoff; see the [workload IAM limits and Microsoft reference](dynamic-runtime-iam.md#workload-iam-limits).
+Deployment may still acquire additional IAM authority through workload
+identities inside enrolled groups. These conditions only constrain its direct
+assignments. See the [workload IAM limits and Microsoft reference](dynamic-runtime-iam.md#workload-iam-limits).
 
 ## Role-content Policy
 
 The [runtime-role-content rule](../modules/byoc-bootstrap/permissions/guardrails/runtime-role-content.json)
-is assigned at every enrolled workload group when the Deployment package is
-enabled. It denies role-definition writes whose actions or data actions match
+applies to every enrolled workload group. It denies role-definition writes
+whose actions or data actions match
 `Microsoft.Authorization/*` or contain a wildcard in the provider namespace.
 Provider-specific wildcards remain possible.
 
@@ -105,18 +105,18 @@ on every identity or grant inside a workload group.
 
 ## Human profiles
 
-**Opt-in implementation; named human access is not yet qualified.**
-`enable_human_permissions=true` creates five custom role definitions. Supplying
-`observer_groups` also creates standing Observer assignments for existing
-customer-tenant Entra groups; an empty map creates definitions only. Bootstrap
-creates **no Diagnostics assignments**. Directory integration, temporary
-activation, and expiry remain separate work.
+Observer is standing read access for enrolled engineers. Only Diagnostics
+requires incident authorization and PIM activation. The preview example
+starts with human grants disabled so customers can review the definitions
+before assigning access. The [regional configuration](../examples/byoc-bootstrap/README.md#directory-managed-support)
+binds Observer across enrolled resource groups and Diagnostics at explicit
+targets. End-to-end workload access remains under review.
 
-Observer is the inspection baseline. Diagnostics retains Observer and adds
-temporary troubleshooting and recovery access, following the composition of the
-[AWS managed BYOC profiles](https://github.com/braintrustdata/terraform-aws-braintrust-data-plane/tree/main/managed-byoc).
-See the [bootstrap inputs and example](../modules/byoc-bootstrap/README.md#human-permissions-preview)
-to review the installation choices.
+The capability map assumes both packages for a Diagnostics engineer.
+Observer supplies the standing baseline through a separate group.
+Activating Diagnostics alone does not grant Observer permissions.
+See [directory enrollment](directory-integration.md#enrollment-and-removal)
+and the [bootstrap options](../modules/byoc-bootstrap/README.md#human-permissions-preview).
 
 ### Capability map
 
@@ -127,6 +127,7 @@ to review the installation choices.
 | Pod/controller specifications, ConfigMaps, events, and service routing | No | Read in approved namespaces; can contain sensitive configuration |
 | Application recovery | No | Delete pods; create/update Deployments and StatefulSets in approved namespaces |
 | Interactive workload sessions | No | Pod exec in approved namespaces |
+| Front Door | Profile and endpoint metadata | Also read routes, origin groups, origins, rule sets and rules on approved profiles |
 | PostgreSQL recovery | No | Restart and read/update server parameters on approved servers |
 | Redis service settings | No | Read legacy Redis and Azure Managed Redis settings |
 | Redis recovery | No | Legacy Redis force reboot only; can cause data loss |
@@ -138,16 +139,16 @@ to review the installation choices.
 ### Permission files and assignments
 
 Each component has a separate role definition. Enabling the package does not
-grant those roles to Deployment. Repeat the approved Observer configuration in
+grant those roles to Deployment. Repeat the Observer configuration in
 each regional bootstrap to cover enrolled data planes across regions.
 
-| Component | Permission source | Assignment scope | Bootstrap behavior |
+| Component | Permission source | Assignment scope | Regional behavior |
 | --- | --- | --- | --- |
 | Observer: Azure inspection | [observer-management.json](../modules/byoc-bootstrap/permissions/roles/human/observer-management.json) | Every enrolled workload group | Standing assignment to each supplied Observer group |
 | Observer: AKS connection and metadata | [observer-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/observer-kubernetes.json) | Every enrolled workload group, inherited by its AKS clusters | Standing assignment to each supplied Observer group |
-| Diagnostics: service settings and recovery | [diagnostics-management.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-management.json) | Intended activation scope: individually approved PostgreSQL, Redis, and Front Door resources | Definition only |
-| Diagnostics: workload troubleshooting | [diagnostics-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-kubernetes.json) | Intended activation scope: approved application namespaces under an AKS cluster | Definition only |
-| Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-logs.json) | Intended activation scope: approved dedicated Log Analytics workspace inside an enrolled group; shared-workspace isolation is unqualified | Definition only |
+| Diagnostics: service settings and recovery | [diagnostics-management.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-management.json) | individually approved PostgreSQL, Redis, and Front Door resources | Optional group binding per target in the example |
+| Diagnostics: workload troubleshooting | [diagnostics-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-kubernetes.json) | approved application namespaces under an AKS cluster | Optional group binding per target in the example |
+| Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-logs.json) | approved dedicated Log Analytics workspace inside an enrolled group; shared-workspace isolation is unqualified | Optional group binding per target in the example |
 
 Observer's group-level assignments cover current and future matching resources,
 including every AKS cluster created later in an enrolled group. Bootstrap can
@@ -165,9 +166,12 @@ are made at subscription, bootstrap, state-container, node-group, or shared
 network scopes. Deployment's direct delegation excludes the installed human
 role IDs for assignment creation/update and deletion.
 
-Diagnostics scopes in the table are the intended activation contract, not an
-implemented request or expiry gate. The future activation workflow must select
-and enforce them. Its namespace scope excludes `kube-system` by default.
+The [regional example](../examples/byoc-bootstrap/support.tf) creates a
+persistent group grant per `diagnostics_targets` entry. PIM governs temporary
+membership. Review `diagnostics_assignments` across regions because a single
+activation covers all targets assigned to that group. The example rejects
+`kube-*` namespaces. The customer must verify workload ownership and workspace
+dedication before granting access.
 
 ### Permission choices and limits
 
@@ -211,7 +215,7 @@ Microsoft's legacy table-access method. Bootstrap creates the definition only;
 log query behavior has not been qualified. See [Microsoft's table-access
 guidance](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/manage-table-access#configure-table-level-access-legacy-method).
 
-An eventual assignment would cover **all records in that workspace's
+A workspace assignment covers **all records in that workspace's
 `ContainerLogV2` table**, including every cluster and namespace sending logs
 there. A Kubernetes namespace assignment does not filter them. Use only an
 approved dedicated workload log workspace inside enrolled scopes; shared

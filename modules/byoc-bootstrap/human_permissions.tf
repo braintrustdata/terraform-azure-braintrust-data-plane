@@ -1,4 +1,4 @@
-# Human profiles are opt-in and separate from Deployment's workload authority.
+# Install human role definitions separately from Deployment's workload grants.
 # No Entra identities, federation, PIM schedules, or Diagnostics grants are made.
 locals {
   human_role_specs = {

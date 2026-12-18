@@ -12,7 +12,7 @@ output "deployment_identity" {
 }
 
 output "workloads" {
-  description = "Approved workload scopes, independent backends, and evidence destinations keyed by stable data-plane ID."
+  description = "Approved workload scopes, independent backends, and operation-record destinations keyed by stable data-plane ID."
   value = { for key, group in local.workload_groups : key => {
     resource_group_id   = group.id
     resource_group_name = group.name
@@ -72,7 +72,7 @@ output "deployment_assignment_ids" {
 }
 
 output "human_access" {
-  description = "Opt-in human role definitions and standing Observer assignments. Diagnostics has no assignments, federation, activation or expiry implementation here."
+  description = "Human role definitions and standing Observer assignments. The regional example handles Diagnostics assignments and Entra manages activation."
   value = {
     enabled = var.enable_human_permissions
     roles = { for key, role in azurerm_role_definition.human : key => {

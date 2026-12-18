@@ -4,9 +4,9 @@
 
 Deployment is the customer-owned managed identity used by Braintrust automation
 to provision, update, and retire data-plane infrastructure and apply application
-releases. It is a privileged workload administrator. The preview implements
-this permission package as an explicit bootstrap opt-in; production integration
-and final infrastructure qualification remain in progress.
+releases. The regional bootstrap installs its standing permissions
+and safeguards together. Production integration and final infrastructure
+qualification remain in progress.
 
 ## Preview package and execution
 
@@ -26,7 +26,7 @@ lifecycle behavior remain under qualification.
 | --- | --- |
 | Customer bootstrap administrator | Regional bootstrap group, Deployment identity and trust, initial role definitions and grants, state-account configuration, workload-group enrollment, and customer governance |
 | Deployment automation | Infrastructure, application releases, runtime managed identities and federation, custom roles, and assignments inside enrolled workload groups |
-| Customer directory administrator | Directory trust, external-user lifecycle, Conditional Access, and future human support integration |
+| Customer directory administrator | Directory trust, external-user lifecycle, Conditional Access, and [support integration](directory-integration.md) |
 | Customer recovery administrator | Independent access recovery, revocation, bootstrap changes, and final retirement |
 
 Bootstrap is a separate Terraform submodule in this repository. It runs before
@@ -54,11 +54,10 @@ it does not make the node group part of the bootstrap group.
 
 ## Workload IAM authority
 
-Native role-content Policy rejects specified unsafe runtime-role writes.
-Assignment conditions restrict direct recipients and listed role IDs. These are
-useful safeguards, but an existing privileged custom role assignable in a
-workload group can still provide additional IAM authority through a runtime
-identity. The MVP accepts this authority inside enrolled groups.
+Deployment is a privileged administrator of enrolled groups. Azure Policy
+limits runtime role definitions and RBAC conditions restrict direct grants.
+Deployment can still acquire additional IAM authority within these groups
+through workload identities and the roles available to them.
 
 Microsoft documents the [custom-role gap in role-ID exclusions](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-examples#example-allow-most-roles-but-dont-allow-others-to-assign-roles).
 There is no general permission ceiling on every identity that Deployment can

@@ -1,14 +1,13 @@
 # Regional bootstrap example
 
-**Bootstrap preview.** The native workload IAM tradeoff is accepted for the MVP;
-customer rollout and human-access qualifications remain open. See the
+**Design preview.** Review Deployment's workload IAM authority before enrolling
+groups. Effective human access to workloads remains under review. See the
 [module contract](../../modules/byoc-bootstrap/README.md) and
 [access model and preview limits](../../managed-byoc-v2/README.md).
 
 Run bootstrap as the customer administrator before any Deployment operation.
-Configure the exact AWS outbound-federation issuer and source role; enable
-outbound federation in the Braintrust source account independently. This example
-does not manage AWS.
+Configure the exact AWS outbound federation issuer and source role that
+Braintrust supplies. Braintrust enables federation in its source account.
 
 ## Bootstrap state prerequisite
 
@@ -41,23 +40,24 @@ workload_resource_groups = {
   default = {}
   staging = { name = "customer-bt-staging", create = false }
 }
-enable_deployment_permissions = true
 ```
 
-The human package is disabled by default. To review its installation without
-binding engineers, add:
+The regional bootstrap installs all [Deployment permissions](../../managed-byoc-v2/permissions.md#deployment-assignment-map)
+and safeguards together. Human permissions are disabled by default. To install
+the human role definitions without binding engineers, use an empty Observer map.
 
 ```hcl
 enable_human_permissions = true
 observer_groups         = {}
 ```
 
-An optional `observer_groups` map binds existing customer-tenant Entra groups to
-both Observer roles in every enrolled group, including future clusters. See the
+For managed support, [supply the directory output](#directory-managed-support).
+The preview switch controls installation. Enrolled engineers use Observer
+without per-use approval. For standalone configuration, `observer_groups` binds
+existing customer Entra groups to both Observer roles in every enrolled
+group, including future clusters. See the
 [human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
-Diagnostics receives definitions only; this example provides no activation,
-expiry, or workforce federation setup. `human_access` exports the definition
-and optional Observer assignment identifiers.
+`human_access` exports definition and Observer assignment identifiers.
 
 Provider registrations are an administrator prerequisite, not a subscription
 grant to Deployment. The main functional module uses Resources, Authorization,
@@ -82,6 +82,48 @@ plane's backend from `workloads.<plane>.state_backend` when preparing its
 separately qualified deployment configuration. Bootstrap permissions alone do
 not provide a complete data-plane installation. See the
 [Deployment guide](../../managed-byoc-v2/deployment.md#preview-package-and-execution).
-Bootstrap updates add groups and their state/evidence destinations. Removing
-enrollment or changing resource ownership requires the module's explicit
-retirement process and a reviewed plan.
+Bootstrap updates add groups and their state and operation-record destinations.
+Review the retirement plan before removing a group or transferring ownership.
+
+## Directory-managed support
+
+For the [directory integration](../../modules/byoc-directory-integration/README.md)
+pass the full `regional_support` output in place of `observer_groups`.
+The three principal IDs are customer directory **service principal object IDs**.
+The bootstrap excludes them from Deployment's direct role assignment changes.
+Verify the tenant, applications, groups, owners, effective PIM policy and
+membership before assigning roles. IDs alone cannot verify those controls.
+All enrolled clusters must use Entra authentication, Azure RBAC for Kubernetes
+and disabled local accounts before exposing Observer.
+
+```hcl
+enable_human_permissions = true
+regional_support = {
+  tenant_id                = "<customer-tenant-guid>"
+  observer_group_id        = "<observer-group-guid>"
+  diagnostics_group_id     = "<diagnostics-group-guid>"
+  assignments_principal_id = "<assignment-service-principal-object-guid>"
+  activation_principal_id  = "<interactive-service-principal-object-guid>"
+  callback_principal_id    = "<callback-service-principal-object-guid>"
+}
+diagnostics_targets = {}
+```
+
+This grants standing Observer access across enrolled groups. Diagnostics
+has no workload access until the customer binds targets.
+After deployment, add approved resources to `diagnostics_targets` and reapply
+the same regional bootstrap. For example, replace the empty map with
+
+```hcl
+diagnostics_targets = {
+  application = { plane = "default", kind = "aks", name = "my-cluster", namespace = "braintrust" }
+  database    = { plane = "default", kind = "postgres", name = "my-postgres" }
+}
+```
+
+[Target bindings](support.tf) accept `aks`, `postgres`, `redis`, `redis_enterprise`,
+`front_door` and `dedicated_logs`. Verify log workspace dedication separately.
+Scopes derive from enrolled workload groups. Each binding persists until removed.
+Review `diagnostics_assignments` across every participating region. Each active
+member receives **all** targets bound to the same group. New Diagnostics targets
+require a customer configuration update.

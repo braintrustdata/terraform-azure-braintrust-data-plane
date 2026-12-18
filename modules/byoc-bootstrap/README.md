@@ -7,12 +7,11 @@ Braintrust Deployment. It is distributed in the Azure data-plane repository and
 runs separately, before the data-plane root module, with customer administrative
 credentials and its own state.
 
-**Preview:** Deployment has sandbox functional and security evidence, including
-accepted additional IAM authority inside enrolled workload groups. Customer
-rollout and final infrastructure qualification remain in progress. The native
-Deployment package is an explicit opt-in. Human definitions and optional
-standing Observer bindings have a separate opt-in; live human authorization,
-workforce integration, and Diagnostics activation/expiry remain unqualified.
+**Design preview.** Deployment has privileged access inside enrolled groups.
+Review the full set of standing Deployment permissions before applying the
+bootstrap. Human permissions are installed separately. Managed support uses
+standing Observer access. Only Diagnostics requires activation. End-to-end
+workload access for support engineers remains under review.
 
 ## Created resources
 
@@ -22,11 +21,11 @@ workforce integration, and Diagnostics activation/expiry remain unqualified.
   enrolled by reference to existing groups.
 - One regional storage account with separate state and operation-record
   containers for each data plane.
-- Workload infrastructure, container data, and operation-record grants; enabling
-  the Deployment package adds runtime IAM, workload data/AKS grants, and native
+- Standing Deployment grants for infrastructure, runtime IAM, workload data,
+  AKS, state and operation records, with assignment conditions and a native
   role-content Policy.
-- Optional human role definitions and standing Observer group assignments when
-  the independent human package is enabled. Diagnostics has no assignments here.
+- Human role definitions when enabled, plus standing Observer assignments for
+  each supplied group. The regional example handles Diagnostics assignments.
 
 The root data-plane module does not call this bootstrap. Its own Terraform state
 must stay in a different customer-controlled backend outside Deployment access.
@@ -72,18 +71,19 @@ workload_resource_groups = {
   default = {}
   staging = { name = "customer-braintrust-staging", create = false }
 }
-enable_deployment_permissions = true
 ```
 
 Customer bootstrap updates enroll additional groups. Runtime roles remain
 dynamic and do not require a bootstrap inventory of expected role IDs.
-`protected_principal_ids` adds exclusions from direct Deployment role assignments;
-it does not constrain every indirect grant available through workload authority.
+`protected_principal_ids` excludes additional recipients from Deployment's
+direct role assignment changes. With `regional_support`, the regional example
+supplies the three directory integration service principals automatically.
+These exclusions do not constrain indirect grants through workload identities.
 
 ## Human permissions preview
 
-`enable_human_permissions` defaults to `false` independently of the Deployment
-package. Enabling it creates five customer-owned Observer/Diagnostics role
+`enable_human_permissions` defaults to `false` so directory setup can be staged.
+Enabling it creates five customer-owned Observer and Diagnostics role
 definitions from the bundled [human JSON permission files](permissions/roles/human/README.md).
 
 ```hcl
@@ -91,8 +91,10 @@ enable_human_permissions = true
 observer_groups         = {} # Definitions only; no human access assigned.
 ```
 
-To install standing Observer access, supply existing customer-tenant Entra group
-object IDs under stable labels:
+For managed support use the [regional example](../../examples/byoc-bootstrap/README.md#directory-managed-support).
+It passes the Observer group and protected service principals to this module.
+Direct callers supply the Observer group object IDs under stable labels and
+the integration's service principal object IDs in `protected_principal_ids`.
 
 ```hcl
 observer_groups = {
@@ -102,11 +104,10 @@ observer_groups = {
 
 Each supplied group receives both Observer components in every enrolled workload
 group, including existing and future AKS clusters in those groups. Use the same
-approved groups in each regional bootstrap for cross-region coverage. The map
-accepts group object IDs, not application/client IDs; this module creates no
-directory identities, membership, or federation. Group provisioning and
-membership are customer-approved prerequisites. Supplying groups while the
-human package is disabled is rejected.
+groups in each regional bootstrap for cross-region coverage. The directory
+integration manages membership separately. Engineers can use Observer
+throughout enrollment without per-use approval. The module rejects group
+IDs while the human package is disabled.
 
 Bootstrap runs before AKS: no cluster IDs or namespace inventory is required for
 these Observer bindings. Cluster use still requires Entra integration, Azure
@@ -119,11 +120,10 @@ Observer does not include pod specifications, ConfigMaps, logs, or exec. See the
 [capability/scope map](../../managed-byoc-v2/permissions.md#human-profiles) for the
 included metadata and limits.
 
-Diagnostics gets **definitions only**. This module accepts no Diagnostics
-principal and installs no permanent Diagnostics grant. The future temporary
-activation workflow must enforce the approved resource/namespace scopes,
-authorization, the two-hour maximum request, and grant removal. JSON and
-ordinary role definitions do not implement expiry. The log role targets the
+The module creates **Diagnostics definitions only**. The
+[regional example](../../examples/byoc-bootstrap/README.md#directory-managed-support)
+can separately assign them to the customer Diagnostics group at specific child
+scopes. PIM manages temporary membership in the directory. The log role targets the
 `ContainerLogV2` table in an approved dedicated Log Analytics workspace; it grants
 no AKS resource-context or namespace-based log isolation. Shared-workspace
 filtering remains separate qualification.
@@ -131,9 +131,9 @@ filtering remains separate qualification.
 All human definitions retain the bootstrap group in their assignable scopes;
 no human assignment is made there. Deployment's direct assignment condition
 excludes those role IDs when enabled. The accepted indirect workload IAM limit
-still applies. Role creation and group-bound Observer permissions have a limited
-sandbox pass. Named human sign-in, Diagnostics operations/log queries, activation,
-and expiry require separate qualification before operational use.
+still applies. Isolated checks covered group-bound Observer permissions and
+[named PIM activation](../../managed-byoc-v2/diagnostics.md) separately.
+End-to-end workload access, log queries and effective cutoff remain open.
 
 ## Outputs and deployment
 
@@ -143,8 +143,11 @@ destination. Singular scope/backend outputs are compatibility aliases for the
 `default` key and are null when it is absent.
 
 `human_access` exposes the enabled flag, role definition resource IDs/GUIDs and
-assignable scopes, and optional Observer assignment IDs/scopes. It explicitly
-reports that Diagnostics activation is not implemented; it contains no credentials.
+assignable scopes, and the configured Observer assignment IDs/scopes. It contains no
+credentials. `diagnostics_activation_implemented = false` refers to this
+module. The regional example reports `diagnostics_assignments` separately.
+The [directory integration](../byoc-directory-integration/README.md) governs
+membership.
 
 Run the [bootstrap example](../../examples/byoc-bootstrap/README.md) and retain
 its non-secret outputs in a trusted location. Braintrust uses the selected
@@ -157,9 +160,7 @@ for package availability.
 ## Permissions and important limits
 
 The [permission guide](../../managed-byoc-v2/permissions.md) is the complete grant
-map, including Microsoft built-in definitions and assignment conditions. Baseline
-infrastructure and state grants are installed independently of `enable_deployment_permissions`; the complete runtime IAM and
-workload data/AKS package requires that opt-in.
+map, including Microsoft built-in definitions and assignment conditions.
 
 Deployment receives no subscription-wide infrastructure/IAM assignment. It can
 administer all enrolled groups and their designated state containers. The native

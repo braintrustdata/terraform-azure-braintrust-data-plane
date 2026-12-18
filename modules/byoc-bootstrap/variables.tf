@@ -84,12 +84,6 @@ variable "workload_resource_groups" {
   }
 }
 
-variable "enable_deployment_permissions" {
-  description = "Opt in to the native Deployment IAM/data permission package. See the documented workload IAM authority and preview limits."
-  type        = bool
-  default     = false
-}
-
 variable "protected_principal_ids" {
   description = "Additional protected principal IDs excluded from direct Deployment assignments. This is not a transitive permission ceiling."
   type        = set(string)
@@ -101,7 +95,7 @@ variable "protected_principal_ids" {
 }
 
 variable "enable_human_permissions" {
-  description = "Opt in to review-stage Observer/Diagnostics role definitions and optional standing Observer group grants. Does not implement Diagnostics activation or expiry."
+  description = "Install human role definitions and grant standing Observer access to each supplied group. Diagnostics activation is separate."
   type        = bool
   default     = false
   nullable    = false

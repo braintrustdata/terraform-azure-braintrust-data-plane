@@ -35,21 +35,15 @@ variable "workload_resource_groups" {
   default     = { default = {} }
 }
 
-variable "enable_deployment_permissions" {
-  description = "Opt in to the native Deployment IAM/data permission package and its documented workload authority."
-  type        = bool
-  default     = false
-}
-
 variable "enable_human_permissions" {
-  description = "Create review-stage human role definitions. Diagnostics activation/expiry remain separate."
+  description = "Install human role definitions and assign standing Observer access to configured groups. PIM manages Diagnostics activation."
   type        = bool
   default     = false
   nullable    = false
 }
 
 variable "observer_groups" {
-  description = "Existing customer-tenant Observer Entra group object IDs keyed by stable labels; empty installs definitions only."
+  description = "Standalone Observer groups keyed by stable labels. Leave empty when using regional_support."
   type        = map(string)
   default     = {}
   nullable    = false

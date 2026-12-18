@@ -48,6 +48,7 @@ terraform.rc
 
 # Runnable IAM preview configurations retain reviewed provider versions/checksums.
 !/examples/byoc-bootstrap/.terraform.lock.hcl
+!/examples/byoc-directory-integration/.terraform.lock.hcl
 
 # Local cloud-test evidence is not part of the public preview.
 /.local-validation/

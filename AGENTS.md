@@ -60,11 +60,11 @@ Unlike AWS API Gateway (which has an explicit route allowlist), Azure Front Door
   access and creates the workload group for data-plane/AKS infrastructure.
   The MVP uses native Azure controls; do not add a custom assignment controller
   or customer-managed runtime IAM fallback. Dynamic runtime roles must not require
-  a fixed role-ID inventory in bootstrap. The Deployment-only sandbox security
-  pass is complete. The user accepted additional IAM authority inside enrolled
-  workload groups as an MVP tradeoff on December 11, 2026; protected bootstrap
-  resources and unapproved scopes remain outside the delegation. Keep grants
-  opt-in for the preview. Human profiles, full credential lifecycle, production
-  execution, and the final infrastructure integration require separate
-  qualification. Do not claim AWS permissions-boundary equivalence, exhaustive
-  scope containment, or human approval isolation from the sampled tests.
+  a fixed role-ID inventory in bootstrap. Install all standing Deployment
+  permissions and their safeguards together. Keep human permission installation
+  separate for staged directory integration. Deployment can gain additional IAM
+  authority within enrolled workload groups. Bootstrap administration and
+  unapproved scopes are outside the intended delegation. Distinguish direct
+  assignment restrictions from effective authority. Do not claim exhaustive
+  scope containment, independent human approval enforcement or production
+  readiness based on isolated tests.
