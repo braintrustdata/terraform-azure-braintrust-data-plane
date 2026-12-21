@@ -341,6 +341,7 @@ run "defaults" {
       local.installer_config.pki_vault_name != local.installer_config.license_vault_name &&
       output.pki_vault_name == local.installer_config.pki_vault_name &&
       !azurerm_key_vault.pki.public_network_access_enabled &&
+      azurerm_storage_account.checkpoints.public_network_access == "Disabled" &&
       azurerm_private_endpoint.pki.private_service_connection[0].private_connection_resource_id == azurerm_key_vault.pki.id &&
       alltrue([for grant in azurerm_role_assignment.loop_runtime_client_tls : startswith(grant.scope, "${azurerm_key_vault.pki.id}/secrets/") && !startswith(grant.scope, var.key_vault_id)]) &&
       azurerm_role_assignment.installer_license.scope == var.brainstore_license_key_secret_id
