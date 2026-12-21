@@ -63,7 +63,7 @@ def check(contract, chart, create_namespace, loop_enabled):
         values["brainstore"][role] = {
             "nodeSelector": contract["placement"]["brainstore"]
         }
-    values.update(copy.deepcopy(contract["loop"]))
+    values.update(copy.deepcopy(contract["loop"] or {"loopRuntime": {}}))
     values["loopRuntime"]["enabled"] = loop_enabled
     values["loopRuntime"]["nodeSelector"] = contract["placement"]["services"]
     with tempfile.TemporaryDirectory() as directory:
@@ -148,7 +148,11 @@ def main():
     assert any(e.get("test_summary", {}).get("status") == "pass" for e in events), (
         "Terraform tests did not pass"
     )
-    for run in ["application_handoff", "application_handoff_custom_names"]:
+    for run in [
+        "application_handoff",
+        "application_handoff_custom_names",
+        "application_handoff_without_loop",
+    ]:
         event = next(
             e
             for e in events
@@ -156,8 +160,11 @@ def main():
         )
         output = event["test_state"]["outputs"]["application_contract"]
         assert not output["sensitive"]
+        has_overlay = output["value"]["loop"] is not None
+        assert has_overlay == (run != "application_handoff_without_loop")
+        loop_modes = [False, True] if args.azure_loop and has_overlay else [False]
         for create_namespace in [False, True]:
-            for loop in [False, True] if args.azure_loop else [False]:
+            for loop in loop_modes:
                 check(output["value"], args.chart, create_namespace, loop)
 
 

@@ -230,3 +230,21 @@ run "application_handoff_custom_names" {
     error_message = "Configured identities must survive the root module handoff."
   }
 }
+
+run "application_handoff_without_loop" {
+  command = apply
+  module { source = "./tests/fixtures/computed-runtime-identity" }
+  providers = {
+    azurerm    = azurerm
+    azapi      = azapi
+    kubernetes = kubernetes
+    http       = http
+    time       = time
+    random     = random
+  }
+  variables { enable_loop_runtime = false }
+  assert {
+    condition     = output.application_contract.loop == null && module.braintrust.sandbox_service == null
+    error_message = "Opting out must omit both the sandbox and the Loop Helm overlay."
+  }
+}

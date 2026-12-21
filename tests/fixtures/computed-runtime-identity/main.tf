@@ -25,6 +25,7 @@ module "braintrust" {
   braintrust_org_name         = "demo"
   brainstore_license_key      = "synthetic"
   workload_identity           = var.workload_identity
+  enable_loop_runtime         = var.enable_loop_runtime
   create_aks_cluster          = true
   sandbox_service_version_tag = "v2.27.0"
 
@@ -52,4 +53,9 @@ variable "workload_identity" {
   description = "Forward the requested workload names through the composed test root."
   type        = any
   default     = {}
+}
+
+variable "enable_loop_runtime" {
+  type    = bool
+  default = true
 }
