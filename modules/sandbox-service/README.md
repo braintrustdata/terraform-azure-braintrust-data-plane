@@ -219,8 +219,12 @@ containers before resuming traffic.
   Edsv6, and Lsv3 sizes. The default is `Standard_D16ds_v6`.
 - When you bring your own VNet, set `sandbox_service_existing_vnet_cidrs`,
   `sandbox_service_nodes_subnet_cidr` and `sandbox_service_loop_egress_gateway_ip`.
-  For an external application cluster, provide both
+  For a caller-managed Loop Runtime identity, set
+  `create_loop_runtime_identity = false` and provide both
   `sandbox_loop_runtime_principal_id` and `sandbox_loop_runtime_client_id`.
+  Use this mode for an external application cluster or for an identity created
+  in the same Terraform apply. Configure its federation and blob permissions
+  separately. Existing configurations with plan-known IDs may omit the switch.
 
 ## What it creates
 

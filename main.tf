@@ -39,7 +39,8 @@ module "kms" {
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
   custom_tags                = var.custom_tags
 
-  grant_terraform_key_vault_administrator = var.grant_terraform_key_vault_administrator
+  grant_terraform_key_vault_administrator        = var.grant_terraform_key_vault_administrator
+  terraform_key_vault_administrator_principal_id = var.terraform_key_vault_administrator_principal_id
 }
 
 module "main_vnet" {
@@ -204,7 +205,12 @@ locals {
   ), null)
   # Loop uses its own identity for Brainstore, code bundles and client TLS.
   # Callers supplying an identity manage its federation and storage grants.
-  create_loop_runtime_identity = var.enable_loop_runtime && var.create_aks_cluster && var.sandbox_loop_runtime_principal_id == null
+  # The explicit switch keeps resource counts known when caller-supplied IDs
+  # are computed by another resource in the same plan. Null preserves the
+  # previous automatic selection for callers with plan-known identity IDs.
+  create_loop_runtime_identity = var.enable_loop_runtime && var.create_aks_cluster && (
+    var.create_loop_runtime_identity != null ? var.create_loop_runtime_identity : var.sandbox_loop_runtime_principal_id == null
+  )
   sandbox_loop_runtime_principal_id = try(coalesce(
     var.sandbox_loop_runtime_principal_id,
     local.create_loop_runtime_identity ? azurerm_user_assigned_identity.loop_runtime[0].principal_id : null,

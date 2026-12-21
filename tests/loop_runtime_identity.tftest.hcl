@@ -184,3 +184,95 @@ run "reject_duplicate_admin_operator" {
   }
   expect_failures = [var.sandbox_service_operator_principal_ids]
 }
+
+run "explicit_external_identity" {
+  command = apply
+  variables {
+    create_loop_runtime_identity      = false
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  assert {
+    condition = (
+      length(azurerm_user_assigned_identity.loop_runtime) == 0 &&
+      length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
+      length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
+      output.sandbox_service.loop_runtime_principal_id == var.sandbox_loop_runtime_principal_id &&
+      output.loop_runtime_helm_values.loopRuntime.serviceAccount.azureClientId == var.sandbox_loop_runtime_client_id
+    )
+    error_message = "External identity mode must use the supplied IDs without managing identity, federation or blob grants."
+  }
+}
+
+run "external_identity_requires_principal" {
+  command = plan
+  variables { create_loop_runtime_identity = false }
+  expect_failures = [var.sandbox_loop_runtime_principal_id]
+}
+
+run "external_identity_requires_client_id" {
+  command = plan
+  variables {
+    create_loop_runtime_identity      = false
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+  }
+  expect_failures = [var.sandbox_loop_runtime_client_id]
+}
+
+run "reject_external_identity_in_creation_mode" {
+  command = plan
+  variables {
+    create_loop_runtime_identity      = true
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  expect_failures = [var.sandbox_loop_runtime_principal_id]
+}
+
+run "reject_creation_mode_on_external_cluster" {
+  command = plan
+  variables {
+    create_aks_cluster                = false
+    create_loop_runtime_identity      = true
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  expect_failures = [var.create_loop_runtime_identity]
+}
+
+run "application_admin_grant_requires_pinned_principal" {
+  command = plan
+  variables { grant_terraform_key_vault_administrator = true }
+  expect_failures = [var.terraform_key_vault_administrator_principal_id]
+}
+
+run "explicit_creation_mode" {
+  command = apply
+  variables { create_loop_runtime_identity = true }
+  assert {
+    condition = (
+      length(azurerm_user_assigned_identity.loop_runtime) == 1 &&
+      length(azurerm_federated_identity_credential.loop_runtime) == 1 &&
+      output.loop_runtime_helm_values.loopRuntime.serviceAccount.azureClientId == azurerm_user_assigned_identity.loop_runtime[0].client_id
+    )
+    error_message = "Explicit creation mode must keep the module-managed identity and federation path."
+  }
+}
+
+run "external_application_cluster" {
+  command = apply
+  variables {
+    create_aks_cluster                = false
+    create_loop_runtime_identity      = false
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  assert {
+    condition = (
+      length(module.k8s) == 0 &&
+      length(azurerm_user_assigned_identity.loop_runtime) == 0 &&
+      output.sandbox_service.loop_runtime_principal_id == var.sandbox_loop_runtime_principal_id
+    )
+    error_message = "An external application cluster must use the supplied runtime identity."
+  }
+}

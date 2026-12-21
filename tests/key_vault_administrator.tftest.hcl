@@ -1,0 +1,103 @@
+mock_provider "azurerm" {
+  mock_data "azurerm_client_config" {
+    defaults = {
+      tenant_id       = "00000000-0000-0000-0000-000000000001"
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+      object_id       = "00000000-0000-0000-0000-0000000000ee"
+    }
+  }
+  mock_resource "azurerm_key_vault" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv"
+    }
+  }
+  mock_resource "azurerm_private_dns_zone" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+    }
+  }
+  mock_resource "azurerm_private_endpoint" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateEndpoints/demo-kv"
+    }
+  }
+  mock_resource "azurerm_application_security_group" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/applicationSecurityGroups/demo-kv"
+    }
+  }
+
+}
+mock_provider "time" {}
+
+variables {
+  deployment_name            = "demo"
+  resource_group_name        = "demo"
+  location                   = "eastus2"
+  private_endpoint_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo/subnets/endpoint"
+  virtual_network_id         = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/virtualNetworks/demo"
+}
+
+run "admin_grant_off_by_default" {
+  command = plan
+  module { source = "./modules/kms" }
+  assert {
+    condition     = length(azurerm_role_assignment.terraform_key_vault_administrator) == 0 && length(time_sleep.terraform_key_vault_administrator) == 0
+    error_message = "The module must not grant application vault administration by default."
+  }
+}
+
+run "ci_admin_grant" {
+  command = apply
+  module { source = "./modules/kms" }
+  variables {
+    grant_terraform_key_vault_administrator        = true
+    terraform_key_vault_administrator_principal_id = "00000000-0000-0000-0000-0000000000ee"
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.terraform_key_vault_administrator[0].principal_id == var.terraform_key_vault_administrator_principal_id &&
+      azurerm_role_assignment.terraform_key_vault_administrator[0].scope == output.key_vault_id &&
+      azurerm_role_assignment.terraform_key_vault_administrator[0].role_definition_name == "Key Vault Administrator"
+    )
+    error_message = "The optional grant must target the pinned principal on the application vault."
+  }
+}
+
+run "another_runner_keeps_ci_admin" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    grant_terraform_key_vault_administrator        = true
+    terraform_key_vault_administrator_principal_id = "00000000-0000-0000-0000-0000000000ee"
+  }
+  override_data {
+    target = data.azurerm_client_config.current
+    values = {
+      object_id       = "00000000-0000-0000-0000-000000000099"
+      tenant_id       = "00000000-0000-0000-0000-000000000001"
+      subscription_id = "00000000-0000-0000-0000-000000000002"
+    }
+  }
+  assert {
+    condition     = azurerm_role_assignment.terraform_key_vault_administrator[0].principal_id == var.terraform_key_vault_administrator_principal_id
+    error_message = "Changing the signed-in runner must not transfer the application vault admin grant from CI to that runner."
+  }
+}
+
+run "admin_grant_requires_pinned_principal" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables { grant_terraform_key_vault_administrator = true }
+  expect_failures = [var.terraform_key_vault_administrator_principal_id]
+}
+
+run "admin_grant_rejects_blank_principal" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    grant_terraform_key_vault_administrator        = true
+    terraform_key_vault_administrator_principal_id = "  "
+  }
+  expect_failures = [var.terraform_key_vault_administrator_principal_id]
+}
