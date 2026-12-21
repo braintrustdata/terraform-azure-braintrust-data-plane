@@ -47,10 +47,12 @@ and key operations. Establish the intended path before tightening existing acces
 
 The AzureServices exception admits supported trusted services, including applicable
 customer-managed encryption integrations. It can remain effective with public
-access disabled. `bypass="None"` is available, but all CMK consumers must be proven
-to work with that selection. It does not allow arbitrary Outpost or Azure workloads
-through the firewall. This PR's offline tests do not qualify those service paths.
-See [Microsoft's network security documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security).
+access disabled. Restricted application vaults require `bypass="AzureServices"`
+because this module always uses customer-managed keys for PostgreSQL and storage.
+Configurations combining Deny or disabled public access with `bypass="None"` are
+rejected. See [PostgreSQL CMK networking requirements](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption).
+The exception does not admit arbitrary Outpost or Azure workloads. Offline tests
+do not qualify these live service paths. See [Microsoft's network security documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security).
 
 The standard profile retains public API access for the runner and private
 workload paths. Private-only application vault qualification remains a separate

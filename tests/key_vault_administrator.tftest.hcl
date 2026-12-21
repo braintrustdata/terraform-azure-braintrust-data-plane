@@ -135,13 +135,13 @@ run "private_network" {
   variables {
     key_vault_network_access = {
       public_network_access_enabled = false
-      network_acls                  = { bypass = "None" }
+      network_acls                  = { bypass = "AzureServices" }
     }
   }
   assert {
     condition = (
       !azurerm_key_vault.main.public_network_access_enabled &&
-      azurerm_key_vault.main.network_acls[0].bypass == "None" &&
+      azurerm_key_vault.main.network_acls[0].bypass == "AzureServices" &&
       azurerm_private_dns_zone.key_vault.name == "privatelink.vaultcore.azure.net"
     )
     error_message = "Private mode must disable public access and retain private DNS."
@@ -170,5 +170,19 @@ run "reject_invalid_firewall_enum" {
   command = plan
   module { source = "./modules/kms" }
   variables { key_vault_network_access = { network_acls = { bypass = "All" } } }
+  expect_failures = [var.key_vault_network_access]
+}
+
+run "reject_restricted_vault_without_cmk_bypass" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables { key_vault_network_access = { network_acls = { bypass = "None" } } }
+  expect_failures = [var.key_vault_network_access]
+}
+
+run "reject_private_vault_without_cmk_bypass" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables { key_vault_network_access = { public_network_access_enabled = false, network_acls = { default_action = "Allow", bypass = "None" } } }
   expect_failures = [var.key_vault_network_access]
 }

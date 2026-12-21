@@ -489,6 +489,14 @@ variable "key_vault_network_access" {
     )
     error_message = "IP allowlists require public_network_access_enabled=true and network_acls.default_action=Deny."
   }
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Allow") ||
+      var.key_vault_network_access.network_acls.bypass == "AzureServices"
+    )
+    error_message = "Restricted application vaults require AzureServices bypass for the module's PostgreSQL and storage customer-managed encryption keys."
+  }
+
 }
 
 variable "workload_identity" {
