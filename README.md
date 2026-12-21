@@ -186,3 +186,5 @@ See [AKS platform and workload identities](docs/aks-platform-identity.md) for th
 resource-group management grant, application identity wiring, and upgrade guidance.
 
 See [application Key Vault networking](docs/key-vault-networking.md) for optional firewall rules, executor connectivity and private access.
+
+See [workload identity names](docs/workload-identity.md) for namespace and service account customization.

@@ -116,3 +116,38 @@ variable "authentication" {
     error_message = "authentication.admin_group_object_ids must contain Entra group object UUIDs."
   }
 }
+
+variable "workload_identity" {
+  description = "Effective application namespace and Kubernetes service account names for Azure federation. Match the Helm namespace and account names. Changing these subjects requires a coordinated rollout."
+  type = object({
+    namespace = optional(string, "braintrust")
+    service_accounts = optional(object({
+      api        = optional(string, "braintrust-api")
+      brainstore = optional(string, "brainstore")
+    }), {})
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = (
+      length(var.workload_identity.namespace) <= 63 &&
+      can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", var.workload_identity.namespace))
+    )
+    error_message = "workload_identity.namespace must be a Kubernetes DNS label, at most 63 lowercase alphanumeric or hyphen characters."
+  }
+
+  validation {
+    condition = alltrue([for name in values(var.workload_identity.service_accounts) :
+      length(name) <= 253 && alltrue([for label in split(".", name) :
+        length(label) <= 63 && can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", label))
+      ])
+    ])
+    error_message = "Workload service account names must be valid Kubernetes DNS subdomains."
+  }
+
+  validation {
+    condition     = length(distinct(values(var.workload_identity.service_accounts))) == length(values(var.workload_identity.service_accounts))
+    error_message = "Use distinct service account names for each workload."
+  }
+}

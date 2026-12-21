@@ -79,3 +79,24 @@ run "platform_management_and_application_data_access_are_separate" {
     error_message = "Application storage access must remain assigned to the workload identity at the intended storage account."
   }
 }
+
+run "custom_federation_subjects" {
+  command = plan
+  variables {
+    workload_identity = { namespace = "custom-ns", service_accounts = { api = "custom-api", brainstore = "custom-store" } }
+  }
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.braintrust_api.subject == "system:serviceaccount:custom-ns:custom-api" &&
+      azurerm_federated_identity_credential.brainstore.subject == "system:serviceaccount:custom-ns:custom-store" &&
+      azurerm_federated_identity_credential.braintrust_api.user_assigned_identity_id == azurerm_user_assigned_identity.braintrust_service_account.id
+    )
+    error_message = "Custom subjects must retain the workload identity and grant boundaries."
+  }
+}
+
+run "reject_invalid_namespace" {
+  command = plan
+  variables { workload_identity = { namespace = "Invalid_Namespace" } }
+  expect_failures = [var.workload_identity]
+}

@@ -76,6 +76,7 @@ module "k8s" {
   services_pool_max_count   = var.aks_services_pool_max_count
   services_pool_min_count   = var.aks_services_pool_min_count
   system_pool_vm_size       = var.aks_system_pool_vm_size
+  workload_identity         = var.workload_identity
   authentication            = var.aks_authentication
   location                  = var.location
   key_vault_id              = local.key_vault_id
@@ -239,7 +240,7 @@ resource "azurerm_federated_identity_credential" "loop_runtime" {
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = module.k8s[0].oidc_issuer_url
   # Matches the braintrust chart's default namespace and loopRuntime.serviceAccount.name.
-  subject = "system:serviceaccount:braintrust:braintrust-loop-runtime"
+  subject = "system:serviceaccount:${var.workload_identity.namespace}:${var.workload_identity.service_accounts.loop_runtime}"
 }
 
 resource "azurerm_role_assignment" "loop_runtime_storage" {

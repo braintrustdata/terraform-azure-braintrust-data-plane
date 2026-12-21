@@ -227,7 +227,7 @@ resource "azurerm_federated_identity_credential" "braintrust_api" {
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = azurerm_kubernetes_cluster.aks.oidc_issuer_url
   user_assigned_identity_id = azurerm_user_assigned_identity.braintrust_service_account.id
-  subject                   = "system:serviceaccount:braintrust:braintrust-api"
+  subject                   = "system:serviceaccount:${var.workload_identity.namespace}:${var.workload_identity.service_accounts.api}"
 }
 
 resource "azurerm_federated_identity_credential" "brainstore" {
@@ -235,7 +235,7 @@ resource "azurerm_federated_identity_credential" "brainstore" {
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = azurerm_kubernetes_cluster.aks.oidc_issuer_url
   user_assigned_identity_id = azurerm_user_assigned_identity.braintrust_service_account.id
-  subject                   = "system:serviceaccount:braintrust:brainstore"
+  subject                   = "system:serviceaccount:${var.workload_identity.namespace}:${var.workload_identity.service_accounts.brainstore}"
 }
 
 # Uncommenting these plus the private_* ones in the k8s cluster above makes the cluster private.

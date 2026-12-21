@@ -272,6 +272,7 @@ output "loop_runtime_helm_values" {
         tag = var.sandbox_service_version_tag
       }
       serviceAccount = {
+        name          = var.workload_identity.service_accounts.loop_runtime
         azureClientId = local.sandbox_loop_runtime_client_id
       }
       sandbox = {
@@ -291,4 +292,9 @@ output "loop_runtime_helm_values" {
       }
     }
   } : null
+}
+
+output "workload_identity_configuration" {
+  description = "Effective namespace and service account names. Match these in the application Helm release. Caller-managed identities must federate these subjects themselves."
+  value       = var.workload_identity
 }
