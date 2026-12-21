@@ -27,6 +27,7 @@ module "braintrust" {
   brainstore_license_key = var.brainstore_license_key
   # Opt in only when the Terraform caller lacks application vault data access.
   # grant_terraform_key_vault_administrator = true
+  # terraform_key_vault_administrator_principal_id = "<pinned-deployment-principal-object-id>"
 
   ### Postgres configuration
   # Postgres Compute: https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-compute

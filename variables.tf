@@ -46,10 +46,21 @@ variable "key_vault_id" {
 }
 
 variable "grant_terraform_key_vault_administrator" {
-  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
+  description = "Opt in to granting terraform_key_vault_administrator_principal_id Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
   type        = bool
   default     = false
   nullable    = false
+}
+
+variable "terraform_key_vault_administrator_principal_id" {
+  description = "Pinned Entra object ID for the optional application vault admin grant. Required with grant_terraform_key_vault_administrator on a module-created vault. Keep identical across CI and developer applies."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.grant_terraform_key_vault_administrator || var.key_vault_id != null || try(trimspace(var.terraform_key_vault_administrator_principal_id) != "", false)
+    error_message = "Set terraform_key_vault_administrator_principal_id explicitly when grant_terraform_key_vault_administrator is true."
+  }
 }
 
 variable "brainstore_license_key" {
@@ -360,14 +371,25 @@ variable "sandbox_service_operator_principal_ids" {
   }
 }
 
+variable "create_loop_runtime_identity" {
+  description = "Create the Loop Runtime identity on module-managed AKS. Null selects automatically from plan-known sandbox_loop_runtime_principal_id. Set false when supplying identity IDs computed in the same Terraform apply, and manage their federation and blob permissions separately."
+  type        = bool
+  default     = null
+}
+
 variable "sandbox_loop_runtime_principal_id" {
-  description = "Object ID of an existing Loop Runtime identity. Supply its federation and blob permissions separately. Omit to create a dedicated identity on managed AKS. Required with Sandbox Service when create_aks_cluster is false."
+  description = "Object ID of a caller-managed Loop Runtime identity. Supply its federation and blob permissions separately. Set create_loop_runtime_identity=false if this ID is computed in the same Terraform apply. Omit both IDs to create a dedicated identity on managed AKS. Required with Sandbox Service when create_aks_cluster or create_loop_runtime_identity is false."
   type        = string
   default     = null
 
   validation {
-    condition     = !var.enable_loop_runtime || var.create_aks_cluster || var.sandbox_loop_runtime_principal_id != null
-    error_message = "Set sandbox_loop_runtime_principal_id when enable_loop_runtime is true and create_aks_cluster is false."
+    condition     = !var.enable_loop_runtime || (var.create_aks_cluster && var.create_loop_runtime_identity != false) || try(trimspace(var.sandbox_loop_runtime_principal_id) != "", false)
+    error_message = "Set sandbox_loop_runtime_principal_id when enable_loop_runtime is true and create_aks_cluster or create_loop_runtime_identity is false."
+  }
+
+  validation {
+    condition     = !var.enable_loop_runtime || !var.create_aks_cluster || var.create_loop_runtime_identity != true || var.sandbox_loop_runtime_principal_id == null
+    error_message = "Do not supply sandbox_loop_runtime_principal_id when create_loop_runtime_identity is true. Set it to false to use a caller-managed identity."
   }
 }
 

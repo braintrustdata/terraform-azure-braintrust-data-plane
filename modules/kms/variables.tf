@@ -31,8 +31,19 @@ variable "custom_tags" {
 }
 
 variable "grant_terraform_key_vault_administrator" {
-  description = "Opt in to granting the Terraform caller Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
+  description = "Opt in to granting terraform_key_vault_administrator_principal_id Key Vault Administrator on the module-created application vault. Otherwise provision key and secret permissions separately."
   type        = bool
   default     = false
   nullable    = false
+}
+
+variable "terraform_key_vault_administrator_principal_id" {
+  description = "Pinned Entra object ID for the optional application vault admin grant. Required with grant_terraform_key_vault_administrator on a module-created vault. Keep identical across CI and developer applies."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.grant_terraform_key_vault_administrator || try(trimspace(var.terraform_key_vault_administrator_principal_id) != "", false)
+    error_message = "Set terraform_key_vault_administrator_principal_id explicitly when grant_terraform_key_vault_administrator is true."
+  }
 }

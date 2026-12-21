@@ -1,7 +1,7 @@
 output "key_vault_id" {
-  description = "Application vault ID after any optional Terraform caller grant"
+  description = "Application vault ID after any optional pinned Terraform principal grant"
   value       = azurerm_key_vault.main.id
-  # Secrets and keys in the vault wait for the Terraform caller's grant.
+  # Secrets and keys in the vault wait for the pinned Terraform principal's grant.
   depends_on = [time_sleep.terraform_key_vault_administrator]
 }
 
