@@ -229,6 +229,17 @@ run "reject_external_identity_in_creation_mode" {
   expect_failures = [var.sandbox_loop_runtime_principal_id]
 }
 
+run "reject_creation_mode_on_external_cluster" {
+  command = plan
+  variables {
+    create_aks_cluster                = false
+    create_loop_runtime_identity      = true
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+  }
+  expect_failures = [var.create_loop_runtime_identity]
+}
+
 run "application_admin_grant_requires_pinned_principal" {
   command = plan
   variables { grant_terraform_key_vault_administrator = true }

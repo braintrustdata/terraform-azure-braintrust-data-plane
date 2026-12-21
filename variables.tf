@@ -372,9 +372,14 @@ variable "sandbox_service_operator_principal_ids" {
 }
 
 variable "create_loop_runtime_identity" {
-  description = "Create the Loop Runtime identity on module-managed AKS. Null selects automatically from plan-known sandbox_loop_runtime_principal_id. Set false when supplying identity IDs computed in the same Terraform apply, and manage their federation and blob permissions separately."
+  description = "Create the Loop Runtime identity on module-managed AKS. Null selects automatically from plan-known sandbox_loop_runtime_principal_id. Set false when supplying identity IDs computed in the same Terraform apply, and manage their federation and blob permissions separately. True requires create_aks_cluster."
   type        = bool
   default     = null
+
+  validation {
+    condition     = !var.enable_loop_runtime || var.create_loop_runtime_identity != true || var.create_aks_cluster
+    error_message = "create_loop_runtime_identity cannot be true when create_aks_cluster is false. The module federates the identity it creates with module-managed AKS only. Set it to false and supply a caller-managed identity."
+  }
 }
 
 variable "sandbox_loop_runtime_principal_id" {
