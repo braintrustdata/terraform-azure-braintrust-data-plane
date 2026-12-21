@@ -4,6 +4,10 @@ mock_provider "azurerm" {
     defaults = {
       id              = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/identity-test/providers/Microsoft.ContainerService/managedClusters/identity-test"
       oidc_issuer_url = "https://oidc.example.invalid/"
+      kube_config = [{
+        host                   = "https://aks.example.invalid"
+        cluster_ca_certificate = "Q0EtUEVN"
+      }]
     }
   }
 }
@@ -99,4 +103,17 @@ run "reject_invalid_namespace" {
   command = plan
   variables { workload_identity = { namespace = "Invalid_Namespace" } }
   expect_failures = [var.workload_identity]
+}
+
+run "provider_connection_contains_no_credentials" {
+  command = apply
+  assert {
+    condition = (
+      toset(keys(output.kubernetes)) == toset(["host", "cluster_ca_certificate"]) &&
+      output.kubernetes.host == "https://aks.example.invalid" &&
+      output.workload_placement.services["kubernetes.azure.com/agentpool"] == azurerm_kubernetes_cluster_node_pool.services.name &&
+      output.workload_placement.brainstore["kubernetes.azure.com/agentpool"] == azurerm_kubernetes_cluster_node_pool.brainstore.name
+    )
+    error_message = "Provider connection fields must exclude static credentials and selectors must match actual pools."
+  }
 }

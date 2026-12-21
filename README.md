@@ -188,3 +188,5 @@ resource-group management grant, application identity wiring, and upgrade guidan
 See [application Key Vault networking](docs/key-vault-networking.md) for optional firewall rules, executor connectivity and private access.
 
 See [workload identity names](docs/workload-identity.md) for namespace and service account customization.
+
+See the [application deployment interface](docs/application-interface.md) for AKS connection fields, secret references, placement and the remaining Helm/ingress handoff.

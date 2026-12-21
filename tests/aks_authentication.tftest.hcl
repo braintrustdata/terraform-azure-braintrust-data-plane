@@ -60,7 +60,8 @@ run "externally_managed_cluster_has_no_id" {
       length(azurerm_user_assigned_identity.loop_runtime) == 0 &&
       length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
       length(azurerm_role_assignment.loop_runtime_storage) == 0 &&
-      output.loop_runtime_helm_values == null
+      output.loop_runtime_helm_values == null &&
+      output.aks_kubernetes == null && output.aks_workload_placement == null && output.aks_oidc_issuer_url == null
     )
     error_message = "Explicitly disabling Loop must leave its infrastructure, identities and Helm values disabled."
   }

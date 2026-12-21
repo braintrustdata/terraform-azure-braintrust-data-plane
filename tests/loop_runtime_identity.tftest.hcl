@@ -343,3 +343,15 @@ run "reject_invalid_service_account_name" {
   variables { workload_identity = { service_accounts = { api = "invalid_account" } } }
   expect_failures = [var.workload_identity]
 }
+
+run "external_vault_handoff" {
+  command = apply
+  variables {
+    enable_loop_runtime = false
+    key_vault_id        = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/external-app"
+  }
+  assert {
+    condition     = output.application_key_vault.id == var.key_vault_id && output.application_key_vault.name == "external-app"
+    error_message = "Caller-provided vaults must expose their real name without modifying vault networking."
+  }
+}

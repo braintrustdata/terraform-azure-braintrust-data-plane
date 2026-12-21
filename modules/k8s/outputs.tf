@@ -34,3 +34,20 @@ output "cluster_id" {
   value       = azurerm_kubernetes_cluster.aks.id
   description = "AKS resource ID for separately managed Azure role assignments."
 }
+
+output "kubernetes" {
+  description = "AKS provider connection fields only. Authenticate separately using Entra or another configured Kubernetes credential flow."
+  value = try({
+    host                   = azurerm_kubernetes_cluster.aks.kube_config[0].host
+    cluster_ca_certificate = azurerm_kubernetes_cluster.aks.kube_config[0].cluster_ca_certificate
+  }, null)
+  sensitive = true
+}
+
+output "workload_placement" {
+  description = "Node selectors for the module-managed application pools."
+  value = {
+    services   = { "kubernetes.azure.com/agentpool" = azurerm_kubernetes_cluster_node_pool.services.name }
+    brainstore = { "kubernetes.azure.com/agentpool" = azurerm_kubernetes_cluster_node_pool.brainstore.name }
+  }
+}

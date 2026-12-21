@@ -158,9 +158,75 @@ run "computed_external_identity_can_apply" {
   }
 }
 
-override_module { target = module.braintrust.module.database }
-override_module { target = module.braintrust.module.redis }
 override_module {
-  target  = module.braintrust.module.k8s[0]
-  outputs = { oidc_issuer_url = "https://oidc.example/" }
+  target  = module.braintrust.module.database
+  outputs = { postgres_connection_string_secret_name = "postgres-connection-string" }
+}
+override_module {
+  target  = module.braintrust.module.redis
+  outputs = { redis_connection_string_secret_name = "redis-connection-string" }
+}
+override_module {
+  target = module.braintrust.module.k8s[0]
+  outputs = {
+    oidc_issuer_url             = "https://oidc.example/"
+    workload_identity_client_id = "00000000-0000-0000-0000-000000000055"
+    workload_placement = {
+      services   = { "kubernetes.azure.com/agentpool" = "services" }
+      brainstore = { "kubernetes.azure.com/agentpool" = "brainstore" }
+    }
+  }
+}
+
+run "application_handoff" {
+  command = apply
+  module { source = "./tests/fixtures/computed-runtime-identity" }
+  providers = {
+    azurerm    = azurerm
+    azapi      = azapi
+    kubernetes = kubernetes
+    http       = http
+    time       = time
+    random     = random
+  }
+  assert {
+    condition = (
+      output.application_contract.vault.name == "demo-kv" &&
+      output.application_contract.vault.secret_names.postgres_connection_string == "postgres-connection-string" &&
+      output.application_contract.vault.secret_names.redis_connection_string == "redis-connection-string" &&
+      output.application_contract.vault.secret_names.function_key == "function-secret-key" &&
+      output.application_contract.vault.secret_names.brainstore_license_key == "brainstore-license-key" &&
+      output.application_contract.vault.secret_names.storage_connection_string == "azure-storage-connection-string" &&
+      output.application_contract.storage.brainstoreContainer == "brainstore"
+    )
+    error_message = "The application handoff must expose actual resource references without credential values."
+  }
+}
+
+override_resource {
+  target = module.braintrust.module.kms[0].azurerm_key_vault.main
+  values = { id = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/demo-kv" }
+}
+
+run "application_handoff_custom_names" {
+  command = apply
+  module { source = "./tests/fixtures/computed-runtime-identity" }
+  providers = {
+    azurerm    = azurerm
+    azapi      = azapi
+    kubernetes = kubernetes
+    http       = http
+    time       = time
+    random     = random
+  }
+  variables {
+    workload_identity = { namespace = "custom-ns", service_accounts = { api = "custom-api", brainstore = "custom-store", loop_runtime = "custom-loop" } }
+  }
+  assert {
+    condition = (
+      output.application_contract.identity.namespace == "custom-ns" &&
+      output.application_contract.loop.loopRuntime.serviceAccount.name == "custom-loop"
+    )
+    error_message = "Configured identities must survive the root module handoff."
+  }
 }
