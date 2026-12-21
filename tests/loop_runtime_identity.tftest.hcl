@@ -276,3 +276,13 @@ run "external_application_cluster" {
     error_message = "An external application cluster must use the supplied runtime identity."
   }
 }
+
+run "reject_network_controls_for_existing_vault" {
+  command = plan
+  variables {
+    key_vault_id             = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/external"
+    enable_loop_runtime      = false
+    key_vault_network_access = { network_acls = {} }
+  }
+  expect_failures = [var.key_vault_network_access]
+}

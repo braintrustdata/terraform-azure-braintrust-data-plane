@@ -18,8 +18,17 @@ resource "azurerm_key_vault" "main" {
   enabled_for_disk_encryption   = true
   soft_delete_retention_days    = 7
   purge_protection_enabled      = true
-  public_network_access_enabled = true
+  public_network_access_enabled = var.key_vault_network_access.public_network_access_enabled
   rbac_authorization_enabled    = true
+
+  dynamic "network_acls" {
+    for_each = var.key_vault_network_access.network_acls == null ? [] : [var.key_vault_network_access.network_acls]
+    content {
+      default_action = network_acls.value.default_action
+      bypass         = network_acls.value.bypass
+      ip_rules       = network_acls.value.ip_rules
+    }
+  }
 
   tags = local.tags
 }

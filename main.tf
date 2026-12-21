@@ -39,6 +39,8 @@ module "kms" {
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
   custom_tags                = var.custom_tags
 
+  key_vault_network_access = var.key_vault_network_access
+
   grant_terraform_key_vault_administrator        = var.grant_terraform_key_vault_administrator
   terraform_key_vault_administrator_principal_id = var.terraform_key_vault_administrator_principal_id
 }

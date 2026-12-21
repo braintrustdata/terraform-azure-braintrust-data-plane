@@ -101,3 +101,74 @@ run "admin_grant_rejects_blank_principal" {
   }
   expect_failures = [var.terraform_key_vault_administrator_principal_id]
 }
+
+run "default_network_access" {
+  command = plan
+  module { source = "./modules/kms" }
+  assert {
+    condition     = azurerm_key_vault.main.public_network_access_enabled && length(azurerm_key_vault.main.network_acls) == 0
+    error_message = "Default application vault networking must keep public access and omit firewall rules."
+  }
+}
+
+run "restricted_public_network" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    key_vault_network_access = { network_acls = { ip_rules = ["203.0.113.10/32"] } }
+  }
+  assert {
+    condition = (
+      azurerm_key_vault.main.public_network_access_enabled &&
+      azurerm_key_vault.main.network_acls[0].default_action == "Deny" &&
+      azurerm_key_vault.main.network_acls[0].bypass == "AzureServices" &&
+      toset(azurerm_key_vault.main.network_acls[0].ip_rules) == toset(["203.0.113.10/32"]) &&
+      toset(azurerm_private_endpoint.key_vault.private_service_connection[0].subresource_names) == toset(["vault"])
+    )
+    error_message = "Restrict public clients while retaining CMK bypass and the private endpoint."
+  }
+}
+
+run "private_network" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    key_vault_network_access = {
+      public_network_access_enabled = false
+      network_acls                  = { bypass = "None" }
+    }
+  }
+  assert {
+    condition = (
+      !azurerm_key_vault.main.public_network_access_enabled &&
+      azurerm_key_vault.main.network_acls[0].bypass == "None" &&
+      azurerm_private_dns_zone.key_vault.name == "privatelink.vaultcore.azure.net"
+    )
+    error_message = "Private mode must disable public access and retain private DNS."
+  }
+}
+
+run "reject_ignored_allowlist" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    key_vault_network_access = { network_acls = { default_action = "Allow", ip_rules = ["203.0.113.10/32"] } }
+  }
+  expect_failures = [var.key_vault_network_access]
+}
+
+run "reject_private_allowlist" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    key_vault_network_access = { public_network_access_enabled = false, network_acls = { ip_rules = ["203.0.113.10/32"] } }
+  }
+  expect_failures = [var.key_vault_network_access]
+}
+
+run "reject_invalid_firewall_enum" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables { key_vault_network_access = { network_acls = { bypass = "All" } } }
+  expect_failures = [var.key_vault_network_access]
+}

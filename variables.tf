@@ -455,3 +455,38 @@ variable "sandbox_service_drain" {
     error_message = "Drain while enable_loop_runtime is true. Clear both flags only after the drain and installer cleanup."
   }
 }
+
+variable "key_vault_network_access" {
+  description = "Networking for the module-created application vault. Public access stays enabled by default. Set network_acls to restrict public callers by IPv4 address, or disable public access when the Terraform runner has private connectivity. Private endpoints remain enabled. AzureServices bypass permits supported CMK services and is independent of caller RBAC."
+  type = object({
+    public_network_access_enabled = optional(bool, true)
+    network_acls = optional(object({
+      default_action = optional(string, "Deny")
+      bypass         = optional(string, "AzureServices")
+      ip_rules       = optional(set(string), [])
+    }))
+  })
+  validation {
+    condition     = var.key_vault_id == null || (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls == null)
+    error_message = "Configure networking on caller-provided Key Vaults separately. key_vault_network_access applies only to the module-created vault."
+  }
+
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      contains(["Allow", "Deny"], var.key_vault_network_access.network_acls.default_action) &&
+      contains(["AzureServices", "None"], var.key_vault_network_access.network_acls.bypass)
+    )
+    error_message = "network_acls.default_action must be Allow or Deny, and bypass must be AzureServices or None."
+  }
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      length(var.key_vault_network_access.network_acls.ip_rules) == 0 ||
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Deny")
+    )
+    error_message = "IP allowlists require public_network_access_enabled=true and network_acls.default_action=Deny."
+  }
+}
