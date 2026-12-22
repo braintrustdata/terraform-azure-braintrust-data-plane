@@ -112,15 +112,30 @@ def check(contract, chart, create_namespace, loop_enabled):
     assert {yaml.safe_load(s)["objectName"] for s in objects} == set(
         vault["secret_names"].values()
     )
+    synced = application["spec"]["secretObjects"][0]["data"]
+    assert {s["key"]: s["objectName"] for s in synced} == {
+        env: vault["secret_names"][key] for key, env in keys.items()
+    }
     assert len(csi) == (2 if loop_enabled else 1)
-    for deployment in [d for d in docs if d["kind"] == "Deployment"]:
-        pod = deployment["spec"]["template"]["spec"]
-        assert deployment["metadata"]["namespace"] == namespace
-        assert pod["serviceAccountName"] in names
-        if pod["serviceAccountName"] in [accounts["api"], accounts["loop_runtime"]]:
-            assert pod["nodeSelector"] == contract["placement"]["services"]
-        elif pod["serviceAccountName"] == accounts["brainstore"]:
-            assert pod["nodeSelector"] == contract["placement"]["brainstore"]
+    # The Gateway uses its own chart account, which has no Azure identity.
+    workloads = {
+        "braintrust-api": (accounts["api"], "services"),
+        "braintrust-ai-gateway": ("braintrust-ai-gateway", "services"),
+        "brainstore-reader": (accounts["brainstore"], "brainstore"),
+        "brainstore-writer": (accounts["brainstore"], "brainstore"),
+        "brainstore-fastreader": (accounts["brainstore"], "brainstore"),
+        "brainstore-automationwriter": (accounts["brainstore"], "brainstore"),
+    }
+    if loop_enabled:
+        workloads["braintrust-loop-runtime"] = (accounts["loop_runtime"], "services")
+    deployments = {d["metadata"]["name"]: d for d in docs if d["kind"] == "Deployment"}
+    assert deployments.keys() == workloads.keys()
+    for name, (account, pool) in workloads.items():
+        pod = deployments[name]["spec"]["template"]["spec"]
+        assert deployments[name]["metadata"]["namespace"] == namespace
+        assert account in names
+        assert pod["serviceAccountName"] == account, name
+        assert pod.get("nodeSelector") == contract["placement"][pool], name
     if loop_enabled:
         tls = next(d for d in csi if d != application)
         expected = contract["loop"]["loopRuntime"]["sandbox"]["azureKeyVaultTls"]
@@ -129,6 +144,17 @@ def check(contract, chart, create_namespace, loop_enabled):
             == expected["keyVaultName"]
             != vault["name"]
         )
+        assert (
+            tls["spec"]["parameters"]["clientID"]
+            == contract["loop"]["loopRuntime"]["serviceAccount"]["azureClientId"]
+        )
+        objects = yaml.safe_load(tls["spec"]["parameters"]["objects"])["array"]
+        mounted = [yaml.safe_load(s) for s in objects]
+        assert {s["objectAlias"]: s["objectName"] for s in mounted} == {
+            "client.pem": expected["clientCertSecretName"],
+            "client.key": expected["clientKeySecretName"],
+            "server-ca.pem": expected["serverCaSecretName"],
+        }
     print(
         f"PASS {chart}: namespace={namespace}, createNamespace={create_namespace}, loop={loop_enabled}"
     )

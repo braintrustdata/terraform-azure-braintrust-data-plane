@@ -239,7 +239,7 @@ resource "azurerm_federated_identity_credential" "loop_runtime" {
   user_assigned_identity_id = azurerm_user_assigned_identity.loop_runtime[0].id
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = module.k8s[0].oidc_issuer_url
-  # Matches the braintrust chart's default namespace and loopRuntime.serviceAccount.name.
+  # Must match the Helm release namespace and loopRuntime.serviceAccount.name.
   subject = "system:serviceaccount:${var.workload_identity.namespace}:${var.workload_identity.service_accounts.loop_runtime}"
 }
 

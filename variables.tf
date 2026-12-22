@@ -457,7 +457,7 @@ variable "sandbox_service_drain" {
 }
 
 variable "key_vault_network_access" {
-  description = "Networking for the module-created application vault. Public access stays enabled by default. Set network_acls to restrict public callers by IPv4 address, or disable public access when the Terraform runner has private connectivity. Private endpoints remain enabled. AzureServices bypass permits supported CMK services and is independent of caller RBAC."
+  description = "Networking for the module-created application vault. Public access stays enabled by default. Set network_acls to restrict public callers by IPv4 address, or disable public access when the Terraform runner has private connectivity. Removing network_acls later does not clear applied rules; set default_action to Allow instead. Private endpoints remain enabled. AzureServices bypass permits supported CMK services and is independent of caller RBAC."
   type = object({
     public_network_access_enabled = optional(bool, true)
     network_acls = optional(object({

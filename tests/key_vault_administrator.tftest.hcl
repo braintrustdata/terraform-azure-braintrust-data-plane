@@ -148,6 +148,23 @@ run "private_network" {
   }
 }
 
+run "private_network_defaults_to_cmk_bypass" {
+  command = plan
+  module { source = "./modules/kms" }
+  variables {
+    key_vault_network_access = { public_network_access_enabled = false }
+  }
+  assert {
+    condition = (
+      !azurerm_key_vault.main.public_network_access_enabled &&
+      length(azurerm_key_vault.main.network_acls) == 1 &&
+      azurerm_key_vault.main.network_acls[0].default_action == "Deny" &&
+      azurerm_key_vault.main.network_acls[0].bypass == "AzureServices"
+    )
+    error_message = "Disabling public access without network_acls must still send the trusted-service exception for CMK."
+  }
+}
+
 run "reject_ignored_allowlist" {
   command = plan
   module { source = "./modules/kms" }

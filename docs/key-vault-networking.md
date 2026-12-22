@@ -18,8 +18,9 @@ key_vault_network_access = {
 ```
 
 Providing `network_acls` defaults to `default_action="Deny"` and
-`bypass="AzureServices"`. Omitting the block keeps the firewall configuration
-unchanged. IPv4 addresses and CIDRs must meet Azure's public-IP restrictions.
+`bypass="AzureServices"`. With public access enabled, omitting the block leaves
+the vault's current firewall rules unchanged. IPv4 addresses and CIDRs must meet
+Azure's public-IP restrictions.
 The allowlist is useful only with public access enabled and default Deny.
 Private endpoint traffic does not need an IP allowlist.
 
@@ -34,9 +35,10 @@ For runners with private DNS and network reachability:
 ```hcl
 key_vault_network_access = {
   public_network_access_enabled = false
-  network_acls = { bypass = "AzureServices" }
 }
 ```
+
+This also applies `default_action="Deny"` and `bypass="AzureServices"`.
 
 Terraform creates and reads secrets and encryption keys through the vault data
 endpoint. Creating the vault and assigning roles use Azure Resource Manager.
@@ -45,14 +47,24 @@ lifecycle. A successful RBAC assignment does not provide that connectivity.
 Allowlist and public-access changes can lock the runner out of subsequent secret
 and key operations. Establish the intended path before tightening existing access.
 
+Removing `network_acls`, or returning to `{}`, does not remove rules that were
+already applied. Terraform plans no firewall change and the vault keeps denying
+public callers. To reopen public access, set the rule explicitly:
+
+```hcl
+key_vault_network_access = {
+  network_acls = { default_action = "Allow" }
+}
+```
+
 The AzureServices exception admits supported trusted services, including applicable
 customer-managed encryption integrations. It can remain effective with public
 access disabled. Restricted application vaults require `bypass="AzureServices"`
 because this module always uses customer-managed keys for PostgreSQL and storage.
 Configurations combining Deny or disabled public access with `bypass="None"` are
 rejected. See [PostgreSQL CMK networking requirements](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption).
-The exception does not admit arbitrary Outpost or Azure workloads. Offline tests
-do not qualify these live service paths. See [Microsoft's network security documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security).
+The exception does not admit arbitrary Azure workloads or Terraform runners.
+Offline tests do not qualify these live service paths. See [Microsoft's network security documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security).
 
 The standard profile retains public API access for the runner and private
 workload paths. Private-only application vault qualification remains a separate

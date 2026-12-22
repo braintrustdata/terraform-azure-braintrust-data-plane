@@ -5,6 +5,15 @@ locals {
     },
     var.custom_tags
   )
+
+  # With public access disabled, always send the trusted-service exception that
+  # PostgreSQL and storage encryption keys need. Otherwise omit the block, so
+  # upgrades keep any firewall rules managed outside this module.
+  network_acls = (
+    var.key_vault_network_access.network_acls == null && !var.key_vault_network_access.public_network_access_enabled
+    ? { default_action = "Deny", bypass = "AzureServices", ip_rules = toset([]) }
+    : var.key_vault_network_access.network_acls
+  )
 }
 
 resource "azurerm_key_vault" "main" {
@@ -22,7 +31,7 @@ resource "azurerm_key_vault" "main" {
   rbac_authorization_enabled    = true
 
   dynamic "network_acls" {
-    for_each = var.key_vault_network_access.network_acls == null ? [] : [var.key_vault_network_access.network_acls]
+    for_each = local.network_acls == null ? [] : [local.network_acls]
     content {
       default_action = network_acls.value.default_action
       bypass         = network_acls.value.bypass

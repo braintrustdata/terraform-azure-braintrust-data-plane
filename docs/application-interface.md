@@ -7,9 +7,8 @@ the handoff, including inputs still owned by that application stage.
 ## Audit
 
 Reviewed module v2 after #50, Helm main at `7c0909b`, Azure Loop Helm #144 at
-`c482588`, Redis #48 at `4806182`, and the GCP `terraform-google-braintrust-gke-app`
-separation of cluster infrastructure from Helm/ingress. Chart revisions in CI are
-pinned to make the offline contract checks reproducible.
+`c482588` and Redis #48 at `4806182`. Chart revisions in CI are pinned to make the
+offline contract checks reproducible.
 
 | Requirement | Existing interface | Addition or application responsibility |
 | --- | --- | --- |
@@ -55,10 +54,10 @@ its ARM ID and requires no additional lookup or privilege.
   null. Helm release/chart versions and images remain explicit app-stage inputs.
 
 `tests/helm/check_contract.py` consumes only outputs from mocked Terraform tests
-and verifies identity annotations, namespaces, placement and CSI secret references
-against pinned charts. It exercises namespace creation and release namespaces,
-default and custom names and Gateway enabled. Main is checked with Loop disabled.
-The #144 candidate is checked with Loop enabled and disabled. It is a test
+and verifies each workload's service account and placement, identity annotations,
+namespaces and CSI secret mappings against pinned charts. It exercises namespace
+creation and release namespaces, default and custom names and Gateway enabled.
+Main is checked with Loop disabled. The #144 candidate is checked with Loop enabled and disabled. It is a test
 adapter, not a supported deployment tool. It proves rendering, not connectivity,
 secret delivery or a working application.
 
@@ -82,8 +81,8 @@ egress is established. See [Key Vault networking](key-vault-networking.md).
 ## Next qualification
 
 Reconcile Redis #48 before qualifying the selected complete profile. Keep Helm
-#144 unmerged until its pinned artifact is exercised through Outpost using the
-future application module. Test the default-on Loop profile and explicit opt-out,
+#144 unmerged until its pinned artifact is exercised end to end using the future
+application module. Test the default-on Loop profile and explicit opt-out,
 private vault and TLS refresh, a real agent session, upgrades and rollback,
 worker replacement/drain, ingress health/TLS/streaming and safe teardown. No new
 live Azure resources were deployed for this infrastructure preparation.
