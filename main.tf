@@ -39,6 +39,8 @@ module "kms" {
   private_endpoint_subnet_id = local.private_endpoint_subnet_id
   custom_tags                = var.custom_tags
 
+  key_vault_network_access = var.key_vault_network_access
+
   grant_terraform_key_vault_administrator        = var.grant_terraform_key_vault_administrator
   terraform_key_vault_administrator_principal_id = var.terraform_key_vault_administrator_principal_id
 }
@@ -74,6 +76,7 @@ module "k8s" {
   services_pool_max_count   = var.aks_services_pool_max_count
   services_pool_min_count   = var.aks_services_pool_min_count
   system_pool_vm_size       = var.aks_system_pool_vm_size
+  workload_identity         = var.workload_identity
   authentication            = var.aks_authentication
   location                  = var.location
   key_vault_id              = local.key_vault_id
@@ -236,8 +239,8 @@ resource "azurerm_federated_identity_credential" "loop_runtime" {
   user_assigned_identity_id = azurerm_user_assigned_identity.loop_runtime[0].id
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = module.k8s[0].oidc_issuer_url
-  # Matches the braintrust chart's default namespace and loopRuntime.serviceAccount.name.
-  subject = "system:serviceaccount:braintrust:braintrust-loop-runtime"
+  # Must match the Helm release namespace and loopRuntime.serviceAccount.name.
+  subject = "system:serviceaccount:${var.workload_identity.namespace}:${var.workload_identity.service_accounts.loop_runtime}"
 }
 
 resource "azurerm_role_assignment" "loop_runtime_storage" {

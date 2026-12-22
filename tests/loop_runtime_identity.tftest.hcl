@@ -276,3 +276,82 @@ run "external_application_cluster" {
     error_message = "An external application cluster must use the supplied runtime identity."
   }
 }
+
+run "reject_network_controls_for_existing_vault" {
+  command = plan
+  variables {
+    key_vault_id             = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/external"
+    enable_loop_runtime      = false
+    key_vault_network_access = { network_acls = {} }
+  }
+  expect_failures = [var.key_vault_network_access]
+}
+
+run "custom_runtime_subject_and_handoff" {
+  command = apply
+  variables {
+    workload_identity = { namespace = "custom-ns", service_accounts = { api = "custom-api", brainstore = "custom-store", loop_runtime = "custom-loop" } }
+  }
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.loop_runtime[0].subject == "system:serviceaccount:custom-ns:custom-loop" &&
+      output.loop_runtime_helm_values.loopRuntime.serviceAccount.name == "custom-loop" &&
+      output.workload_identity_configuration.namespace == "custom-ns"
+    )
+    error_message = "Loop federation and the Helm account name must match the effective configuration."
+  }
+}
+
+run "custom_external_runtime_identity" {
+  command = apply
+  variables {
+    create_loop_runtime_identity      = false
+    sandbox_loop_runtime_principal_id = "00000000-0000-0000-0000-000000000004"
+    sandbox_loop_runtime_client_id    = "00000000-0000-0000-0000-000000000005"
+    workload_identity                 = { namespace = "custom-ns", service_accounts = { loop_runtime = "external-loop" } }
+  }
+  assert {
+    condition = (
+      length(azurerm_federated_identity_credential.loop_runtime) == 0 &&
+      output.loop_runtime_helm_values.loopRuntime.serviceAccount.name == "external-loop" &&
+      output.loop_runtime_helm_values.loopRuntime.serviceAccount.azureClientId == var.sandbox_loop_runtime_client_id
+    )
+    error_message = "Custom names must not create federation for a caller-managed identity."
+  }
+}
+
+run "custom_names_without_loop" {
+  command = plan
+  variables {
+    enable_loop_runtime = false
+    workload_identity   = { namespace = "custom-ns" }
+  }
+  assert {
+    condition     = output.loop_runtime_helm_values == null && output.workload_identity_configuration.namespace == "custom-ns"
+    error_message = "Custom application names must also work with Loop disabled."
+  }
+}
+
+run "reject_shared_service_account_names" {
+  command = plan
+  variables { workload_identity = { service_accounts = { api = "shared", loop_runtime = "shared" } } }
+  expect_failures = [var.workload_identity]
+}
+
+run "reject_invalid_service_account_name" {
+  command = plan
+  variables { workload_identity = { service_accounts = { api = "invalid_account" } } }
+  expect_failures = [var.workload_identity]
+}
+
+run "external_vault_handoff" {
+  command = apply
+  variables {
+    enable_loop_runtime = false
+    key_vault_id        = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/external-app"
+  }
+  assert {
+    condition     = output.application_key_vault.id == var.key_vault_id && output.application_key_vault.name == "external-app"
+    error_message = "Caller-provided vaults must expose their real name without modifying vault networking."
+  }
+}

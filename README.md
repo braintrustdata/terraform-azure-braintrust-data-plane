@@ -184,3 +184,9 @@ Front Door will often take up to 45 minutes to be fully deployed and available e
 
 See [AKS platform and workload identities](docs/aks-platform-identity.md) for the
 resource-group management grant, application identity wiring, and upgrade guidance.
+
+See [application Key Vault networking](docs/key-vault-networking.md) for optional firewall rules, executor connectivity and private access.
+
+See [workload identity names](docs/workload-identity.md) for namespace and service account customization.
+
+See the [application deployment interface](docs/application-interface.md) for AKS connection fields, secret references, placement and the remaining Helm/ingress handoff.

@@ -455,3 +455,82 @@ variable "sandbox_service_drain" {
     error_message = "Drain while enable_loop_runtime is true. Clear both flags only after the drain and installer cleanup."
   }
 }
+
+variable "key_vault_network_access" {
+  description = "Networking for the module-created application vault. Public access stays enabled by default. Set network_acls to restrict public callers by IPv4 address, or disable public access when the Terraform runner has private connectivity. Removing network_acls later does not clear applied rules; set default_action to Allow instead. Private endpoints remain enabled. AzureServices bypass permits supported CMK services and is independent of caller RBAC."
+  type = object({
+    public_network_access_enabled = optional(bool, true)
+    network_acls = optional(object({
+      default_action = optional(string, "Deny")
+      bypass         = optional(string, "AzureServices")
+      ip_rules       = optional(set(string), [])
+    }))
+  })
+  validation {
+    condition     = var.key_vault_id == null || (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls == null)
+    error_message = "Configure networking on caller-provided Key Vaults separately. key_vault_network_access applies only to the module-created vault."
+  }
+
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      contains(["Allow", "Deny"], var.key_vault_network_access.network_acls.default_action) &&
+      contains(["AzureServices", "None"], var.key_vault_network_access.network_acls.bypass)
+    )
+    error_message = "network_acls.default_action must be Allow or Deny, and bypass must be AzureServices or None."
+  }
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      length(var.key_vault_network_access.network_acls.ip_rules) == 0 ||
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Deny")
+    )
+    error_message = "IP allowlists require public_network_access_enabled=true and network_acls.default_action=Deny."
+  }
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Allow") ||
+      var.key_vault_network_access.network_acls.bypass == "AzureServices"
+    )
+    error_message = "Restricted application vaults require AzureServices bypass for the module's PostgreSQL and storage customer-managed encryption keys."
+  }
+
+}
+
+variable "workload_identity" {
+  description = "Effective application namespace and Kubernetes service account names for Azure federation. Match the Helm namespace and account names. Changing these subjects requires a coordinated rollout."
+  type = object({
+    namespace = optional(string, "braintrust")
+    service_accounts = optional(object({
+      api          = optional(string, "braintrust-api")
+      brainstore   = optional(string, "brainstore")
+      loop_runtime = optional(string, "braintrust-loop-runtime")
+    }), {})
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = (
+      length(var.workload_identity.namespace) <= 63 &&
+      can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", var.workload_identity.namespace))
+    )
+    error_message = "workload_identity.namespace must be a Kubernetes DNS label, at most 63 lowercase alphanumeric or hyphen characters."
+  }
+
+  validation {
+    condition = alltrue([for name in values(var.workload_identity.service_accounts) :
+      length(name) <= 253 && alltrue([for label in split(".", name) :
+        length(label) <= 63 && can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", label))
+      ])
+    ])
+    error_message = "Workload service account names must be valid Kubernetes DNS subdomains."
+  }
+
+  validation {
+    condition     = length(distinct(values(var.workload_identity.service_accounts))) == length(values(var.workload_identity.service_accounts))
+    error_message = "Use distinct service account names for each workload."
+  }
+}

@@ -1,0 +1,46 @@
+name: Azure application contract
+on:
+  pull_request:
+  push:
+    branches: [main, v2]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render Helm (${{ matrix.chart.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chart:
+          - name: main
+            flags: ""
+            ref: 7c0909b9408558943b15fa5c7ece1681ae7d9461
+          - name: azure-loop-144
+            flags: "--azure-loop"
+            ref: c482588f0fec6c2b7057b507b017c62f20b22a88
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: braintrustdata/helm
+          ref: ${{ matrix.chart.ref }}
+          path: .helm-contract
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+        with:
+          install: false
+      - name: Install tools
+        run: |
+          mise use --pin terraform@1.17.3 helm@4.3.3
+          mise install
+      - name: Produce mocked infrastructure outputs
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform test -filter=tests/computed_runtime_identity.tftest.hcl -json -verbose > "$RUNNER_TEMP/application-contract.jsonl"
+      - name: Verify Helm manifests
+        run: uv run --no-project --with pyyaml python tests/helm/check_contract.py --events "$RUNNER_TEMP/application-contract.jsonl" --chart .helm-contract/braintrust ${{ matrix.chart.flags }}

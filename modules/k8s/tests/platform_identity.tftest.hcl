@@ -4,6 +4,10 @@ mock_provider "azurerm" {
     defaults = {
       id              = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/identity-test/providers/Microsoft.ContainerService/managedClusters/identity-test"
       oidc_issuer_url = "https://oidc.example.invalid/"
+      kube_config = [{
+        host                   = "https://aks.example.invalid"
+        cluster_ca_certificate = "Q0EtUEVN"
+      }]
     }
   }
 }
@@ -77,5 +81,39 @@ run "platform_management_and_application_data_access_are_separate" {
       azurerm_role_assignment.braintrust_storage.principal_id == azurerm_user_assigned_identity.braintrust_service_account.principal_id
     )
     error_message = "Application storage access must remain assigned to the workload identity at the intended storage account."
+  }
+}
+
+run "custom_federation_subjects" {
+  command = plan
+  variables {
+    workload_identity = { namespace = "custom-ns", service_accounts = { api = "custom-api", brainstore = "custom-store" } }
+  }
+  assert {
+    condition = (
+      azurerm_federated_identity_credential.braintrust_api.subject == "system:serviceaccount:custom-ns:custom-api" &&
+      azurerm_federated_identity_credential.brainstore.subject == "system:serviceaccount:custom-ns:custom-store" &&
+      azurerm_federated_identity_credential.braintrust_api.user_assigned_identity_id == azurerm_user_assigned_identity.braintrust_service_account.id
+    )
+    error_message = "Custom subjects must retain the workload identity and grant boundaries."
+  }
+}
+
+run "reject_invalid_namespace" {
+  command = plan
+  variables { workload_identity = { namespace = "Invalid_Namespace" } }
+  expect_failures = [var.workload_identity]
+}
+
+run "provider_connection_contains_no_credentials" {
+  command = apply
+  assert {
+    condition = (
+      toset(keys(output.kubernetes)) == toset(["host", "cluster_ca_certificate"]) &&
+      output.kubernetes.host == "https://aks.example.invalid" &&
+      output.workload_placement.services["kubernetes.azure.com/agentpool"] == azurerm_kubernetes_cluster_node_pool.services.name &&
+      output.workload_placement.brainstore["kubernetes.azure.com/agentpool"] == azurerm_kubernetes_cluster_node_pool.brainstore.name
+    )
+    error_message = "Provider connection fields must exclude static credentials and selectors must match actual pools."
   }
 }

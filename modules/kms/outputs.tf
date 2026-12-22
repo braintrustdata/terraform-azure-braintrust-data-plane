@@ -1,8 +1,12 @@
 output "key_vault_id" {
   description = "Application vault ID after any optional pinned Terraform principal grant"
   value       = azurerm_key_vault.main.id
-  # Secrets and keys in the vault wait for the pinned Terraform principal's grant.
-  depends_on = [time_sleep.terraform_key_vault_administrator]
+  # Keep the private path in place for key and secret creation and teardown.
+  depends_on = [
+    time_sleep.terraform_key_vault_administrator,
+    azurerm_private_endpoint.key_vault,
+    azurerm_private_dns_zone_virtual_network_link.key_vault,
+  ]
 }
 
 output "key_vault_name" {

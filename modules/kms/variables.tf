@@ -47,3 +47,41 @@ variable "terraform_key_vault_administrator_principal_id" {
     error_message = "Set terraform_key_vault_administrator_principal_id explicitly when grant_terraform_key_vault_administrator is true."
   }
 }
+
+variable "key_vault_network_access" {
+  description = "Networking for the module-created application vault. Public access stays enabled by default. Set network_acls to restrict public callers by IPv4 address, or disable public access when the Terraform runner has private connectivity. Removing network_acls later does not clear applied rules; set default_action to Allow instead. Private endpoints remain enabled. AzureServices bypass permits supported CMK services and is independent of caller RBAC."
+  type = object({
+    public_network_access_enabled = optional(bool, true)
+    network_acls = optional(object({
+      default_action = optional(string, "Deny")
+      bypass         = optional(string, "AzureServices")
+      ip_rules       = optional(set(string), [])
+    }))
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      contains(["Allow", "Deny"], var.key_vault_network_access.network_acls.default_action) &&
+      contains(["AzureServices", "None"], var.key_vault_network_access.network_acls.bypass)
+    )
+    error_message = "network_acls.default_action must be Allow or Deny, and bypass must be AzureServices or None."
+  }
+
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      length(var.key_vault_network_access.network_acls.ip_rules) == 0 ||
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Deny")
+    )
+    error_message = "IP allowlists require public_network_access_enabled=true and network_acls.default_action=Deny."
+  }
+  validation {
+    condition = var.key_vault_network_access.network_acls == null ? true : (
+      (var.key_vault_network_access.public_network_access_enabled && var.key_vault_network_access.network_acls.default_action == "Allow") ||
+      var.key_vault_network_access.network_acls.bypass == "AzureServices"
+    )
+    error_message = "Restricted application vaults require AzureServices bypass for the module's PostgreSQL and storage customer-managed encryption keys."
+  }
+
+}

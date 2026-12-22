@@ -272,6 +272,7 @@ output "loop_runtime_helm_values" {
         tag = var.sandbox_service_version_tag
       }
       serviceAccount = {
+        name          = var.workload_identity.service_accounts.loop_runtime
         azureClientId = local.sandbox_loop_runtime_client_id
       }
       sandbox = {
@@ -291,4 +292,40 @@ output "loop_runtime_helm_values" {
       }
     }
   } : null
+}
+
+output "workload_identity_configuration" {
+  description = "Effective namespace and service account names. Match these in the application Helm release. Caller-managed identities must federate these subjects themselves."
+  value       = var.workload_identity
+}
+
+output "aks_kubernetes" {
+  description = "Host and base64 CA for a separately configured Kubernetes/Helm provider. Authenticate separately. Null for an external cluster or when AKS connection fields are unavailable."
+  value       = var.create_aks_cluster ? module.k8s[0].kubernetes : null
+  sensitive   = true
+}
+
+output "aks_oidc_issuer_url" {
+  description = "OIDC issuer of the managed application AKS cluster, or null for an external cluster."
+  value       = var.create_aks_cluster ? module.k8s[0].oidc_issuer_url : null
+}
+
+output "aks_workload_placement" {
+  description = "Node selectors for application services and Brainstore, or null for an external cluster. Application resource requests and cache budgets remain caller decisions."
+  value       = var.create_aks_cluster ? module.k8s[0].workload_placement : null
+}
+
+output "application_key_vault" {
+  description = "Application vault and secret names for CSI synchronization. Contains references only. Existing vaults must be ARM resource IDs."
+  value = {
+    id   = local.key_vault_id
+    name = reverse(split("/", local.key_vault_id))[0]
+    secret_names = {
+      function_key               = azurerm_key_vault_secret.function_secret.name
+      brainstore_license_key     = azurerm_key_vault_secret.brainstore_license_key.name
+      postgres_connection_string = module.database.postgres_connection_string_secret_name
+      redis_connection_string    = module.redis.redis_connection_string_secret_name
+      storage_connection_string  = module.storage.connection_string_secret_name
+    }
+  }
 }
