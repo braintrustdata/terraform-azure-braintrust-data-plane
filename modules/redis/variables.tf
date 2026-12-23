@@ -56,8 +56,8 @@ variable "use_managed_redis" {
 
 variable "managed_redis_sku_name" {
   type        = string
-  description = "SKU name for the Azure Managed Redis instance, for example Balanced_B5. Managed Redis cannot scale down."
-  default     = "Balanced_B5"
+  description = "SKU name for the Azure Managed Redis instance, for example Balanced_B3. Managed Redis cannot scale down."
+  default     = "Balanced_B3"
 }
 
 variable "virtual_network_id" {

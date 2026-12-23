@@ -188,7 +188,7 @@ Azure Cache for Redis retires on September 30, 2028. The module can run Azure Ma
 |---|---|---|
 | `create_managed_redis` | `false` | Creates Azure Managed Redis, its private endpoint, and its `privatelink.redis.azure.net` private DNS zone. |
 | `use_managed_redis` | `false` | Points the `redis-connection-string` and `redis-password` Key Vault secrets and the `redis_*` outputs at Azure Managed Redis. Requires `create_managed_redis`. |
-| `managed_redis_sku_name` | `Balanced_B5` | Managed Redis size. Managed Redis cannot scale down. |
+| `managed_redis_sku_name` | `Balanced_B3` | Managed Redis size. Managed Redis cannot scale down. |
 | `existing_managed_redis_private_dns_zone_id` | `""` | Use an existing `privatelink.redis.azure.net` zone instead of creating one. |
 
 Braintrust services must never use the old and the new Redis at the same time. Redis data is not copied to the new instance.
