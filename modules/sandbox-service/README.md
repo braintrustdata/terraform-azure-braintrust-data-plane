@@ -181,6 +181,18 @@ before granting Loop access to its three secrets. The shared application
 workload gets no direct grant here. Terraform manages no secrets in the PKI
 vault, so its caller needs no data role there.
 
+### Certificate compatibility
+
+New CA, server and client certificates include subject and authority key
+identifiers for clients that enforce strict X.509 verification, including
+Python 3.13's default TLS context. Existing bundles and trust roots are reused
+without rotation. Applying this update does not repair certificates generated
+by an earlier preview. For a disposable preview environment, reprovision its
+sandbox infrastructure to generate fresh PKI. Existing installations require
+coordinated certificate replacement across workers and Loop Runtime; do not
+delete individual vault secrets to force regeneration. Automatic renewal and
+certificate lifecycle management are not implemented by this change.
+
 ### Upgrading an earlier preview
 
 Stop new sessions and drain workers with the original installer first. Preserve any caller grants still
