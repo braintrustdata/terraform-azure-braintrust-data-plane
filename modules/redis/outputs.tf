@@ -27,3 +27,8 @@ output "redis_application_security_group_name" {
   value       = azurerm_application_security_group.main_redis_endpoint.name
   description = "Name of the redis application security group"
 }
+
+output "redis_connection_string_secret_name" {
+  description = "Key Vault secret containing the active Redis connection string."
+  value       = azurerm_key_vault_secret.redis_connection_string.name
+}

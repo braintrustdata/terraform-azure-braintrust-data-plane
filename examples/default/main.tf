@@ -1,8 +1,12 @@
-# tflint-ignore-file: terraform_module_pinned_source
-
 module "braintrust" {
-  source = "github.com/braintrustdata/terraform-azure-braintrust-data-plane"
-  # Append '?ref=<version_tag>' to lock to a specific version of the module.
+  # Use the module from this checkout. When copying the example, pin the Git source as described in the README.
+  source = "../.."
+
+  # Only required for the Sandbox Service. See provider.tf.
+  providers = {
+    azurerm    = azurerm
+    kubernetes = kubernetes.sandbox_service
+  }
 
   ### Examples below are set to production-sized defaults. Feel free to change them to your needs.
 
@@ -21,6 +25,9 @@ module "braintrust" {
 
   # You can get this License Key from the Braintrust UI in Settings > Data Plane > Brainstore License Key.
   brainstore_license_key = var.brainstore_license_key
+  # Opt in only when the Terraform caller lacks application vault data access.
+  # grant_terraform_key_vault_administrator = true
+  # terraform_key_vault_administrator_principal_id = "<pinned-deployment-principal-object-id>"
 
   ### Postgres configuration
   # Postgres Compute: https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-compute
@@ -46,6 +53,14 @@ module "braintrust" {
   aks_services_pool_max_count   = 10
 
 
+  # Optional: managed Entra sign-in, Azure RBAC, and disabled local accounts.
+  # Use an existing customer administrator group object ID in the subscription tenant.
+  # Configure administrator access before using this setting on an existing cluster.
+  # See docs/aks-authentication.md for access prerequisites and migration guidance.
+  # aks_authentication = {
+  #   admin_group_object_ids = ["<customer-admin-group-object-id>"]
+  # }
+
   ### Ingress
   # This can only be enabled after the AKS cluster is created and the Helm chart is deployed. See the README for more details.
   enable_front_door = false
@@ -61,4 +76,14 @@ module "braintrust" {
 
   # CIDR block for the VNet. The core Braintrust services will be deployed in this VNet.
   vnet_address_space_cidr = "10.185.0.0/20"
+
+  ### Loop sandboxes (Sandbox Service)
+  # A dedicated AKS cluster of Firecracker workers for Loop. Requires kubelogin; see provider.tf.
+  # Enabled by default; set enable_loop_runtime = false to opt out.
+  # Only if the caller does not already have these permissions:
+  # sandbox_service_grant_terraform_cluster_admin = true
+  # sandbox_service_terraform_principal_id = "<stable-ci-principal-object-id>"
+  sandbox_service_version_tag = var.sandbox_service_version_tag
+  # Limit the sandbox cluster API to your Terraform runner and operators.
+  # sandbox_service_api_authorized_ip_ranges = ["<terraform-runner-egress-cidr>"]
 }

@@ -47,6 +47,9 @@ resource "azurerm_role_assignment" "storage_cmk" {
 }
 
 resource "azurerm_storage_account" "main" {
+  # Storage validates CMK access during creation. Establish the identity grants first.
+  depends_on = [azurerm_role_assignment.storage_cmk]
+
   name                       = local.storage_account_name
   resource_group_name        = var.resource_group_name
   location                   = var.location
@@ -58,7 +61,7 @@ resource "azurerm_storage_account" "main" {
 
   infrastructure_encryption_enabled = false
   shared_access_key_enabled         = false
-  public_network_access_enabled     = true
+  public_network_access             = "Enabled"
   allow_nested_items_to_be_public   = false
   blob_properties {
     versioning_enabled  = false
@@ -118,12 +121,11 @@ resource "azurerm_private_dns_zone" "blob" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "blob" {
-  count                 = var.existing_blob_private_dns_zone_id == "" ? 1 : 0
-  name                  = "${local.storage_account_name}-link"
-  resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.blob[0].name
-  virtual_network_id    = var.vnet_id
-  tags                  = local.tags
+  count               = var.existing_blob_private_dns_zone_id == "" ? 1 : 0
+  private_dns_zone_id = azurerm_private_dns_zone.blob[0].id
+  name                = "${local.storage_account_name}-link"
+  virtual_network_id  = var.vnet_id
+  tags                = local.tags
 }
 
 resource "azurerm_private_endpoint" "storage" {

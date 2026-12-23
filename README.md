@@ -3,6 +3,13 @@
 This Terraform module deploys the Braintrust data plane on Azure. It creates all the necessary core infrastructure to run Braintrust in your own Azure subscription.
 
 
+## Supported Terraform and provider versions
+
+Terraform **1.10.0 or newer** and AzureRM **5.15.0 or newer within 5.x** are required.
+Development uses Terraform **1.17.3**; CI checks both the minimum and development
+versions with reviewed provider lock files. See [version compatibility](docs/version-compatibility.md)
+for upgrade guidance and qualification results.
+
 ## Resources
 
 This module creates the following resources by default:
@@ -23,7 +30,28 @@ The VNet and AKS cluster can be optionally disabled so you can bring your own ne
 cp -r terraform-azure-braintrust-data-plane/examples/default <path-in-your-git-repo>/braintrust-data-plane
 ```
 
+The example uses `source = "../.."` so running it in this checkout always tests
+the matching module. **When copying it out of the repository**, replace that
+line in `main.tf` with a Git source pinned to the same commit or release tag.
+Use `git -C terraform-azure-braintrust-data-plane rev-parse HEAD` to get the
+commit of a published checkout.
+
+```hcl
+source = "git::https://github.com/braintrustdata/terraform-azure-braintrust-data-plane.git?ref=<commit-or-tag>"
+```
+
 ### 2. Modify terraform files to match your environment and needs
+
+Loop is enabled by default through `enable_loop_runtime = true`. Supply
+`sandbox_service_version_tag` for the same release as your Helm application
+images and configure the sandbox Kubernetes provider. Terraform provisions a
+dedicated AKS cluster, workers, storage and private endpoints. Deploy Loop
+Runtime with the generated `loop_runtime_helm_values` in the Helm step.
+
+Set `enable_loop_runtime = false` before provisioning to omit Loop. Upgrades
+from a configuration without Loop need that explicit setting to avoid adding
+its infrastructure. See [Sandbox Service setup and removal](modules/sandbox-service/README.md).
+
 
 * `provider.tf` should be modified to use your Azure subscription and tenant.
 * `terraform.tf` should be modified to use the remote backend that your company uses. Typically this is an Azure Blob Storage.
@@ -35,6 +63,9 @@ cp -r terraform-azure-braintrust-data-plane/examples/default <path-in-your-git-r
   * Pass it into terraform as a flag terraform apply -var 'brainstore_license_key=your-key'
   * Add it to an uncommitted terraform.tfvars or .auto.tfvars file.
 * Set `enable_front_door` in `main.tf` to false. Front Door will be enabled later below.
+* For a caller-managed Loop Runtime identity, set `create_loop_runtime_identity = false` and supply both `sandbox_loop_runtime_principal_id` and `sandbox_loop_runtime_client_id`. This also supports identities created in the same Terraform apply. Configure their federation and blob permissions separately. Omitting the switch retains automatic selection for existing configurations with plan-known IDs.
+* The Terraform caller needs key and secret access to the application Key Vault before the first apply. Subscription Owner alone does not grant data access. Supply access separately or set `grant_terraform_key_vault_administrator = true` together with `terraform_key_vault_administrator_principal_id` to grant a pinned deployment principal Key Vault Administrator on a module-created application vault. Keep that object ID identical across CI and developer applies. Leave the grant off for existing access or a caller-provided vault. Preview users who already enabled the grant must set the principal ID currently recorded in state to preserve it. Each Terraform runner still needs its own data access, directly or through a group.
+* For Loop, follow the [Sandbox Service setup](modules/sandbox-service/README.md) before applying. The sandbox cluster and private TLS vault are optional. Deployments without Loop need no Kubernetes provider configuration.
 
 ### 3. Initialize and apply to create the base infrastructure
 
@@ -60,6 +91,11 @@ az postgres flexible-server restart \
 > This is only required on initial deployment. Subsequent applies do not need a restart unless you modify PostgreSQL extension configuration.
 
 ### 4. Connect to your AKS cluster
+
+For managed Entra sign-in, Azure RBAC authorization, and local-account controls,
+see [AKS authentication](docs/aks-authentication.md). Authentication is opt-in;
+existing configurations retain their current behavior. This configuration is
+separate from pod Workload Identity.
 
 ```bash
 az aks get-credentials --resource-group braintrust --name braintrust-aks
@@ -112,11 +148,13 @@ After the Helm chart is deployed, you will need to enable Front Door to allow ex
 lb_ip_address=$(
   kubectl get service braintrust-api -n braintrust -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 )
-# Find the resource ID of the internal load balancer frontend IP configuration
+# Find the resource ID of the internal load balancer frontend IP configuration.
+# Select the frontend by its IP: the load balancer can have other frontends, such as
+# Loop's egress gateway when enable_loop_runtime is true.
 az network lb list \
-  --query "[?frontendIPConfigurations[?privateIPAddress=='$lb_ip_address']].{
-     LB_IPAddress: frontendIPConfigurations[0].privateIPAddress,
-     LB_FrontendIPConfigId: frontendIPConfigurations[0].id
+  --query "[].frontendIPConfigurations[?privateIPAddress=='$lb_ip_address'][].{
+     LB_IPAddress: privateIPAddress,
+     LB_FrontendIPConfigId: id
   }" -o table
 ```
 
@@ -179,3 +217,14 @@ done < replicas.txt
 Make sure that `REDIS_URL` in a running pod points to `<deployment-name>-redis.<region>.redis.azure.net:10000`.
 
 To roll back, repeat step 2 with `use_managed_redis = false`. Azure Cache for Redis stays in place until a later module release removes it.
+
+## AKS identity permissions
+
+See [AKS platform and workload identities](docs/aks-platform-identity.md) for the
+resource-group management grant, application identity wiring, and upgrade guidance.
+
+See [application Key Vault networking](docs/key-vault-networking.md) for optional firewall rules, executor connectivity and private access.
+
+See [workload identity names](docs/workload-identity.md) for namespace and service account customization.
+
+See the [application deployment interface](docs/application-interface.md) for AKS connection fields, secret references, placement and the remaining Helm/ingress handoff.

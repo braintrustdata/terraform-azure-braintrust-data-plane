@@ -177,6 +177,12 @@ output "key_vault_application_security_group_name" {
 output "kube_config" {
   value       = var.create_aks_cluster ? module.k8s[0].kube_config : null
   description = "The AKS cluster kubeconfig"
+  sensitive   = true
+}
+
+output "aks_cluster_id" {
+  value       = var.create_aks_cluster ? module.k8s[0].cluster_id : null
+  description = "AKS resource ID for separately managed Azure role assignments; null when the module does not create AKS."
 }
 
 output "aks_cluster_name" {
@@ -232,4 +238,94 @@ output "front_door_profile_id" {
 output "private_link_service_id" {
   value       = var.enable_front_door ? module.front_door[0].private_link_service_id : null
   description = "The ID of the Private Link Service"
+}
+
+output "sandbox_service" {
+  description = "Sandbox Service details. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
+    endpoint                     = var.sandbox_service_drain ? null : module.sandbox_service[0].endpoint
+    pki_vault_name               = module.sandbox_service[0].pki_vault_name
+    cluster_name                 = module.sandbox_service[0].cluster_name
+    worker_node_pool_name        = module.sandbox_service[0].worker_node_pool_name
+    checkpoint_store             = module.sandbox_service[0].checkpoint_store
+    client_tls_key_vault_secrets = module.sandbox_service[0].client_tls_key_vault_secrets
+    loop_egress_gateway_ip       = module.sandbox_service[0].loop_egress_gateway_ip
+    loop_egress_gateway_url      = module.sandbox_service[0].loop_egress_gateway_url
+    loop_runtime_client_id       = local.sandbox_loop_runtime_client_id
+    loop_runtime_principal_id    = local.sandbox_loop_runtime_principal_id
+  } : null
+}
+
+output "sandbox_service_kubernetes" {
+  description = "Sandbox Service cluster API endpoint and CA for the kubernetes.sandbox_service provider, which creates the installer Job. Authenticate with kubelogin. Null unless enable_loop_runtime is true."
+  value       = var.enable_loop_runtime ? module.sandbox_service[0].kubernetes : null
+}
+
+output "loop_runtime_helm_values" {
+  depends_on  = [azurerm_federated_identity_credential.loop_runtime, azurerm_role_assignment.loop_runtime_storage]
+  description = "loopRuntime values for the braintrust Helm chart (cloud: azure). Merge after your existing values. Null unless enable_loop_runtime is true."
+  value = var.enable_loop_runtime ? {
+    loopRuntime = {
+      enabled = !var.sandbox_service_drain
+      # Run Loop Runtime from the same release as the workers.
+      image = {
+        tag = var.sandbox_service_version_tag
+      }
+      serviceAccount = {
+        name          = var.workload_identity.service_accounts.loop_runtime
+        azureClientId = local.sandbox_loop_runtime_client_id
+      }
+      sandbox = {
+        dnsUrl = module.sandbox_service[0].endpoint
+        image  = module.sandbox_service[0].sandbox_image
+        egressGateway = {
+          address      = module.sandbox_service[0].loop_egress_gateway_ip
+          sourceRanges = [module.sandbox_service[0].nodes_subnet_cidr]
+          url          = module.sandbox_service[0].loop_egress_gateway_url
+        }
+        azureKeyVaultTls = {
+          keyVaultName         = module.sandbox_service[0].pki_vault_name
+          clientCertSecretName = module.sandbox_service[0].client_tls_key_vault_secrets.client_cert
+          clientKeySecretName  = module.sandbox_service[0].client_tls_key_vault_secrets.client_key
+          serverCaSecretName   = module.sandbox_service[0].client_tls_key_vault_secrets.server_ca
+        }
+      }
+    }
+  } : null
+}
+
+output "workload_identity_configuration" {
+  description = "Effective namespace and service account names. Match these in the application Helm release. Caller-managed identities must federate these subjects themselves."
+  value       = var.workload_identity
+}
+
+output "aks_kubernetes" {
+  description = "Host and base64 CA for a separately configured Kubernetes/Helm provider. Authenticate separately. Null for an external cluster or when AKS connection fields are unavailable."
+  value       = var.create_aks_cluster ? module.k8s[0].kubernetes : null
+  sensitive   = true
+}
+
+output "aks_oidc_issuer_url" {
+  description = "OIDC issuer of the managed application AKS cluster, or null for an external cluster."
+  value       = var.create_aks_cluster ? module.k8s[0].oidc_issuer_url : null
+}
+
+output "aks_workload_placement" {
+  description = "Node selectors for application services and Brainstore, or null for an external cluster. Application resource requests and cache budgets remain caller decisions."
+  value       = var.create_aks_cluster ? module.k8s[0].workload_placement : null
+}
+
+output "application_key_vault" {
+  description = "Application vault and secret names for CSI synchronization. Contains references only. Existing vaults must be ARM resource IDs."
+  value = {
+    id   = local.key_vault_id
+    name = reverse(split("/", local.key_vault_id))[0]
+    secret_names = {
+      function_key               = azurerm_key_vault_secret.function_secret.name
+      brainstore_license_key     = azurerm_key_vault_secret.brainstore_license_key.name
+      postgres_connection_string = module.database.postgres_connection_string_secret_name
+      redis_connection_string    = module.redis.redis_connection_string_secret_name
+      storage_connection_string  = module.storage.connection_string_secret_name
+    }
+  }
 }

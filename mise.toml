@@ -1,7 +1,7 @@
 [tools]
 tflint = "latest"
 pre-commit = "latest"
-terraform = "1.10"
+terraform = "1.17.3"
 uv = "latest"
 
 [tasks]
@@ -15,22 +15,31 @@ run = """
 #!/usr/bin/env bash
 set -e
 echo "Validating module"
-terraform init
+terraform init -backend=false -input=false
 terraform validate
 
-echo "Testing redis module"
-(cd modules/redis && terraform init -backend=false && terraform test)
+echo "Testing Sandbox Service"
+terraform -chdir=modules/sandbox-service init -backend=false
+terraform -chdir=modules/sandbox-service test
 
 echo "Validating example code"
 cd examples/default
-# Override the module source to point to the local module.
-# '*_override.tf' is a lesser known native terraform feature
-trap 'rm -f main_override.tf' EXIT
-cat <<EOF> main_override.tf
-module "braintrust" {
-  source = "../../"
-}
-EOF
-terraform init
+terraform init -backend=false -input=false
 terraform validate
+"""
+
+[tasks.test]
+description = "Run mocked AKS authentication, Loop permission and Redis tests and the Sandbox Service installer tests without Azure credentials"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+terraform init -backend=false -input=false
+terraform test
+terraform -chdir=modules/k8s init -backend=false -input=false
+terraform -chdir=modules/k8s test
+terraform -chdir=modules/redis init -backend=false -input=false
+terraform -chdir=modules/redis test
+
+echo "Testing the Sandbox Service installer"
+uv run --no-project --python 3.12 --with cryptography --with pyyaml python -m unittest discover -s modules/sandbox-service/installer -p 'test_*.py'
 """
