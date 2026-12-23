@@ -16,7 +16,7 @@ This module creates the following resources by default:
 - Virtual Network
 - Azure Key Vault for encryption and secrets management
 - Azure Database for PostgreSQL
-- Azure Cache for Redis
+- Azure Cache for Redis (or Azure Managed Redis, see [Upgrading to Azure Managed Redis](#upgrading-from-azure-cache-for-redis-to-azure-managed-redis))
 - Azure Storage Account for blob storage
 - AKS Kubernetes Cluster
 - Azure Front Door for ingress to the API service
@@ -179,6 +179,44 @@ terraform apply
 ```
 
 Front Door will often take up to 45 minutes to be fully deployed and available even after your terraform apply is complete. Visiting `https://<your-front-door-endpoint-hostname>/` should return a 200 OK response.
+
+## Upgrading from Azure Cache for Redis to Azure Managed Redis
+
+Azure Cache for Redis retires on September 30, 2028. The module can run Azure Managed Redis next to the existing Azure Cache for Redis, so that you can create it ahead of time and cut over in a short maintenance window.
+
+| Input | Default | Effect |
+|---|---|---|
+| `create_managed_redis` | `false` | Creates Azure Managed Redis, its private endpoint, and its `privatelink.redis.azure.net` private DNS zone. |
+| `use_managed_redis` | `false` | Points the `redis-connection-string` and `redis-password` Key Vault secrets and the `redis_*` outputs at Azure Managed Redis. Requires `create_managed_redis`. |
+| `managed_redis_sku_name` | `Balanced_B3` | Managed Redis size. Managed Redis cannot scale down. |
+| `existing_managed_redis_private_dns_zone_id` | `""` | Use an existing `privatelink.redis.azure.net` zone instead of creating one. |
+
+Braintrust services must never use the old and the new Redis at the same time. Redis data is not copied to the new instance.
+
+Step 1, while the old Redis still serves traffic. Set `create_managed_redis = true` and apply. Creating Managed Redis can take up to 45 minutes. Services keep using Azure Cache for Redis.
+
+Step 2, in a maintenance window. Set `use_managed_redis = true`, then:
+
+```bash
+# Record the replica counts, then stop every service that uses Redis
+kubectl get deployment -n braintrust -o jsonpath='{range .items[*]}{.metadata.name}={.spec.replicas}{"\n"}{end}' > replicas.txt
+kubectl scale deployment --all --replicas=0 -n braintrust
+
+# Update the Key Vault secrets to the Managed Redis connection
+terraform apply
+
+# Remove the synced secret so that pods read the new Redis URL from Key Vault
+kubectl delete secret braintrust-secrets -n braintrust
+
+# Start the services again
+while IFS='=' read -r name count; do
+  kubectl scale deployment "$name" -n braintrust --replicas="$count"
+done < replicas.txt
+```
+
+Make sure that `REDIS_URL` in a running pod points to `<deployment-name>-redis.<region>.redis.azure.net:10000`.
+
+To roll back, repeat step 2 with `use_managed_redis = false`. Azure Cache for Redis stays in place until a later module release removes it.
 
 ## AKS identity permissions
 
