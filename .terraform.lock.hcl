@@ -3,7 +3,7 @@
 
 provider "registry.terraform.io/azure/azapi" {
   version     = "2.14.0"
-  constraints = ">= 2.0.0, < 3.0.0"
+  constraints = ">= 2.0.0, >= 2.14.0, < 3.0.0"
   hashes = [
     "h1:0Whv77IEb9ucr33q5hByYEiJc1HE33tPgfudaownkSk=",
     "h1:vKUjKAqepRS5V5hbXlQlDD272y5xTKlM8ZGCXUglM5M=",

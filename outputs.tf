@@ -329,3 +329,19 @@ output "application_key_vault" {
     }
   }
 }
+
+output "aks_gateway_api" {
+  description = "Configured managed Gateway API and reserved public frontend references for a separate application stage. Null when unmanaged. No Gateway, DNS, certificate or load-balancer attachment is created here."
+  depends_on  = [azurerm_network_security_rule.gateway_https]
+  value = var.aks_gateway_api == null ? null : {
+    enabled            = module.k8s[0].gateway_api.enabled
+    gateway_class_name = module.k8s[0].gateway_api.gateway_class_name
+    public_frontend = local.gateway_public_frontend == null ? null : {
+      id                   = azurerm_public_ip.gateway[0].id
+      name                 = azurerm_public_ip.gateway[0].name
+      resource_group_name  = azurerm_public_ip.gateway[0].resource_group_name
+      ip_address           = azurerm_public_ip.gateway[0].ip_address
+      allowed_source_cidrs = sort(local.gateway_public_frontend.allowed_source_cidrs)
+    }
+  }
+}

@@ -534,3 +534,52 @@ variable "workload_identity" {
     error_message = "Use distinct service account names for each workload."
   }
 }
+
+variable "aks_gateway_api" {
+  description = "Opt-in managed Gateway API on module-created AKS. Null leaves it unmanaged. Set enabled=false and apply to disable the controller before removing the configuration from a retained cluster. An optional public frontend reserves an IP and permits HTTPS from explicit IPv4 CIDRs."
+  type = object({
+    enabled = optional(bool, true)
+    public_frontend = optional(object({
+      allowed_source_cidrs           = set(string)
+      nsg_rule_priority              = optional(number, 200)
+      existing_vnet_access_confirmed = optional(bool, false)
+    }))
+  })
+  default = null
+
+  validation {
+    condition     = var.aks_gateway_api == null || var.create_aks_cluster
+    error_message = "aks_gateway_api requires create_aks_cluster=true."
+  }
+
+  validation {
+    condition     = var.aks_gateway_api == null || !var.enable_front_door
+    error_message = "Choose either aks_gateway_api or enable_front_door for application ingress."
+  }
+
+  validation {
+    condition = try(var.aks_gateway_api.public_frontend, null) == null ? true : (
+      var.aks_gateway_api.public_frontend.allowed_source_cidrs == null ? false : (
+        length(var.aks_gateway_api.public_frontend.allowed_source_cidrs) > 0 &&
+        alltrue([for cidr in var.aks_gateway_api.public_frontend.allowed_source_cidrs : can(cidrnetmask(cidr))])
+      )
+    )
+    error_message = "public_frontend.allowed_source_cidrs must contain at least one IPv4 CIDR. Use 0.0.0.0/0 explicitly for unrestricted IPv4 clients."
+  }
+
+  validation {
+    condition = try(var.aks_gateway_api.public_frontend, null) == null ? true : (
+      var.aks_gateway_api.public_frontend.nsg_rule_priority >= 100 &&
+      var.aks_gateway_api.public_frontend.nsg_rule_priority <= 4096 &&
+      floor(var.aks_gateway_api.public_frontend.nsg_rule_priority) == var.aks_gateway_api.public_frontend.nsg_rule_priority
+    )
+    error_message = "public_frontend.nsg_rule_priority must be an integer from 100 through 4096, unused by other inbound rules on the services NSG."
+  }
+
+  validation {
+    condition = try(var.aks_gateway_api.public_frontend, null) == null ? true : (
+      var.existing_vnet.id == "" || var.aks_gateway_api.public_frontend.existing_vnet_access_confirmed
+    )
+    error_message = "For an existing VNet, its owner must configure the services subnet/NIC access and set public_frontend.existing_vnet_access_confirmed=true. This module does not modify existing network security groups."
+  }
+}
