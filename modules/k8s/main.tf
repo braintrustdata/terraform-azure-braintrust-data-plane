@@ -106,7 +106,10 @@ resource "azurerm_kubernetes_cluster" "aks" {
 
   lifecycle {
     ignore_changes = [
-      default_node_pool[0].node_count
+      default_node_pool[0].node_count,
+      # AzureRM can read the Gateway API settings in gateway.tf as a
+      # web_app_routing block. Removing that block would also clear them.
+      web_app_routing
     ]
 
     precondition {

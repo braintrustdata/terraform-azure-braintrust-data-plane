@@ -4,6 +4,21 @@
 AKS-managed `approuting-istio` GatewayClass. The default is `null`, which leaves
 managed ingress untouched and creates no public IP or ingress rule.
 
+## Provider setup
+
+The module applies the AKS Gateway API settings with the AzAPI provider, which
+does not read the `azurerm` provider block. Configure `azapi` in the root module
+with the same subscription, tenant and credentials before setting
+`aks_gateway_api`. If the `azurerm` block sets credentials explicitly, set the
+matching arguments here too.
+
+```hcl
+provider "azapi" {
+  subscription_id = "<your-azure-subscription-id>"
+  tenant_id       = "<your-azure-tenant-id>"
+}
+```
+
 ## Public frontend
 
 Add these arguments to the data plane module call alongside the existing inputs.
@@ -84,6 +99,10 @@ with API version `2026-03-01` and requires AzAPI 2.14.0 or newer within 2.x,
 after the user node pools and Container Storage
 extension. The update has a 30-minute timeout. The managed CRDs remain installed
 when the controller is disabled.
+
+The module ignores changes to the AzureRM `web_app_routing` block on the cluster.
+AzureRM can report the Gateway API settings as that block, and removing it would
+clear them.
 
 **To disable routing while retaining AKS**, first remove the application Gateway
 and its generated Service. Confirm Azure has detached the reserved IP. Keep the
