@@ -86,3 +86,13 @@ application module. Test the default-on Loop profile and explicit opt-out,
 private vault and TLS refresh, a real agent session, upgrades and rollback,
 worker replacement/drain, ingress health/TLS/streaming and safe teardown. No new
 live Azure resources were deployed for this infrastructure preparation.
+
+
+## Managed Gateway API frontend
+
+Opt in with `aks_gateway_api` to prepare the application cluster and reserve its
+optional public frontend. Pass the `aks_gateway_api` output to the application
+root alongside the cluster connection fields. It carries the configured mode,
+GatewayClass and public IP references. See [Gateway API setup and lifecycle](gateway-api.md)
+for the network boundary, Service annotations and application-before-infrastructure
+removal order.

@@ -162,3 +162,12 @@ private local artifacts and were not committed.
 The earlier 4.80.0 → 4.81.0 comparison and its PostgreSQL create/destroy recovery
 findings are preserved in the [4.x qualification record](https://github.com/braintrustdata/terraform-azure-braintrust-data-plane/blob/1cf2387aa0530aef36c3ddedbf0dc5d1200a20f2/docs/version-compatibility.md#qualification).
 Those results describe the earlier candidate rather than the current 5.x baseline.
+
+
+## Managed Gateway API provider baseline
+
+The managed Gateway API profile requires AzAPI 2.14.0 or newer within 2.x for
+the AKS `2026-03-01` API. The repository already locked AzAPI 2.14.0 before this
+change. Existing callers with an older AzAPI lock selection must run
+`terraform init -upgrade` and review their provider lock changes. No AzureRM
+upgrade or Terraform resource-address migration is introduced by this profile.

@@ -5,7 +5,8 @@ This Terraform module deploys the Braintrust data plane on Azure. It creates all
 
 ## Supported Terraform and provider versions
 
-Terraform **1.10.0 or newer** and AzureRM **5.15.0 or newer within 5.x** are required.
+Terraform **1.10.0 or newer**, AzureRM **5.15.0 or newer within 5.x**, and AzAPI
+**2.14.0 or newer within 2.x** are required.
 Development uses Terraform **1.17.3**; CI checks both the minimum and development
 versions with reviewed provider lock files. See [version compatibility](docs/version-compatibility.md)
 for upgrade guidance and qualification results.
@@ -22,6 +23,14 @@ This module creates the following resources by default:
 - Azure Front Door for ingress to the API service
 
 The VNet and AKS cluster can be optionally disabled so you can bring your own network and cluster.
+
+## Managed Gateway API ingress
+
+The optional `aks_gateway_api` profile prepares module-created AKS for a separate
+application deployment. It enables AKS-managed Gateway API and can reserve a public
+IPv4 with a scoped HTTPS subnet rule. It is disabled by default. See
+[Gateway API setup and lifecycle](docs/gateway-api.md) for configuration, the
+application output contract and removal ordering.
 
 ## How to use this module
 
