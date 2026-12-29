@@ -1,3 +1,5 @@
+mock_provider "azapi" {}
+
 # All providers are mocked. These plans require no Azure credentials or resources.
 mock_provider "azurerm" {
   mock_data "azurerm_client_config" {

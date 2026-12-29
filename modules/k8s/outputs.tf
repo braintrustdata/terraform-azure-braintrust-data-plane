@@ -51,3 +51,12 @@ output "workload_placement" {
     brainstore = { "kubernetes.azure.com/agentpool" = azurerm_kubernetes_cluster_node_pool.brainstore.name }
   }
 }
+
+output "gateway_api" {
+  description = "Configured managed Gateway API mode, after the ARM update completes. Verify live CRDs and GatewayClass before application deployment. Null when unmanaged."
+  depends_on  = [azapi_update_resource.gateway_api]
+  value = var.gateway_api_enabled == null ? null : {
+    enabled            = var.gateway_api_enabled
+    gateway_class_name = "approuting-istio"
+  }
+}

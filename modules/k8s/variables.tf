@@ -151,3 +151,9 @@ variable "workload_identity" {
     error_message = "Use distinct service account names for each workload."
   }
 }
+
+variable "gateway_api_enabled" {
+  description = "Null leaves managed Gateway API unmanaged. True installs the managed CRDs and approuting-istio controller. False disables the controller while retaining managed CRDs. Apply false before removing this setting from a retained cluster."
+  type        = bool
+  default     = null
+}

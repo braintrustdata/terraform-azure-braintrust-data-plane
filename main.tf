@@ -78,6 +78,7 @@ module "k8s" {
   system_pool_vm_size       = var.aks_system_pool_vm_size
   workload_identity         = var.workload_identity
   authentication            = var.aks_authentication
+  gateway_api_enabled       = var.aks_gateway_api == null ? null : var.aks_gateway_api.enabled
   location                  = var.location
   key_vault_id              = local.key_vault_id
   storage_account_id        = module.storage.storage_account_id

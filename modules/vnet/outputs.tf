@@ -54,3 +54,8 @@ output "private_endpoint_subnet_cidr" {
   value       = azurerm_subnet.private_endpoint.address_prefixes[0]
   description = "Deployed CIDR of the private endpoint subnet"
 }
+
+output "services_network_security_group_name" {
+  description = "Name of the services NSG for separately managed security rules."
+  value       = azurerm_network_security_group.services.name
+}

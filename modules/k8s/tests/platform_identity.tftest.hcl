@@ -1,3 +1,5 @@
+mock_provider "azapi" {}
+
 # All resources and identities are synthetic; no Azure credentials are used.
 mock_provider "azurerm" {
   mock_resource "azurerm_kubernetes_cluster" {
