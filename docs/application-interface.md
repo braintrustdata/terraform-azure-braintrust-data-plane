@@ -18,7 +18,7 @@ offline contract checks reproducible.
 | Workload identity IDs | `workload_identity_client_id`, `workload_identity_principal_id`, `azure_tenant_id` | Existing IDs sufficient for API, Brainstore and CSI. External clusters need caller-managed identities |
 | Application vault and secrets | Vault outputs were empty for caller-provided vaults. Some connection-string names existed only in children | New `application_key_vault` returns ARM ID, name and five secret names. Existing outputs remain unchanged |
 | PostgreSQL | Database host, name, username and password secret references | Connection-string secret name is in `application_key_vault.secret_names`. No connection-string value is exposed |
-| Redis | `redis_hostname`, `redis_ssl_port` and password reference | Connection-string secret name is in `application_key_vault.secret_names`. Reconcile with #48's active-backend outputs before final qualification |
+| Redis | `redis_hostname`, `redis_ssl_port` and password reference | Connection-string secret name is in `application_key_vault.secret_names`. With `use_managed_redis = true`, these outputs and secret values refer to Azure Managed Redis. Output and secret names do not change |
 | Blob | Account ID/name, endpoint and `helm_object_storage_values` | Existing outputs sufficient. With caller-managed containers, supply their names to the app stage |
 | Workload placement | Pool names were internal | New `aks_workload_placement` returns selectors for services and Brainstore using actual pool names |
 | Cache sizing and storage class | Azure Container Storage extension in infrastructure | Helm's current Azure templates select `local`. Cache requests and disk/memory budgets are deployment sizing choices |
@@ -80,7 +80,7 @@ egress is established. See [Key Vault networking](key-vault-networking.md).
 
 ## Next qualification
 
-Reconcile Redis #48 before qualifying the selected complete profile. Keep Helm
+Select the Redis backend before qualifying the complete profile. Keep Helm
 #144 unmerged until its pinned artifact is exercised end to end using the future
 application module. Test the default-on Loop profile and explicit opt-out,
 private vault and TLS refresh, a real agent session, upgrades and rollback,

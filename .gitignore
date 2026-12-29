@@ -48,6 +48,7 @@ terraform.rc
 # Keep reviewed provider selections for repository validation and the runnable example.
 !/.terraform.lock.hcl
 !/modules/k8s/.terraform.lock.hcl
+!/modules/redis/.terraform.lock.hcl
 !/examples/default/.terraform.lock.hcl
 !/modules/sandbox-service/.terraform.lock.hcl
 

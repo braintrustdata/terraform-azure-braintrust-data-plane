@@ -1,16 +1,16 @@
 output "redis_id" {
-  description = "The ID of the Redis Cache"
-  value       = azurerm_redis_cache.redis.id
+  description = "The ID of the Redis instance that Braintrust services use"
+  value       = local.active_redis.id
 }
 
 output "redis_hostname" {
-  description = "The hostname of the Redis Cache"
-  value       = azurerm_redis_cache.redis.hostname
+  description = "The hostname of the Redis instance that Braintrust services use"
+  value       = local.active_redis.hostname
 }
 
 output "redis_ssl_port" {
-  description = "The SSL port of the Redis Cache"
-  value       = azurerm_redis_cache.redis.ssl_port
+  description = "The TLS port of the Redis instance that Braintrust services use"
+  value       = local.active_redis.port
 }
 
 output "redis_password_secret_id" {

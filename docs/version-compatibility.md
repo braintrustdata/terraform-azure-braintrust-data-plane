@@ -48,8 +48,9 @@ It is separate from the BYOC V2 identity design preview.
   not enable the separate preflight API feature.
 
 The current Key Vault RBAC, workload federation, storage-account IDs and TLS
-settings already use the supported forms. Replacing Azure Cache for Redis remains
-separate work; this dependency update does not migrate cache services or data.
+settings already use the supported forms. This dependency update does not migrate
+cache services or data. To move to Azure Managed Redis, see the
+[Redis upgrade steps](../README.md#upgrading-from-azure-cache-for-redis-to-azure-managed-redis).
 
 ### Service registration and scoped deployment identities
 
@@ -66,7 +67,7 @@ components; the example includes the optional Front Door namespace.
 `mise install` installs Terraform 1.17.3. CI also tests Terraform 1.10.0 and runs
 on pull requests and pushes to `main` and `v2`.
 
-Provider lock files for the root, AKS test root, and default example select AzureRM
+Provider lock files for the root, AKS and Redis test roots, and default example select AzureRM
 5.15.0 and, where used, Random 3.9.1, with checksums for Linux AMD64 and macOS ARM64.
 CI initializes with `-lockfile=readonly`; provider upgrades require reviewed lock
 changes.
