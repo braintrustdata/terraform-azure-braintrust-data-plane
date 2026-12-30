@@ -35,12 +35,27 @@ output "storage_account_name" {
 
 output "key_vault_name" {
   description = "Name of the Key Vault"
-  value       = module.braintrust.key_vault_name
+  value       = module.braintrust.application_key_vault.name
 }
 
 output "key_vault_uri" {
-  description = "URI of the Key Vault"
+  description = "URI for a module-created vault. Empty for a supplied vault."
   value       = module.braintrust.key_vault_uri
+}
+
+output "application_key_vault" {
+  description = "Vault and secret names for application CSI, including the selected license secret."
+  value       = module.braintrust.application_key_vault
+}
+
+output "brainstore_license" {
+  description = "License ownership and rotation references without the license value."
+  value       = module.braintrust.brainstore_license
+}
+
+output "helm_object_storage_values" {
+  description = "Storage account and container names for Helm."
+  value       = module.braintrust.helm_object_storage_values
 }
 
 output "aks_cluster_id" {

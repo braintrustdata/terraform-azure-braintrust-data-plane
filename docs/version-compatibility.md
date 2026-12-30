@@ -35,9 +35,10 @@ It is separate from the BYOC V2 identity design preview.
 ## License and PostgreSQL corrections on v2
 
 The customer-owned license reference is optional. Existing inline-license
-resource addresses migrate through a `moved` block. With Loop enabled, an empty
-inline license now fails validation instead of starting workers with an unusable
-value. Deployments with Loop disabled retain the empty-then-populate option.
+resource addresses migrate through a `moved` block. An empty inline license
+fails validation when installing Loop. Existing installations can still drain
+with an empty input. Deployments with Loop disabled retain the option to
+populate the secret later.
 Switching an existing secret's ownership requires the explicit state handoff in
 [licensing](licensing.md).
 

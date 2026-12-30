@@ -111,6 +111,11 @@ kubectl get nodes
 ### 5. Configure Helm Values
 Review the Helm [README.md](https://github.com/braintrustdata/helm/tree/main/braintrust) and [`values.yaml`](https://github.com/braintrustdata/helm/blob/main/braintrust/values.yaml). Create your own `helm-values.yaml` file with your own overrides as needed.
 
+Use `terraform output -json application_key_vault` from the example to configure
+CSI. Map `secret_names.brainstore_license_key` to `BRAINSTORE_LICENSE_KEY`,
+including when the supplied secret has a custom name. See the
+[application interface](docs/application-interface.md) for the other mappings.
+
 Use the Terraform outputs to populate the Helm chart's Azure object storage configuration. Run `terraform output helm_object_storage_values` to get the values:
 
 ```yaml

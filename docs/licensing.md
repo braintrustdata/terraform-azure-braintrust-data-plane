@@ -17,7 +17,7 @@ module "braintrust" {
   existing_brainstore_license_key_secret_name = "brainstore-license-key"
   brainstore_license_key_revision = "<non-secret version or rotation marker>"
   # Leave brainstore_license_key unset.
-  # With Loop, also pass the existing linked private DNS zone.
+  # With Loop, link the zone before installation (see the default example).
   sandbox_vault_private_dns_zone_id = "<privatelink.vaultcore.azure.net ARM ID>"
 }
 ```
@@ -38,8 +38,11 @@ PKI vault remains dedicated to sandbox TLS.
 The existing sensitive `brainstore_license_key` input still creates
 `brainstore-license-key`. The value is stored in Terraform state. The module
 ignores subsequent value changes so an external update is preserved. Rotate the
-value directly in Key Vault. With Loop enabled, null, empty and whitespace-only
-inline values are rejected. The installer also rejects missing or placeholder
+value directly in Key Vault.
+
+Loop installation requires a nonempty inline value in this mode. During worker
+drain, a legacy empty input is accepted so removal can proceed without supplying
+a license again. The installer rejects missing, blank and `pending-installer`
 values before installation. With Loop disabled, the earlier empty-then-populate
 workflow remains available, provided a real license is set before deploying the
 application.
@@ -77,10 +80,16 @@ The module-managed secret moves automatically from
 Keep the module path unchanged and review the plan to confirm there is no
 license replacement.
 
-Before changing an existing deployment from module-managed to customer-owned
-licensing, transfer ownership explicitly. Back up state securely, confirm the
-vault and value, remove only this secret's Terraform state entry without deleting
-the remote secret, then select the existing-secret path and review the plan.
+Only use the following secret handoff if the deployment **already uses a
+caller-supplied vault**. If the module created the vault, keep that configuration.
+Setting `key_vault_id` to its ID would remove the managed vault and networking
+from the configuration. Detaching the license secret alone would leave the vault
+itself planned for deletion.
+
+To transfer the secret in a caller-supplied vault, keep `key_vault_id`
+unchanged. Back up state securely and confirm the vault and value. Remove only
+this secret's Terraform state entry without deleting the remote secret. Then
+select the existing-secret path and review the plan.
 Use the address actually present in state, including the module path and `[0]`
 after migration. Never apply a plan that destroys the retained secret. Keep old
 state versions protected because an earlier inline value can remain in history.

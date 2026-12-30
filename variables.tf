@@ -71,9 +71,9 @@ variable "brainstore_license_key" {
 
   validation {
     condition = var.existing_brainstore_license_key_secret_name != null ? var.brainstore_license_key == null : (
-      var.brainstore_license_key != null && (!var.enable_loop_runtime || try(trimspace(var.brainstore_license_key) != "", false))
+      var.brainstore_license_key != null && (!var.enable_loop_runtime || var.sandbox_service_drain || try(trimspace(var.brainstore_license_key) != "", false))
     )
-    error_message = "Choose an existing license secret or supply brainstore_license_key. With Loop enabled, the inline license must be nonempty before infrastructure apply."
+    error_message = "Choose an existing license secret or supply brainstore_license_key. Installing Loop requires a nonempty inline license unless referencing an existing secret."
   }
 }
 
@@ -86,7 +86,7 @@ variable "existing_brainstore_license_key_secret_name" {
     condition = var.existing_brainstore_license_key_secret_name == null || (
       var.key_vault_id != null && can(regex("^[A-Za-z0-9-]{1,127}$", var.existing_brainstore_license_key_secret_name))
     )
-    error_message = "An existing license secret requires key_vault_id and a valid Key Vault secret name (1–127 letters, digits or hyphens)."
+    error_message = "An existing license secret requires a vault ARM resource ID in key_vault_id and a valid Key Vault secret name (1–127 letters, digits or hyphens)."
   }
   validation {
     condition = !contains([

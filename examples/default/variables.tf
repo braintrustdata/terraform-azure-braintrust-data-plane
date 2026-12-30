@@ -24,7 +24,7 @@ variable "brainstore_license_key_revision" {
 }
 
 variable "sandbox_vault_private_dns_zone_id" {
-  description = "Existing privatelink.vaultcore.azure.net zone linked to the application VNet. Required with an existing application vault and Loop."
+  description = "ARM ID of an existing privatelink.vaultcore.azure.net zone. With an existing application vault and Loop, the example links this zone to the new VNet."
   type        = string
   default     = null
 }

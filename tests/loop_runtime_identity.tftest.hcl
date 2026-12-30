@@ -402,6 +402,18 @@ run "reject_empty_license_with_loop" {
   expect_failures = [var.brainstore_license_key]
 }
 
+run "drain_does_not_require_an_inline_license_value" {
+  command = plan
+  variables {
+    brainstore_license_key = ""
+    sandbox_service_drain  = true
+  }
+  assert {
+    condition     = length(azurerm_key_vault_secret.brainstore_license_key) == 1
+    error_message = "Draining an existing empty-then-populated installation must preserve the managed secret."
+  }
+}
+
 run "legacy_empty_license_without_loop" {
   command = plan
   variables {
