@@ -3,6 +3,14 @@
 This Terraform module deploys the Braintrust data plane on Azure. It creates all the necessary core infrastructure to run Braintrust in your own Azure subscription.
 
 
+## Managed BYOC v2 design preview
+
+Review the Azure access model, concrete permission profiles, and customer
+controls in [managed-byoc-v2](managed-byoc-v2/README.md). The preview includes a
+standalone regional bootstrap with reviewable permission files. Integrated
+data-plane deployment and human-access workflows remain under qualification;
+see the preview's availability and limits before use.
+
 ## Resources
 
 This module creates the following resources by default:

@@ -1,0 +1,16 @@
+# Review the customer and regional scope before applying.
+tenant_id                  = "<customer-tenant-guid>"
+subscription_id            = "<customer-subscription-guid>"
+binding_name               = "customer-eastus2"
+location                   = "eastus2"
+state_storage_account_name = "<globally-unique-storage-name>"
+workload_resource_groups   = { default = {} }
+
+# Use the exact values issued for this regional bootstrap, including the role path.
+aws_token_issuer        = "https://<issuer>.tokens.sts.global.api.aws"
+aws_deployment_role_arn = "arn:aws:iam::<account>:role/<path>/<role>"
+
+# Include all service principal object IDs that must remain protected.
+protected_principal_ids  = []
+enable_human_permissions = false
+observer_groups          = {}

@@ -1,0 +1,7 @@
+# Identify the existing administrator backend, which can use a separate subscription.
+tenant_id            = "<backend-tenant-guid>"
+subscription_id      = "<backend-subscription-guid>"
+resource_group_name  = "<backend-resource-group>"
+storage_account_name = "<backend-storage-account>"
+container_name       = "<backend-container>"
+key                  = "<unique-regional-bootstrap-key>"
