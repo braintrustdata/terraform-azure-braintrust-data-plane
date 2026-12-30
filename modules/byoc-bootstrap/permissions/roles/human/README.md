@@ -6,10 +6,12 @@ Terraform consumes these permission bodies when
 `enable_human_permissions=true`. Role creation and a group-bound Observer test
 principal passed isolated checks. Integrated workload access remains under review.
 
-Observer combines `observer-management.json` and `observer-kubernetes.json`.
-When `observer_groups` supplies existing customer-tenant Entra group object IDs,
-bootstrap assigns both components to those groups in every enrolled workload
-resource group. An empty map creates definitions without granting human access.
+Each group in `observer_groups` receives `observer-management.json` in every
+enrolled workload resource group. Only explicitly listed clusters that pass
+the [AKS checks](../../../../../managed-byoc-v2/permissions.md#permission-choices-and-limits)
+receive an assignment of `observer-kubernetes.json` for each group. This second
+role contains the cluster-user credential action. Omit `observer_aks_clusters`
+to grant management inspection alone.
 
 Engineers keep Observer separately. Diagnostics adds `diagnostics-management.json`,
 `diagnostics-kubernetes.json`, and, where the log prerequisites are met,

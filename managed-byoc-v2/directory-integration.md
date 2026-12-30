@@ -32,9 +32,11 @@ flowchart TB
     Support <-.->|Incident check| PIM
     subgraph Azure["Customer Azure subscriptions"]
         Groups["Enrolled resource groups"]
+        Clusters["Selected AKS clusters"]
         Targets["Selected resources and AKS namespaces"]
     end
-    Observer -->|Standing roles| Groups
+    Observer -->|Azure inspection| Groups
+    Observer -->|Kubernetes inspection| Clusters
     Diagnostics -->|Targeted roles| Targets
 ```
 
@@ -60,9 +62,9 @@ Review the combined scope before sharing a group across environments.
    [each regional bootstrap](../examples/byoc-bootstrap/README.md#directory-managed-support).
    The regional bootstrap uses the three service principal object IDs to
    exclude those applications from Deployment's direct role assignment changes.
-   Observer covers matching current and future resources in enrolled groups.
-   After deployment, add explicit Diagnostics targets in a customer-approved
-   bootstrap update. An empty target map grants no Diagnostics roles.
+   Observer management inspection covers matching resources in enrolled
+   groups. After deployment, [select individual clusters for Kubernetes
+   inspection and separate Diagnostics targets](../examples/byoc-bootstrap/README.md#grant-access-after-deployment).
 
 ## Directory permissions
 

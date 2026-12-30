@@ -28,14 +28,40 @@ locals {
   }
   # Stable caller-supplied labels keep for_each keys known even if an existing
   # group ID comes from another Terraform resource's apply-time output.
-  human_observer_grants = var.enable_human_permissions ? {
-    for pair in setproduct(keys(var.observer_groups), keys(var.workload_resource_groups), ["observer-management", "observer-kubernetes"]) :
-    "${pair[0]}/${pair[1]}/${pair[2]}" => {
-      group    = pair[0]
-      workload = pair[1]
-      role     = pair[2]
+  human_observer_grants = var.enable_human_permissions ? merge(
+    {
+      for pair in setproduct(keys(var.observer_groups), keys(var.workload_resource_groups)) :
+      "${pair[0]}/${pair[1]}/observer-management" => {
+        group  = pair[0]
+        role   = "observer-management"
+        scope  = local.workload_groups[pair[1]].id
+        target = null
+      }
+    },
+    {
+      for pair in setproduct(keys(var.observer_groups), keys(var.observer_aks_clusters)) :
+      "${pair[0]}/${pair[1]}/observer-kubernetes" => {
+        group  = pair[0]
+        role   = "observer-kubernetes"
+        scope  = data.azapi_resource.observer_aks[pair[1]].resource_id
+        target = pair[1]
+      }
     }
-  } : {}
+  ) : {}
+}
+
+# Export only the authentication settings needed for this check. Use the same
+# resource ID for the read and the assignment. No kubeconfig is requested.
+data "azapi_resource" "observer_aks" {
+  for_each    = var.enable_human_permissions ? var.observer_aks_clusters : {}
+  type        = "Microsoft.ContainerService/managedClusters@2024-09-01"
+  resource_id = "${local.workload_groups[each.value.plane].id}/providers/Microsoft.ContainerService/managedClusters/${each.value.name}"
+  response_export_values = [
+    "properties.aadProfile.managed",
+    "properties.aadProfile.enableAzureRBAC",
+    "properties.disableLocalAccounts",
+    "properties.enableRBAC",
+  ]
 }
 
 resource "azurerm_role_definition" "human" {
@@ -68,8 +94,21 @@ resource "azurerm_role_definition" "human" {
 resource "azurerm_role_assignment" "human_observer" {
   for_each           = local.human_observer_grants
   name               = uuidv5("url", "${local.role_namespace}/human-observer/${each.key}")
-  scope              = local.workload_groups[each.value.workload].id
+  scope              = each.value.scope
   role_definition_id = azurerm_role_definition.human[each.value.role].role_definition_resource_id
   principal_id       = lower(var.observer_groups[each.value.group])
   principal_type     = "Group"
+
+  lifecycle {
+    precondition {
+      condition = each.value.role != "observer-kubernetes" ? true : try(
+        data.azapi_resource.observer_aks[each.value.target].output.properties.aadProfile.managed == true &&
+        data.azapi_resource.observer_aks[each.value.target].output.properties.aadProfile.enableAzureRBAC == true &&
+        data.azapi_resource.observer_aks[each.value.target].output.properties.disableLocalAccounts == true &&
+        data.azapi_resource.observer_aks[each.value.target].output.properties.enableRBAC == true,
+        false
+      )
+      error_message = "Standing Observer AKS access requires a verified managed-Entra cluster with Azure RBAC, Kubernetes RBAC and local accounts disabled."
+    }
+  }
 }

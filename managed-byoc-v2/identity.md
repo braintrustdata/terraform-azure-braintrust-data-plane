@@ -72,7 +72,7 @@ scope of those assignments.
 | --- | --- |
 | Deployment bootstrap | Authorize the source identity, apply the regional Terraform bootstrap, and approve enrolled groups and storage |
 | [Directory integration](directory-integration.md) | Authorize named external identities and their lifecycle, external-access policy, and any required provisioning |
-| Standing Observer access | Bind both Observer roles to the designated group across enrolled workload groups |
+| Standing Observer access | Grant Azure inspection in enrolled groups and select individual AKS clusters for Kubernetes access |
 | Diagnostics resource access | Bind the PIM group to approved resources and AKS namespaces in each region |
 
 Subscription administration and directory administration are separate

@@ -106,7 +106,7 @@ variable "enable_human_permissions" {
 }
 
 variable "observer_groups" {
-  description = "Existing customer-tenant Entra group object IDs keyed by stable labels. Each receives both Observer roles in every enrolled workload group. Empty creates definitions only."
+  description = "Existing customer-tenant Entra group object IDs keyed by stable labels. Each receives management Observer access in every enrolled workload group. AKS access requires explicit observer_aks_clusters targets."
   type        = map(string)
   default     = {}
   nullable    = false
@@ -128,5 +128,37 @@ variable "observer_groups" {
   validation {
     condition     = length(distinct([for id in values(var.observer_groups) : try(lower(id), "")])) == length(var.observer_groups)
     error_message = "Each Observer group object ID must appear once, ignoring GUID letter case."
+  }
+}
+
+variable "observer_aks_clusters" {
+  description = "Verified AKS clusters that may receive standing Observer Kubernetes access. Add each target after checking Entra authentication, Azure RBAC and disabled local accounts."
+  type = map(object({
+    plane = string
+    name  = string
+  }))
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = length(var.observer_aks_clusters) == 0 || (var.enable_human_permissions && length(var.observer_groups) > 0)
+    error_message = "Observer AKS targets require enabled human permissions and at least one Observer group."
+  }
+
+  validation {
+    condition = alltrue([
+      for label, target in var.observer_aks_clusters : try(
+        can(regex("^[a-z][a-z0-9-]{0,48}$", label)) &&
+        contains(keys(var.workload_resource_groups), target.plane) &&
+        can(regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$", target.name)),
+        false
+      )
+    ])
+    error_message = "Observer AKS targets need stable labels, an enrolled plane and one cluster name."
+  }
+
+  validation {
+    condition     = length(distinct([for target in values(var.observer_aks_clusters) : lower(jsonencode(target))])) == length(var.observer_aks_clusters)
+    error_message = "Each Observer AKS cluster may appear only once."
   }
 }

@@ -56,13 +56,14 @@ principals without granting engineer access.
 4. **Register and deploy.** Share the reviewed `deployment_identity` and
    `workloads` outputs with Braintrust. Keep bootstrap state and installer credentials private.
    Braintrust uses Deployment to apply the agreed Terraform and Helm releases.
-5. **Bind Diagnostics after deployment.** The customer reapplies the regional
-   bootstrap with [approved resources and application namespaces](../examples/byoc-bootstrap/README.md#directory-managed-support).
-   Until then, the Diagnostics group has no workload grants from this bootstrap.
-   Observer covers matching resources as they appear in enrolled groups.
+5. **Select support targets after deployment.** The customer reapplies the
+   [regional bootstrap](../examples/byoc-bootstrap/README.md#grant-access-after-deployment)
+   for Observer access to specific AKS clusters and Diagnostics access to
+   selected resources and application namespaces. Until then, a configured
+   Observer group has Azure inspection only and Diagnostics has no grants here.
 
 Braintrust manages routine infrastructure and application releases. Customers
-update the regional bootstrap to enroll new data planes, change Diagnostics
+update the regional bootstrap to enroll new data planes, change support
 targets or adopt new bootstrap permissions.
 
 ## Roles and access
@@ -104,9 +105,10 @@ while enrolled, subject to customer sign-in policies. It grants no direct read
 access to application logs, stored workload data or secrets. Resource names,
 tags and metric dimensions can contain customer-supplied text.
 
-Before binding Observer, verify the [AKS prerequisites](permissions.md#permission-choices-and-limits)
-for every current and future cluster in enrolled groups. On a cluster without
-Entra integration, the cluster-user credential can confer administrator access.
+**Kubernetes access requires a separate customer decision for each cluster.**
+The bootstrap [checks AKS authentication](permissions.md#permission-choices-and-limits)
+before granting cluster-user access. On a cluster without Entra integration,
+the same credentials can confer administrator access.
 
 **Diagnostics adds temporary permissions** to that baseline. The customer
 assigns roles to the Diagnostics group at selected targets. One activation
@@ -119,7 +121,7 @@ See the [capability and scope map](permissions.md#human-profiles).
 | Infrastructure and application changes | Privileged lifecycle management | No | Defined operational changes |
 | Deployment state | Read/write/delete in designated workload state containers | No | No direct grant |
 | Workload secrets, keys, and Blob data | Broad access within enrolled workload groups | No | No direct grant. Workload sessions and changes can expose data |
-| AKS application administration | Cluster administration for Terraform/Helm operations | Node/namespace metadata and metrics only | Configuration, workload changes, and sessions in approved namespaces |
+| AKS application administration | Cluster administration for Terraform/Helm operations | Node/namespace metadata and metrics on selected clusters | Configuration, workload changes, and sessions in approved namespaces |
 | Runtime identities, federation, roles, and grants | Dynamic management within enrolled groups; see IAM limits below | No | No direct grant. Workload identities can provide indirect access |
 | Protected bootstrap identity, trust, and storage configuration | No management grant | No intended management grant | No intended management grant |
 | New workload-group enrollment or subscription administration | Customer bootstrap operation | No | No |
@@ -142,9 +144,10 @@ and can access each plane's state within that bootstrap. Shared subscriptions
 are exceptions that require a separate customer security review of existing
 resources, inherited access and dependencies.
 
-Reuse the directory's support groups in each region. Observer covers current
-and future matching resources in enrolled groups. Diagnostics covers only
-the targets bound to its group. Neither requires a subscription-wide grant.
+Reuse the directory's support groups in each region. Observer management
+inspection covers matching resources as they appear in enrolled groups.
+New AKS clusters require explicit selection for Kubernetes access. Diagnostics
+covers only the targets bound to its group.
 
 ## Customer controls and responsibilities
 
@@ -233,3 +236,4 @@ end-to-end support access and credential lifetimes still require qualification.
 | 2026-12-18 | Added the [Entra support access design](directory-integration.md), diagrams and Terraform examples. | Guest sign-in and enrollment, standing Observer access, [Diagnostics activation and removal](diagnostics.md), optional customer approval and regional targets. |
 | 2026-12-18 | Made the full [Deployment permission set](permissions.md#deployment-assignment-map) standard in the regional bootstrap. | Standing workload permissions, indirect IAM authority and restrictions on direct role assignments to the directory integration service principals. |
 | 2026-12-30 | Updated the [regional bootstrap](../examples/byoc-bootstrap/README.md#deployment-only) for Deployment without human access. | Verify the tenant, dedicated federation trust, separate administrator backend and protected service principal IDs. Share only the two Deployment registration outputs. |
+| 2026-12-30 | Restricted Observer Kubernetes grants to explicitly selected AKS clusters. | Review the [cluster checks](permissions.md#permission-choices-and-limits) and [remove earlier group-wide Kubernetes grants](../examples/byoc-bootstrap/README.md#upgrade-an-earlier-observer-installation) before selecting clusters. |

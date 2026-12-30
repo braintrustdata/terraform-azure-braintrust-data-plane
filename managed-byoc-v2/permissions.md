@@ -110,8 +110,8 @@ Observer is standing read access for enrolled engineers. Only Diagnostics
 requires incident authorization and PIM activation. The preview example
 starts with human grants disabled so customers can review the definitions
 before assigning access. The [regional configuration](../examples/byoc-bootstrap/README.md#directory-managed-support)
-binds Observer across enrolled resource groups and Diagnostics at explicit
-targets. End-to-end workload access remains under review.
+binds Azure inspection across enrolled resource groups. Kubernetes inspection
+and Diagnostics require explicit targets. End-to-end workload access remains under review.
 
 The capability map assumes both packages for a Diagnostics engineer.
 Observer supplies the standing baseline through a separate group.
@@ -124,7 +124,7 @@ and the [bootstrap options](../modules/byoc-bootstrap/README.md#human-permission
 | Capability | Observer | Diagnostics, including Observer |
 | --- | --- | --- |
 | Azure inventory, selected platform properties, health, and metrics | In enrolled workload groups | Same |
-| Kubernetes node/namespace metadata and CPU/memory metrics | All AKS clusters in enrolled groups | Same |
+| Kubernetes node/namespace metadata and CPU/memory metrics | Explicitly selected AKS clusters | Same |
 | Pod/controller specifications, ConfigMaps, events, and service routing | No | Read in approved namespaces; can contain sensitive configuration |
 | Application recovery | No | Delete pods; create/update Deployments and StatefulSets in approved namespaces |
 | Interactive workload sessions | No | Pod exec in approved namespaces |
@@ -146,23 +146,21 @@ each regional bootstrap to cover enrolled data planes across regions.
 | Component | Permission source | Assignment scope | Regional behavior |
 | --- | --- | --- | --- |
 | Observer: Azure inspection | [observer-management.json](../modules/byoc-bootstrap/permissions/roles/human/observer-management.json) | Every enrolled workload group | Standing assignment to each supplied Observer group |
-| Observer: AKS connection and metadata | [observer-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/observer-kubernetes.json) | Every enrolled workload group, inherited by its AKS clusters | Standing assignment to each supplied Observer group |
+| Observer: AKS connection and metadata | [observer-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/observer-kubernetes.json) | Each verified cluster in `observer_aks_clusters` | Standing assignment to each supplied Observer group |
 | Diagnostics: service settings and recovery | [diagnostics-management.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-management.json) | individually approved PostgreSQL, Redis, and Front Door resources | Optional group binding per target in the example |
 | Diagnostics: workload troubleshooting | [diagnostics-kubernetes.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-kubernetes.json) | approved application namespaces under an AKS cluster | Optional group binding per target in the example |
 | Diagnostics: collected application logs | [diagnostics-logs.json](../modules/byoc-bootstrap/permissions/roles/human/diagnostics-logs.json) | approved dedicated Log Analytics workspace inside an enrolled group; shared-workspace isolation is unqualified | Optional group binding per target in the example |
 
-Observer's group-level assignments cover current and future matching resources,
-including every AKS cluster created later in an enrolled group. Bootstrap can
-therefore run first without a cluster inventory or a follow-up per-cluster
-assignment. This includes all node/namespace metadata and CPU/memory metrics
-inside each cluster. It also covers other matching resources colocated in an
-enrolled group; enrollment is the customer-approved scope. See [Azure role
-inheritance for AKS](https://learn.microsoft.com/en-us/azure/architecture/aws-professional/eks-to-aks/workload-identity).
+Azure inspection includes matching resources added later to an enrolled
+group. Only the Kubernetes role allows cluster-user credential retrieval.
+Its metadata and metrics access spans the selected cluster, including all
+namespaces. Each new cluster needs a separate entry. See the
+[upgrade steps](../examples/byoc-bootstrap/README.md#upgrade-an-earlier-observer-installation)
+for earlier installations.
 
 The human definitions include the protected bootstrap group and enrolled
 workload groups in their assignable scopes. This requires bootstrap authority
-for definition changes; **it does not grant access to bootstrap**. Actual
-Observer assignments are only at enrolled workload groups. No human assignments
+for definition changes; **it does not grant access to bootstrap**. No human assignments
 are made at subscription, bootstrap, state-container, node-group, or shared
 network scopes. Deployment's direct delegation excludes the installed human
 role IDs for assignment creation/update and deletion.
@@ -186,15 +184,18 @@ Names, tags, labels, annotations, and metric dimensions can still carry
 customer-supplied text. Observer does not guarantee metadata is free of sensitive
 information.
 
-The AKS prerequisites must hold for **every cluster in an enrolled group**,
-including future clusters: Entra integration, Azure RBAC for Kubernetes
-authorization, and disabled local accounts. Permission definitions do not
-enforce those settings or provide network access. On compatible clusters the
-connection action returns configuration that requires Entra authentication.
-On a non-Entra cluster, Microsoft documents that cluster-user credentials have
-the same effect as cluster-admin credentials. Such clusters must not be exposed
-through these group-level Observer assignments. See [Microsoft's kubeconfig
-access guidance](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access).
+On [clusters without Entra integration](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access),
+cluster-user credentials can grant administrator access. Before assigning the
+Kubernetes role, [Terraform](../modules/byoc-bootstrap/human_permissions.tf)
+reads each selected cluster and requires managed Entra integration, Azure
+RBAC for Kubernetes authorization, Kubernetes RBAC and disabled local accounts.
+Missing settings or a failed read block the grant.
+
+These checks apply when Terraform reads the cluster. They do not monitor
+later changes or revoke an existing assignment when a check fails. Review
+tenant, admin groups, other role bindings and network access independently.
+Remove access before replacing a cluster or weakening its authentication.
+Reusing a cluster name can reuse the same Azure resource ID.
 
 Health and metrics inspection also require the applicable service providers,
 including `Microsoft.ResourceHealth` and `Microsoft.Insights`, to be registered

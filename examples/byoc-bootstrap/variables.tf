@@ -68,3 +68,13 @@ variable "observer_groups" {
   default     = {}
   nullable    = false
 }
+
+variable "observer_aks_clusters" {
+  description = "Approved AKS clusters for standing Observer Kubernetes access, keyed by stable target label."
+  type = map(object({
+    plane = string
+    name  = string
+  }))
+  default  = {}
+  nullable = false
+}

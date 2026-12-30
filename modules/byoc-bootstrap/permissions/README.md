@@ -35,8 +35,9 @@ custom JSON files alone are not the complete effective-access reference.
 The five [Observer and Diagnostics permission bodies](roles/human/README.md) are
 canonical inputs to `human_permissions.tf`. With `enable_human_permissions=true`,
 Terraform creates their definitions, mapping all four permission/exclusion
-arrays. Each group in `observer_groups` receives standing Observer access at
-every enrolled workload group. The regional example binds Diagnostics roles
+arrays. Each group in `observer_groups` receives management inspection in
+every enrolled workload group and Kubernetes access only on the clusters in
+`observer_aks_clusters`. The regional example binds Diagnostics roles
 separately at individual targets.
 
 See the [capability and assignment map](../../../managed-byoc-v2/permissions.md#human-profiles)

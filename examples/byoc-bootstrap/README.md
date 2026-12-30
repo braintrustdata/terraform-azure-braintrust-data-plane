@@ -11,7 +11,9 @@ Use this example at the agreed Git revision. Run Terraform from
 `examples/byoc-bootstrap` with the repository layout intact so the local
 module source resolves. Use the customer administrator's credentials.
 Deployment can be installed without directory integration, engineer groups
-or a new Entra application registration.
+or a new Entra application registration. Use the supplied provider lock file.
+It includes AzAPI for the optional AKS checks. With no Observer cluster
+targets, Terraform makes no AKS lookup for Observer.
 
 1. Confirm the target Entra tenant, subscription, region and workload groups.
    Review the [standing permissions](../../managed-byoc-v2/permissions.md#deployment-assignment-map).
@@ -131,11 +133,10 @@ for preview limits. Review the retirement plan before removing an enrollment.
 
 ## Directory-managed support
 
-This is a separate preview path. The current example assigns both Observer
-roles at workload group scope, including future clusters. Keep Observer
-unassigned if the AKS prerequisites cannot be maintained throughout those
-groups. To install only the human definitions, set `enable_human_permissions`
-to `true` with empty `observer_groups` and omit `regional_support`. See the
+With human permissions enabled, each Observer group receives management
+inspection in every enrolled resource group. Kubernetes access starts empty.
+For definitions alone, leave `observer_groups` empty and omit `regional_support`
+and `observer_aks_clusters`. See the
 [human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
 
 For the [directory integration](../../modules/byoc-directory-integration/README.md)
@@ -144,8 +145,6 @@ The three principal IDs are customer directory **service principal object IDs**.
 The bootstrap excludes them from Deployment's direct role assignment changes.
 Verify the tenant, applications, groups, owners, effective PIM policy and
 membership before assigning roles. IDs alone cannot verify those controls.
-All enrolled clusters must use Entra authentication, Azure RBAC for Kubernetes
-and disabled local accounts before exposing Observer.
 
 ```hcl
 enable_human_permissions = true
@@ -157,20 +156,35 @@ regional_support = {
   activation_principal_id  = "<interactive-service-principal-object-guid>"
   callback_principal_id    = "<callback-service-principal-object-guid>"
 }
-diagnostics_targets = {}
+observer_aks_clusters = {}
+diagnostics_targets   = {}
 ```
 
-This grants standing Observer access across enrolled groups. Diagnostics
-has no workload access until the customer binds targets.
-After deployment, add approved resources to `diagnostics_targets` and reapply
-the same regional bootstrap. For example, replace the empty map with
+### Grant access after deployment
+
+Review each existing cluster with its administrator. Verify the tenant,
+cluster identity, admin groups, inherited permissions, Kubernetes bindings
+and network path. The administrator running Terraform needs permission to
+read the cluster. See the [AKS checks and limits](../../managed-byoc-v2/permissions.md#permission-choices-and-limits).
+
+Add approved clusters and Diagnostics targets to the same regional bootstrap.
+For example, replace the two empty maps with the following values.
 
 ```hcl
+observer_aks_clusters = {
+  application = { plane = "default", name = "my-cluster" }
+}
 diagnostics_targets = {
   application = { plane = "default", kind = "aks", name = "my-cluster", namespace = "braintrust" }
   database    = { plane = "default", kind = "postgres", name = "my-postgres" }
 }
 ```
+
+Plan and apply with the original backend and key. Review
+`human_access.observer_assignments` for each group. Kubernetes grants must
+name the exact cluster. Every configured Observer group receives access to
+all listed clusters. A Diagnostics namespace grant alone does not give the
+engineer permission to retrieve cluster connection settings.
 
 [Target bindings](support.tf) accept `aks`, `postgres`, `redis`, `redis_enterprise`,
 `front_door` and `dedicated_logs`. Verify log workspace dedication separately.
@@ -178,3 +192,16 @@ Scopes derive from enrolled workload groups. Each binding persists until removed
 Review `diagnostics_assignments` across every participating region. Each active
 member receives **all** targets bound to the same group. New Diagnostics targets
 require a customer configuration update.
+
+### Upgrade an earlier Observer installation
+
+1. Use the updated example, module and provider lock together. Preserve the
+   existing backend, group inputs and protected principals. Start with
+   `observer_aks_clusters = {}`.
+2. Review and apply removal of the old resource-group Kubernetes assignments.
+   Verify removal in Azure, including any equivalent inherited or external
+   permissions. Review previously issued credentials and active sessions with
+   the cluster administrator. Updating source alone changes no existing grants.
+3. [Add reviewed clusters](#grant-access-after-deployment) in a separate plan.
+   Remove the target and verify withdrawal before replacing a cluster or
+   changing its authentication settings. Recheck before restoring access.

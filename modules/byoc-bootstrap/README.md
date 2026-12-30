@@ -104,19 +104,20 @@ observer_groups = {
 }
 ```
 
-Each supplied group receives both Observer components in every enrolled workload
-group, including existing and future AKS clusters in those groups. Use the same
-groups in each regional bootstrap for cross-region coverage. The directory
-integration manages membership separately. Engineers can use Observer
-throughout enrollment without per-use approval. The module rejects group
-IDs while the human package is disabled.
+Each supplied group receives management inspection in every enrolled workload
+group. Kubernetes access is separate. After deployment, add approved existing
+clusters in `observer_aks_clusters`, keyed by stable labels. Each value has
+a `plane` key from `workload_resource_groups` and a cluster `name`. Every
+configured Observer group receives the Kubernetes role on each listed cluster.
+An empty map leaves the management assignments in place.
 
-Bootstrap runs before AKS: no cluster IDs or namespace inventory is required for
-these Observer bindings. Cluster use still requires Entra integration, Azure
-RBAC authorization, disabled local accounts, and the appropriate network path.
-These AKS prerequisites apply to every current/future cluster in an enrolled
-group; a non-Entra cluster must not be exposed through group-level Observer
-credential retrieval. `Microsoft.ResourceHealth` and `Microsoft.Insights`
+The administrator configures AzureRM and AzAPI for the same customer tenant
+and subscription. AzAPI reads the targeted clusters for the
+[authentication checks](../../managed-byoc-v2/permissions.md#permission-choices-and-limits).
+See the [example and upgrade steps](../../examples/byoc-bootstrap/README.md#upgrade-an-earlier-observer-installation)
+before updating existing grants.
+
+`Microsoft.ResourceHealth` and `Microsoft.Insights`
 registration are customer-administrator prerequisites for inspection.
 Observer does not include pod specifications, ConfigMaps, logs, or exec. See the
 [capability/scope map](../../managed-byoc-v2/permissions.md#human-profiles) for the

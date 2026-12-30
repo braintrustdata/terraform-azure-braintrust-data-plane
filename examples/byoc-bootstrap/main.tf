@@ -30,5 +30,6 @@ module "byoc_bootstrap" {
   workload_resource_groups   = var.workload_resource_groups
   enable_human_permissions   = var.enable_human_permissions
   observer_groups            = var.regional_support == null ? var.observer_groups : { support = var.regional_support.observer_group_id }
+  observer_aks_clusters      = var.observer_aks_clusters
   protected_principal_ids    = setunion(var.protected_principal_ids, local.support_principal_ids)
 }

@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "= 5.16.0"
     }
+    azapi = {
+      source  = "azure/azapi"
+      version = "= 2.14.0"
+    }
   }
 }
 
@@ -15,4 +19,10 @@ provider "azurerm" {
   resource_provider_registrations = "none"
   storage_use_azuread             = true
   features {}
+}
+
+provider "azapi" {
+  tenant_id                  = var.tenant_id
+  subscription_id            = var.subscription_id
+  skip_provider_registration = true
 }
