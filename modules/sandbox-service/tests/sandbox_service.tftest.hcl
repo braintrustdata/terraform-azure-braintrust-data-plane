@@ -571,3 +571,31 @@ run "computed_admin_can_apply" {
     source = "./tests/fixtures/computed-admin"
   }
 }
+
+run "customer_license_before_rotation" {
+  command = apply
+  variables {
+    brainstore_license_key_secret_id = "${var.key_vault_id}/secrets/customer-license"
+    license_key_revision             = "v1"
+  }
+  assert {
+    condition = (
+      azurerm_role_assignment.installer_license.scope == "${var.key_vault_id}/secrets/customer-license" &&
+      local.installer_config.license_vault_name == "demo-kv" &&
+      local.installer_config.license_key_secret_name == "customer-license"
+    )
+    error_message = "Custom license names must drive the installer read and its exact secret-scoped grant."
+  }
+}
+
+run "customer_license_after_rotation" {
+  command = apply
+  variables {
+    brainstore_license_key_secret_id = "${var.key_vault_id}/secrets/customer-license"
+    license_key_revision             = "v2"
+  }
+  assert {
+    condition     = output.installer_revision != run.customer_license_before_rotation.installer_revision
+    error_message = "A non-secret license revision must rerun the installer even when its secret name stays unchanged."
+  }
+}

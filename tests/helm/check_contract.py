@@ -178,6 +178,7 @@ def main():
         "application_handoff",
         "application_handoff_custom_names",
         "application_handoff_without_loop",
+        "application_handoff_external_license",
     ]:
         event = next(
             e

@@ -21,13 +21,16 @@ module "braintrust" {
     time       = time
     random     = random
   }
-  location                    = "eastus2"
-  braintrust_org_name         = "demo"
-  brainstore_license_key      = "synthetic"
-  workload_identity           = var.workload_identity
-  enable_loop_runtime         = var.enable_loop_runtime
-  create_aks_cluster          = true
-  sandbox_service_version_tag = "v2.27.0"
+  location                                    = "eastus2"
+  braintrust_org_name                         = "demo"
+  brainstore_license_key                      = var.existing_brainstore_license_key_secret_name == null ? "synthetic" : null
+  existing_brainstore_license_key_secret_name = var.existing_brainstore_license_key_secret_name
+  key_vault_id                                = var.key_vault_id
+  sandbox_vault_private_dns_zone_id           = var.key_vault_id == null ? null : "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+  workload_identity                           = var.workload_identity
+  enable_loop_runtime                         = var.enable_loop_runtime
+  create_aks_cluster                          = true
+  sandbox_service_version_tag                 = "v2.27.0"
 
   create_loop_runtime_identity      = false
   sandbox_loop_runtime_principal_id = azurerm_user_assigned_identity.runtime.principal_id
@@ -58,4 +61,14 @@ variable "workload_identity" {
 variable "enable_loop_runtime" {
   type    = bool
   default = true
+}
+
+variable "key_vault_id" {
+  type    = string
+  default = null
+}
+
+variable "existing_brainstore_license_key_secret_name" {
+  type    = string
+  default = null
 }

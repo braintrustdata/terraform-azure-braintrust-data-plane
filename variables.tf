@@ -65,7 +65,43 @@ variable "terraform_key_vault_administrator_principal_id" {
 
 variable "brainstore_license_key" {
   type        = string
-  description = "The license key for the Brainstore instance. You can find this in the Braintrust UI under Settings > Data Plane > Brainstore License Key."
+  default     = null
+  sensitive   = true
+  description = "Initial value for the module-managed Brainstore license secret. Alternatively, set existing_brainstore_license_key_secret_name. Inline values enter Terraform state. Later value changes are ignored. Rotate directly in Key Vault."
+
+  validation {
+    condition = var.existing_brainstore_license_key_secret_name != null ? var.brainstore_license_key == null : (
+      var.brainstore_license_key != null && (!var.enable_loop_runtime || try(trimspace(var.brainstore_license_key) != "", false))
+    )
+    error_message = "Choose an existing license secret or supply brainstore_license_key. With Loop enabled, the inline license must be nonempty before infrastructure apply."
+  }
+}
+
+variable "existing_brainstore_license_key_secret_name" {
+  type        = string
+  default     = null
+  description = "Customer-owned license secret in key_vault_id, populated before infrastructure apply. Terraform references its name without reading, creating or deleting its value. Used by both Brainstore CSI and the Loop installer."
+
+  validation {
+    condition = var.existing_brainstore_license_key_secret_name == null || (
+      var.key_vault_id != null && can(regex("^[A-Za-z0-9-]{1,127}$", var.existing_brainstore_license_key_secret_name))
+    )
+    error_message = "An existing license secret requires key_vault_id and a valid Key Vault secret name (1–127 letters, digits or hyphens)."
+  }
+  validation {
+    condition = !contains([
+      "function-secret-key", "postgres-password", "postgres-connection-string",
+      "redis-password", "redis-connection-string", "azure-storage-connection-string",
+    ], try(lower(var.existing_brainstore_license_key_secret_name), ""))
+    error_message = "The license secret name must differ from the other application secrets managed by this module."
+  }
+}
+
+variable "brainstore_license_key_revision" {
+  type        = string
+  default     = ""
+  nullable    = false
+  description = "Non-secret rotation marker, normally the Key Vault secret version. Change this after a license update to rerun the Loop installer and roll workers safely. Does not update the Key Vault value or restart application pods."
 }
 
 ## NETWORKING

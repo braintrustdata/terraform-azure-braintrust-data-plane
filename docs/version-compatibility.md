@@ -32,6 +32,22 @@ module change; choose the bump from that change's effect on module compatibility
 The `v2` landing branch collects changes for the planned **2.0.0 module release**.
 It is separate from the BYOC V2 identity design preview.
 
+## License and PostgreSQL corrections on v2
+
+The customer-owned license reference is optional. Existing inline-license
+resource addresses migrate through a `moved` block. With Loop enabled, an empty
+inline license now fails validation instead of starting workers with an unusable
+value. Deployments with Loop disabled retain the empty-then-populate option.
+Switching an existing secret's ownership requires the explicit state handoff in
+[licensing](licensing.md).
+
+The default root example now enables AzureRM-managed static-setting restarts.
+Consumers configure this in their own provider. Static changes can cause more
+than one restart and should be reviewed for downtime. The module orders the
+`pg_cron` prerequisites before publishing the connection secret. See
+[PostgreSQL initialization](postgresql-initialization.md) for older pending
+settings and remaining live qualification.
+
 ## AzureRM 5 compatibility changes
 
 - Private DNS VNet links reference `private_dns_zone_id` instead of the removed

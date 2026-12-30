@@ -96,3 +96,17 @@ root alongside the cluster connection fields. It carries the configured mode,
 GatewayClass and public IP references. See [Gateway API setup and lifecycle](gateway-api.md)
 for the network boundary, Service annotations and application-before-infrastructure
 removal order.
+
+## License and database initialization
+
+`application_key_vault.secret_names.brainstore_license_key` now resolves either
+the existing module-managed name or `existing_brainstore_license_key_secret_name`
+in the supplied application vault. The application-stage input structure and CSI
+mapping stay the same. `brainstore_license` exposes non-secret ownership and
+rotation references for callers. See [licensing](licensing.md) and the
+[bootstrap contract](bootstrap-contract.md).
+
+Configure provider-managed PostgreSQL restarts in the infrastructure root and
+complete static configuration before application migrations. See
+[PostgreSQL initialization](postgresql-initialization.md). An empty Terraform
+plan alone does not prove an older pending restart has been cleared.

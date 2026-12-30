@@ -175,13 +175,17 @@ class Secrets:
             time.sleep(10)
 
     def read(self, name):
+        return self.read_versioned(name)[0]
+
+    def read_versioned(self, name):
         result = self._secret("show", "--name", name)
         if result.returncode:
             if "SecretNotFound" in result.stderr or "was not found" in result.stderr:
-                return None
+                return None, None
             raise RuntimeError(f"Reading Key Vault secret {name} failed: {result.stderr[-2000:]}")
-        value = json.loads(result.stdout).get("value")
-        return None if value in (None, "", PLACEHOLDER) else value
+        secret = json.loads(result.stdout)
+        value = secret.get("value")
+        return (None if value in (None, "", PLACEHOLDER) else value), secret.get("id")
 
     def write(self, name, value):
         with tempfile.NamedTemporaryFile("w", delete=False) as handle:
@@ -552,10 +556,18 @@ def uninstall(config, kube, binary, kubeconfig):
 
 
 def read_license(config):
-    license_key = Secrets(config["license_vault_name"]).read(config["license_key_secret_name"])
-    if license_key is None:
-        raise RuntimeError("Brainstore license secret has no value")
-    return license_key
+    license_key, version_id = Secrets(config["license_vault_name"]).read_versioned(config["license_key_secret_name"])
+    if license_key is None or not license_key.strip():
+        raise RuntimeError("Brainstore license secret has no value; populate the application vault before applying infrastructure")
+    # The version ID is public metadata. Never derive rollout metadata from the
+    # key itself or copy it into Helm values, Terraform state or logs.
+    if not version_id:
+        raise RuntimeError("Brainstore license secret has no version ID")
+    return license_key, version_id
+
+
+def worker_revision(tls_rev, license_version_id):
+    return hashlib.sha256(json.dumps([tls_rev, license_version_id]).encode()).hexdigest()
 
 
 def run(mode, config, secrets=None, token_source=None):
@@ -587,6 +599,8 @@ def run(mode, config, secrets=None, token_source=None):
         if mode == "delete":
             return uninstall(config, kube, binary, kubeconfig)
 
+        # Fail before changing PKI or cluster secrets if onboarding is incomplete.
+        license_key, license_version_id = read_license(config)
         log("Preparing TLS bundles in Key Vault")
         bundles = tls_bundles(secrets, config["tls_secrets"], config["hostname"])
         revision = tls_revision(bundles)
@@ -600,12 +614,12 @@ def run(mode, config, secrets=None, token_source=None):
             "client.pem": client_bundle["cert"], "client.key": client_bundle["key"], "server-ca.pem": client_bundle["ca_cert"]})
         kube_upsert(kube, namespace, "sandbox-tls", {
             "cert.pem": server_bundle["cert"], "key.pem": server_bundle["key"], "ca_cert.pem": server_bundle["ca_cert"]})
-        kube_upsert(kube, namespace, "sandbox-telemetry", {"license-key": read_license(config)})
+        kube_upsert(kube, namespace, "sandbox-telemetry", {"license-key": license_key})
         kube_upsert(kube, namespace, EXTERNAL_DNS_CONFIG_SECRET, {"azure.json": external_dns_config(config)})
 
         chart = directory / "sandbox-service.tgz"
         chart.write_bytes(download(config["chart_url"], chart_sha256(config["chart_url"])))
-        values = private_file(directory / "values.json", json.dumps(release_values(config, revision)))
+        values = private_file(directory / "values.json", json.dumps(release_values(config, worker_revision(revision, license_version_id))))
         renderer = directory / "post-render"
         renderer.write_text(f"#!/bin/sh\nexec {sys.executable} {Path(__file__).resolve()} post-render\n")
         renderer.chmod(0o700)

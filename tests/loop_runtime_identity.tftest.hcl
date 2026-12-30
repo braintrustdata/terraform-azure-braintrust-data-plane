@@ -355,3 +355,102 @@ run "external_vault_handoff" {
     error_message = "Caller-provided vaults must expose their real name without modifying vault networking."
   }
 }
+
+run "customer_owned_license" {
+  command = apply
+  variables {
+    key_vault_id                                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/customer-app"
+    brainstore_license_key                      = null
+    existing_brainstore_license_key_secret_name = "customer-license"
+    brainstore_license_key_revision             = "v1"
+    sandbox_vault_private_dns_zone_id           = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net"
+  }
+  assert {
+    condition = (
+      length(azurerm_key_vault_secret.brainstore_license_key) == 0 &&
+      length(module.kms) == 0 &&
+      output.application_key_vault.secret_names.brainstore_license_key == "customer-license" &&
+      output.brainstore_license.secret_resource_id == "${var.key_vault_id}/secrets/customer-license" &&
+      output.brainstore_license.customer_managed && output.brainstore_license.revision == "v1"
+    )
+    error_message = "An external license must not create a secret or vault and must reach the application and installer through the same reference."
+  }
+}
+
+run "managed_license_keeps_defaults" {
+  command = apply
+  assert {
+    condition = (
+      length(azurerm_key_vault_secret.brainstore_license_key) == 1 &&
+      azurerm_key_vault_secret.brainstore_license_key[0].name == "brainstore-license-key" &&
+      output.application_key_vault.secret_names.brainstore_license_key == "brainstore-license-key" &&
+      !output.brainstore_license.customer_managed
+    )
+    error_message = "The original inline license path must retain its secret name and managed ownership."
+  }
+}
+
+run "reject_missing_license" {
+  command = plan
+  variables { brainstore_license_key = null }
+  expect_failures = [var.brainstore_license_key]
+}
+
+run "reject_empty_license_with_loop" {
+  command = plan
+  variables { brainstore_license_key = "  " }
+  expect_failures = [var.brainstore_license_key]
+}
+
+run "legacy_empty_license_without_loop" {
+  command = plan
+  variables {
+    brainstore_license_key = ""
+    enable_loop_runtime    = false
+  }
+  assert {
+    condition     = length(azurerm_key_vault_secret.brainstore_license_key) == 1
+    error_message = "Keep the existing two-step license population option for installations without Loop."
+  }
+}
+
+run "reject_two_license_owners" {
+  command = plan
+  variables {
+    key_vault_id                                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/customer-app"
+    existing_brainstore_license_key_secret_name = "customer-license"
+    enable_loop_runtime                         = false
+  }
+  expect_failures = [var.brainstore_license_key]
+}
+
+run "reject_external_license_without_existing_vault" {
+  command = plan
+  variables {
+    brainstore_license_key                      = null
+    existing_brainstore_license_key_secret_name = "customer-license"
+  }
+  expect_failures = [var.existing_brainstore_license_key_secret_name]
+}
+
+run "reject_invalid_external_license_name" {
+  command = plan
+  variables {
+    key_vault_id                                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/customer-app"
+    brainstore_license_key                      = null
+    existing_brainstore_license_key_secret_name = "license/version"
+    enable_loop_runtime                         = false
+  }
+  expect_failures = [var.existing_brainstore_license_key_secret_name]
+}
+
+run "reject_license_name_owned_by_another_resource" {
+  command = plan
+  variables {
+    key_vault_id                                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/customer-app"
+    brainstore_license_key                      = null
+    existing_brainstore_license_key_secret_name = "FUNCTION-SECRET-KEY"
+    enable_loop_runtime                         = false
+  }
+  expect_failures = [var.existing_brainstore_license_key_secret_name]
+}

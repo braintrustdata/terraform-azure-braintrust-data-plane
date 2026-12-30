@@ -24,7 +24,11 @@ module "braintrust" {
   braintrust_org_name = ""
 
   # You can get this License Key from the Braintrust UI in Settings > Data Plane > Brainstore License Key.
-  brainstore_license_key = var.brainstore_license_key
+  brainstore_license_key                      = var.brainstore_license_key
+  key_vault_id                                = var.key_vault_id
+  existing_brainstore_license_key_secret_name = var.existing_brainstore_license_key_secret_name
+  brainstore_license_key_revision             = var.brainstore_license_key_revision
+  sandbox_vault_private_dns_zone_id           = var.sandbox_vault_private_dns_zone_id
   # Opt in only when the Terraform caller lacks application vault data access.
   # grant_terraform_key_vault_administrator = true
   # terraform_key_vault_administrator_principal_id = "<pinned-deployment-principal-object-id>"
