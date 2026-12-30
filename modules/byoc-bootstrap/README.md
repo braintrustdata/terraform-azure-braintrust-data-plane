@@ -93,8 +93,8 @@ enable_human_permissions = true
 observer_groups         = {} # Definitions only; no human access assigned.
 ```
 
-For managed support use the [regional example](../../examples/byoc-bootstrap/README.md#directory-managed-support).
-It passes the Observer group and protected service principals to this module.
+The [regional example](../../examples/byoc-bootstrap/README.md#directory-managed-support)
+illustrates the earlier directory input format. Use it for scope review only.
 Direct callers supply the Observer group object IDs under stable labels and
 the integration's service principal object IDs in `protected_principal_ids`.
 
@@ -149,7 +149,7 @@ destination. Singular scope/backend outputs are compatibility aliases for the
 assignable scopes, and the configured Observer assignment IDs/scopes. It contains no
 credentials. `diagnostics_activation_implemented = false` refers to this
 module. The regional example reports `diagnostics_assignments` separately.
-The [directory integration](../byoc-directory-integration/README.md) governs
+The [directory integration](../../managed-byoc-v2/directory-integration.md) governs
 membership.
 
 Run the [bootstrap example](../../examples/byoc-bootstrap/README.md) and retain

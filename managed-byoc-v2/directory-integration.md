@@ -1,12 +1,16 @@
 # Customer directory integration
 
-[Access model](README.md) · [Directory example](../examples/byoc-directory-integration/README.md) · [Regional permissions](permissions.md#human-profiles)
+[Access model](README.md) · [Enrollment](#enrollment-and-removal) · [Regional permissions](permissions.md#human-profiles)
 
 **Design preview.** The customer identity team configures support access once
 per participating Microsoft Entra directory. Each subscription administrator
 chooses which resources the support groups can reach. Braintrust manages
 engineer enrollment and hosts the incident checks that Entra calls during
 Diagnostics activation. Customers do not need to host a service.
+
+**Implementation status.** The [directory example](../examples/byoc-directory-integration/README.md)
+and its module show an earlier two-package design. Do not use them to
+install this flow. Deployment works independently of support enrollment.
 
 ## Trust and scope
 
@@ -22,6 +26,7 @@ flowchart TB
         Observer["Observer group"]
         PIM["PIM for Groups"]
         Diagnostics["Diagnostics group"]
+        Catalog -->|Temporary Enroll role| Enrollment["Sign-in verification"]
         Catalog -->|Standing membership| Observer
         Catalog -->|Eligibility| PIM
         Guest -->|Request with MFA| PIM
@@ -51,17 +56,21 @@ Review the combined scope before sharing a group across environments.
 
 ## Customer setup
 
-1. **Identity team.** Review the [installer privileges and inputs](../examples/byoc-directory-integration/README.md).
-   Choose group owners, notification recipients and an [approval mode](diagnostics.md#authorization).
-   Verify the Braintrust tenant, application IDs and callback hostname.
-2. **Directory administrator.** Follow the [three Terraform phases](../modules/byoc-directory-integration/README.md#installation-sequence)
-   in one dedicated state. Link the incident checks in the Entra portal between
-   registration and integration. Review delegated consent separately. Terraform
-   uses Microsoft Graph beta to verify the links, a production readiness limit.
-3. **Subscription administrator.** Pass the full `regional_support` output to
-   [each regional bootstrap](../examples/byoc-bootstrap/README.md#directory-managed-support).
-   The regional bootstrap uses the three service principal object IDs to
-   exclude those applications from Deployment's direct role assignment changes.
+1. **Identity team.** Choose owners, notification recipients and an
+   [approval mode](diagnostics.md#authorization). Verify the publisher tenant,
+   application IDs and callback hostname. Review existing partner connections
+   and enterprise applications with their owners before creating new ones.
+2. **Directory administrator.** Review the permissions below. Register the
+   catalog, groups and incident checks in a dedicated customer-controlled
+   state. Link the checks to the Diagnostics Member policy in Entra. Verify
+   the effective policy, sign-in consent and all three package grants before
+   delegating catalog assignment management. Automated link verification
+   relies on [Microsoft Graph beta](https://learn.microsoft.com/en-us/graph/api/resources/unifiedrolemanagementpolicycustomextensionrule?view=graph-rest-beta),
+   a production readiness limit.
+3. **Subscription administrator.** Verify the tenant, both group IDs and
+   the local object IDs of the assignment, enrollment and callback service
+   principals. Keep the principals [protected from direct assignment changes](permissions.md#assignment-conditions)
+   even when suspending human access.
    Observer management inspection covers matching resources in enrolled
    groups. After deployment, [select individual clusters for Kubernetes
    inspection and separate Diagnostics targets](../examples/byoc-bootstrap/README.md#grant-access-after-deployment).
@@ -72,30 +81,29 @@ Review the combined scope before sharing a group across environments.
 | --- | --- | --- |
 | Customer installer | Creates groups, enterprise applications, packages, policies and PIM extensions, then delegates catalog access | Broad installation privileges. Remove temporary rights after maintenance. |
 | Braintrust assignment application | [Access package assignment manager](https://learn.microsoft.com/en-us/entra/id-governance/entitlement-management-delegate) on the dedicated catalog | Can assign **every package in that catalog**. Cannot edit package definitions. Keep unrelated packages out. No directory-wide entitlement write grant or PIM administration. |
-| Braintrust interactive application | Observer group sign-in and separately reviewed delegated [PIM scheduling permission](https://learn.microsoft.com/en-us/graph/api/privilegedaccessgroup-post-assignmentschedulerequests?view=graph-rest-1.0) | Acts with the signed-in engineer's authority. `PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup` is broader than self-activation. |
+| Braintrust enrollment application | Temporary Enroll role and sign-in scopes `openid` and `profile` | Verifies the engineer’s identity. No delegated PIM scheduling or directory write permission. |
 | Customer callback application | Identifies the audience for authenticated PIM requests to Braintrust | No Graph write grant. Review the destination and incident information sent to Braintrust. |
 | Customer custodians | Own local groups and enterprise applications | Owners can change membership directly. Restrict and audit ownership. |
 
-[Terraform delegation](../modules/byoc-directory-integration/delegation.tf)
-creates the two local Braintrust enterprise applications. It grants no OAuth
-consent, directory role to Deployment or application-level PIM write permission.
+The engineer submits the request in Entra. Braintrust checks the incident
+when PIM calls the registered endpoint. Deployment needs no directory role
+for either operation.
 
 ## Enrollment and removal
 
-An access package grants a named Guest a defined entitlement. The customer
-creates a connected organization in `proposed` status and two hidden packages
-in a dedicated, externally visible catalog.
+The customer reviews the Braintrust partner relationship and keeps exactly
+three packages in a dedicated catalog. Each package grants one entitlement.
 
 | Package | What enrollment delivers | When the engineer can use it |
 | --- | --- | --- |
+| Enroll | Sign-in to the verification application only | During first-use verification, with no workload access |
 | Observer | Standing membership in the Observer group | While enrolled, without per-use approval or activation |
 | Diagnostics | Eligibility for the Diagnostics group | Only after individual PIM activation |
 
-The [package policies](../modules/byoc-directory-integration/catalog.tf)
-target the Braintrust organization and disable self-service and on-behalf
-requests. Braintrust checks workforce eligibility and requires Observer
-before assigning Diagnostics. Entra does not enforce that sequence between
-the packages.
+Braintrust checks workforce eligibility and verifies the home and Guest
+accounts before requesting Observer. It requires current Observer coverage
+for Diagnostics. The assignment service must enforce this sequence across
+the three packages.
 
 ```mermaid
 sequenceDiagram
@@ -103,10 +111,12 @@ sequenceDiagram
     participant O as Braintrust support
     participant E as Customer Entra
     W->>O: Engineer qualifies for Observer
-    O->>E: Match the engineer to a customer Guest
-    Note over O,E: New Guests redeem an invitation before verification
-    O->>E: Request Observer package for the verified Guest
-    Note over O,E: Verify delivery and Observer membership
+    O->>E: Request a short Enroll assignment
+    Note over O,E: Confirm delivery and complete invitation redemption if needed
+    Note over O,E: Verify linked home and Guest sign-ins
+    O->>E: Request Observer for the verified Guest
+    Note over O,E: Confirm Observer delivery
+    O->>E: Remove Enroll
     opt Engineer also qualifies for Diagnostics
         O->>E: Request Diagnostics package for the verified Guest
         E-->>O: Package status
@@ -120,20 +130,21 @@ sequenceDiagram
 ```
 
 - **Enrollment.** Verify the [identity mapping](identity.md#named-engineer-access)
-  before granting access. Delivery can take minutes. An assignment receipt
-  alone cannot confirm effective access.
-- **Renewal.** Both packages default to 90 days. The assignment manager can
-  specify different schedules. The default is not a hard maximum.
-  [PIM eligibility expires separately](https://learn.microsoft.com/en-us/entra/id-governance/entitlement-management-access-package-pim-reference).
-  In isolated testing both packages renewed, but the Diagnostics eligibility
-  end date stayed fixed. An engineer could lose the ability to activate while
-  their package still appears assigned.
+  before granting support access. Enroll defaults to one hour. A delivery
+  receipt alone cannot establish the identity link or effective access.
+- **Renewal.** Observer and Diagnostics default to 90 days. Both assignments
+  expire. Extend Observer first and keep Diagnostics within its coverage.
+  The Diagnostics group allows permanent eligibility so a separate eligibility
+  timer does not cut short a renewed package. The package still expires and
+  each activation is limited to two hours. Review any separate manual grants.
 - **Removal.** Check pending requests, active memberships and sessions. Before
   removing a final package, review [Guest lifecycle settings](https://learn.microsoft.com/en-us/entra/id-governance/entitlement-management-external-users).
   Entra can block or delete a governed Guest who may have unrelated access.
+  A blocked returning Guest requires customer review and fresh verification.
 - **Emergency suspension.** Withdraw catalog delegation to prevent new
-  assignments. Existing assignments require separate removal. Remove regional grants where needed and
-  follow the [closure procedure](diagnostics.md#audit-and-customer-revocation).
+  assignments. Follow the [closure procedure](diagnostics.md#audit-and-customer-revocation)
+  for active access and withdraw affected regional grants. Preserve the
+  service principal exclusions when removing support bindings.
 
 ## Customer prerequisites
 
@@ -146,8 +157,7 @@ Review [licensing for administrators and approvers](https://learn.microsoft.com/
 external collaboration and audit retention. The integration leaves billing and
 tenant-wide sign-in policy under customer control.
 
-**Validation scope.** The catalog application added and removed both packages
-for an existing Guest. The catalog role did not provide direct membership
-reads. Administrators independently checked group membership and PIM
-eligibility. Automated first-time enrollment, verification, renewal and
-offboarding without customer help remain under review.
+**Validation scope.** Assisted tests covered linked sign-in, package delivery
+and individual PIM activation. Administrators checked membership and
+eligibility separately. Independent installation, automated recovery and
+end-to-end production operation remain under review.

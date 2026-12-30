@@ -8,10 +8,10 @@ resources support engineers may troubleshoot.
 **Design preview.** Review the [human access architecture](directory-integration.md#trust-and-scope),
 [activation sequence](diagnostics.md#activation-and-closure) and
 [permission map](permissions.md#human-profiles) alongside Deployment.
-Isolated tests covered an existing Guest's package assignments and individual
-activation and removal through Microsoft Entra Privileged Identity Management
-(PIM). Automated enrollment, eligibility renewal and end-to-end workload access
-remain under review.
+Engineers request temporary access directly in Microsoft Entra Privileged
+Identity Management (PIM). The regional Deployment example can be reviewed
+independently. **Do not install human support from this branch.** The
+directory Terraform illustrates an earlier design.
 
 **Prerequisites.** Use a dedicated Azure subscription for managed BYOC.
 Managed support requires Microsoft Entra ID Governance or Entra Suite and
@@ -31,7 +31,7 @@ For the operating model and shared responsibilities, see
 | Azure scopes and runtime IAM safeguards | [Workload IAM guide](dynamic-runtime-iam.md) |
 | Customer directory setup, licensing and delegated authority | [Directory integration](directory-integration.md) |
 | Temporary human operations | [Diagnostics guide](diagnostics.md) |
-| Terraform configuration and customer handoffs | [Directory example](../examples/byoc-directory-integration/README.md) · [Regional example](../examples/byoc-bootstrap/README.md) |
+| Terraform configuration and customer handoffs | [Regional example](../examples/byoc-bootstrap/README.md) · [Directory design](directory-integration.md#customer-setup) |
 
 ## From review to deployment
 
@@ -44,10 +44,10 @@ principals without granting engineer access.
    customer-managed remote state outside Deployment's access, with separate
    keys for directory configuration and each regional bootstrap.
 2. **Configure support access once per participating Entra directory.**
-   The identity team reviews the [directory module](../modules/byoc-directory-integration/README.md),
-   links the incident checks in the Entra portal and reviews delegated consent
-   separately. Pass the complete `regional_support` output to each regional
-   administrator. Deployment can be configured independently.
+   The identity team reviews [directory permissions](directory-integration.md#directory-permissions),
+   verifies sign-in-only enrollment and links the incident checks in Entra.
+   The regional administrator verifies the support group and application
+   identities before granting access.
 3. **Bootstrap before deployment.** The subscription administrator applies the
    [regional bootstrap](../modules/byoc-bootstrap/README.md) to create the
    protected identity, federation trust, storage and scoped grants, and create
@@ -237,3 +237,4 @@ end-to-end support access and credential lifetimes still require qualification.
 | 2026-12-18 | Made the full [Deployment permission set](permissions.md#deployment-assignment-map) standard in the regional bootstrap. | Standing workload permissions, indirect IAM authority and restrictions on direct role assignments to the directory integration service principals. |
 | 2026-12-30 | Updated the [regional bootstrap](../examples/byoc-bootstrap/README.md#deployment-only) for Deployment without human access. | Verify the tenant, dedicated federation trust, separate administrator backend and protected service principal IDs. Share only the two Deployment registration outputs. |
 | 2026-12-30 | Restricted Observer Kubernetes grants to explicitly selected AKS clusters. | Review the [cluster checks](permissions.md#permission-choices-and-limits) and [remove earlier group-wide Kubernetes grants](../examples/byoc-bootstrap/README.md#upgrade-an-earlier-observer-installation) before selecting clusters. |
+| 2026-12-30 | Clarified [first-use verification](directory-integration.md#enrollment-and-removal) and [native PIM activation](diagnostics.md#activation-and-closure). | Review the three separate packages, sign-in permissions and customer approval. The directory Terraform still represents the earlier two-package design. |

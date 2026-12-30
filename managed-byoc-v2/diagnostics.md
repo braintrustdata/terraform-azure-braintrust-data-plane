@@ -16,7 +16,9 @@ expose or modify customer data, including without an interactive shell.
 A Braintrust authorizer opens an incident, records the reason,
 names the responders and sets a shared deadline. Each eligible engineer
 requests **at most two hours**, limited to the remaining window. A new window
-requires fresh authorization. The sequence shows one successful request.
+requires fresh authorization. Engineers use Microsoft Entra PIM to submit,
+track, cancel or deactivate their own requests. Braintrust supplies incident
+details and answers PIM checks without delegated scheduling permission.
 
 ```mermaid
 sequenceDiagram
@@ -24,9 +26,10 @@ sequenceDiagram
     participant O as Braintrust support
     participant P as Customer Entra PIM
     participant A as Customer approver
-    E->>O: Select incident and sign in
-    O->>P: Request activation as the engineer
-    Note over O,P: Eligibility, MFA, justification and ticket required
+    E->>O: Select authorized incident
+    O-->>E: Show tenant, group, ticket, scope and time limit
+    E->>P: Request Member activation with ticket and justification
+    Note over E,P: PIM checks eligibility and MFA
     P->>O: Check responder, group, incident and time
     O-->>P: Approved
     opt Customer approval required
@@ -36,8 +39,8 @@ sequenceDiagram
         O-->>P: Still authorized
     end
     P->>P: Activate member
-    Note over O,P: Verify membership and actual end time
-    O-->>E: Show access status and connection details
+    P-->>E: Show activation status and expiry
+    Note over E,P: Verify membership and actual end time
 ```
 
 - **Before use**, confirm the decision, membership and end time. If a request
@@ -59,8 +62,8 @@ sequenceDiagram
 | Additional customer approval (`customer`) | The same check, approval by a member of the designated customer group and a second incident check before PIM provisions membership. |
 
 The customer controls the approver group. Keep its members separate from
-responders and audit changes. Terraform checks the group ID. It cannot
-establish that a different person controls each account.
+responders and audit changes. A group ID alone cannot establish that a different
+person controls each account.
 
 The design rejects a request if a required check fails or is unavailable,
 the incident closes or too little time remains. Rechecking after approval

@@ -51,8 +51,11 @@ qualify for each support profile. Engineers authenticate through Braintrust
 Entra ID and redeem an invitation to the customer directory on first use.
 Customer policies may require a separate MFA registration.
 
-Before granting support access, verify the mapping between the engineer's
-home tenant and object ID and the customer tenant and Guest object ID.
+A temporary [Enroll assignment](directory-integration.md#enrollment-and-removal)
+allows sign-in to the verification application only. Before granting Observer,
+Braintrust links two sign-ins in one enrollment transaction. It verifies
+the engineer’s home tenant and object ID against the workforce record and
+the customer tenant and Guest object ID against the Enroll assignment.
 An email address alone cannot establish this link. The customer controls
 external access, sign-in policy and group ownership. Engineers do not receive
 Deployment credentials.

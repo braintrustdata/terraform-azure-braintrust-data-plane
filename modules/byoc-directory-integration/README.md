@@ -2,8 +2,12 @@
 
 [Architecture and authority](../../managed-byoc-v2/directory-integration.md) · [Example inputs](../../examples/byoc-directory-integration/README.md)
 
-**Review only.** Install once per customer directory, independently of the
-regional bootstrap. This module contains directory configuration, without
+**Historical module. Do not apply.** This two-package example predates
+[sign-in-only enrollment and native PIM](../../managed-byoc-v2/directory-integration.md).
+Its interactive application, eligibility policy and regional output differ
+from the current design. The notes below describe the earlier module.
+
+**Earlier configuration.** This module contains directory configuration, without
 engineer credentials, user assignments, Azure roles or a running activation service.
 
 ## Installation sequence
@@ -43,10 +47,9 @@ activation (two hours). The runtime applications receive no administrative
 assignment role in PIM. Restrict direct membership changes to trusted
 custodians and monitor them separately.
 
-After `delegate`, review [interactive consent](../../managed-byoc-v2/directory-integration.md#directory-permissions)
-separately. Confirm the intended publisher, tenant and delegated scope. Before
-binding workload access, test allowed and denied activations and removal with
-an isolated Guest and no workload grants. Confirm that an unavailable check
+The earlier interactive application has no role in the current activation
+workflow. Test allowed and denied activations and removal with an isolated
+Guest and no workload grants. Confirm that an unavailable check
 blocks activation. In customer approval mode, test with separate people and
 verify that closing the incident while approval is pending prevents access.
 

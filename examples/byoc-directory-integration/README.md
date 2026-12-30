@@ -1,6 +1,11 @@
 # Directory integration example
 
-**Design review only.** The customer identity team owns this root and its
+**Historical example. Do not apply.** This two-package example predates
+[sign-in-only enrollment and native PIM](../../managed-byoc-v2/directory-integration.md).
+It lacks the temporary Enroll package and uses a different application
+contract. Do not grant delegated PIM scheduling permission for this design.
+
+**Earlier configuration.** The customer identity team owns this root and its
 state. Use a separate, durable remote backend outside Deployment's access,
 with a distinct key from every regional bootstrap and workload. No backend
 is selected here. See the [installation sequence](../../modules/byoc-directory-integration/README.md)
@@ -66,8 +71,7 @@ in both modes.
 2. Change only `phase` to `integrate`. Verify that Diagnostics delivers
    **Eligible Member** and the package has no existing assignments.
 3. Advance to `delegate` after reviewing the catalog and application grants.
-   Review delegated `PrivilegedAssignmentSchedule.ReadWrite.AzureADGroup`
-   consent separately. App assignment alone does not provide consent.
+   App assignment alone does not provide consent.
 4. Use the [module handoff](../../modules/byoc-directory-integration/README.md#outputs-and-maintenance)
    to share `registration` and `support_configuration` with Braintrust. Pass
    the complete `regional_support` output to the subscription administrator.

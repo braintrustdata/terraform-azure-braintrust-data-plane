@@ -139,8 +139,13 @@ For definitions alone, leave `observer_groups` empty and omit `regional_support`
 and `observer_aks_clusters`. See the
 [human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
 
-For the [directory integration](../../modules/byoc-directory-integration/README.md)
-pass the full `regional_support` output in place of `observer_groups`.
+The example below shows the earlier directory output format for review.
+The `activation_principal_id` field refers to the historical interactive
+application. The [current enrollment design](../../managed-byoc-v2/directory-integration.md)
+uses a separate sign-in application. Do not substitute IDs or apply this
+sample as a current directory installation. Protect all retained service
+principals through `protected_principal_ids`.
+
 The three principal IDs are customer directory **service principal object IDs**.
 The bootstrap excludes them from Deployment's direct role assignment changes.
 Verify the tenant, applications, groups, owners, effective PIM policy and

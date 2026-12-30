@@ -9,7 +9,7 @@ and scope values. Customers do not maintain a separate copy of those documents.
 The [human profiles](#human-profiles) combine standing Observer access and
 incident-based Diagnostics. Review the separate
 [directory permissions](directory-integration.md#directory-permissions) for
-enrollment, delegated application access and PIM.
+sign-in consent, catalog administration and native PIM.
 
 ## Deployment assignment map
 
@@ -77,8 +77,9 @@ excludes the following recipients and roles.
 
 - Deployment itself and the customer-supplied `protected_principal_ids`, even
   when human access is disabled. The [regional example](../examples/byoc-bootstrap/README.md#regional-inputs)
-  adds the assignment, interactive and callback service principals when
-  `regional_support` is present.
+  adds the three service principals from the earlier `regional_support`
+  format when present. Keep every retained principal in the explicit list,
+  including the sign-in application used by the current design.
 - Owner, User Access Administrator, and Role Based Access Control Administrator.
 - This bootstrap's custom role-authoring, assignment-management, and record-writer
   roles, plus all five human roles when the human package is enabled.
@@ -113,7 +114,7 @@ before assigning access. The [regional configuration](../examples/byoc-bootstrap
 binds Azure inspection across enrolled resource groups. Kubernetes inspection
 and Diagnostics require explicit targets. End-to-end workload access remains under review.
 
-The capability map assumes both packages for a Diagnostics engineer.
+The capability map assumes both Observer and Diagnostics for a responder.
 Observer supplies the standing baseline through a separate group.
 Activating Diagnostics alone does not grant Observer permissions.
 See [directory enrollment](directory-integration.md#enrollment-and-removal)
