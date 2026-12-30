@@ -20,6 +20,31 @@ reviewed automation commands using trusted bootstrap outputs. It renews source
 assertions and records operations; production orchestration and full credential
 lifecycle behavior remain under qualification.
 
+## Regional federation
+
+The customer administrator configures one federated credential on the regional
+Deployment managed identity. Braintrust supplies the issuer and dedicated role
+subject for that bootstrap. Only the exact trust values belong in the regional
+configuration. No AWS access keys or Azure client secret are required.
+
+```mermaid
+sequenceDiagram
+    participant C as Customer administrator
+    participant A as Braintrust automation
+    participant E as Microsoft Entra
+    participant R as Azure resources
+    C->>E: Configure managed identity trust for issuer, subject and audience
+    C->>A: Register reviewed identity and workload outputs
+    A->>E: Exchange short-lived signed assertion for the registered identity
+    E-->>A: Access token for the requested service
+    A->>R: Use Deployment permissions in the approved scopes
+```
+
+Follow the [regional example](../examples/byoc-bootstrap/README.md#deployment-only)
+to set up administrator state, configure exclusions and export
+`deployment_identity` and `workloads`. The exchange above describes the intended
+automation flow. Installation alone does not verify an end-to-end deployment.
+
 ## Bootstrap and data-plane ownership
 
 | Owner | Resources and authority |

@@ -24,16 +24,6 @@ variable "regional_support" {
   }
 }
 
-data "azurerm_client_config" "support" {
-  count = var.regional_support == null ? 0 : 1
-  lifecycle {
-    postcondition {
-      condition     = self.tenant_id == var.regional_support.tenant_id && self.subscription_id == var.subscription_id
-      error_message = "The regional provider must match the selected subscription and customer directory."
-    }
-  }
-}
-
 variable "diagnostics_targets" {
   description = "Existing approved resources keyed by stable labels. Each grant persists on the PIM group. Only AKS requires an application namespace."
   type = map(object({

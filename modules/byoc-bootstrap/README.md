@@ -76,8 +76,10 @@ workload_resource_groups = {
 Customer bootstrap updates enroll additional groups. Runtime roles remain
 dynamic and do not require a bootstrap inventory of expected role IDs.
 `protected_principal_ids` excludes additional recipients from Deployment's
-direct role assignment changes. With `regional_support`, the regional example
-supplies the three directory integration service principals automatically.
+direct role assignment writes and deletes even when human permissions are off.
+Use customer-tenant service principal object IDs. The [regional example](../../examples/byoc-bootstrap/README.md#regional-inputs)
+combines this set with any service principals supplied by `regional_support`.
+Keep retained principals in the explicit set when removing a support binding.
 These exclusions do not constrain indirect grants through workload identities.
 
 ## Human permissions preview

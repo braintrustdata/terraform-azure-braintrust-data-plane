@@ -85,12 +85,16 @@ variable "workload_resource_groups" {
 }
 
 variable "protected_principal_ids" {
-  description = "Additional protected principal IDs excluded from direct Deployment assignments. This is not a transitive permission ceiling."
+  description = "Customer directory object IDs excluded from direct Deployment role assignment writes and deletes. Indirect access remains possible."
   type        = set(string)
   default     = []
   validation {
-    condition     = alltrue([for id in var.protected_principal_ids : can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", id))])
-    error_message = "Protected principals must be object GUIDs."
+    condition = var.protected_principal_ids == null ? false : alltrue([
+      for id in var.protected_principal_ids :
+      can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", id)) &&
+      id != "00000000-0000-0000-0000-000000000000"
+    ])
+    error_message = "Protected principals must be nonzero object GUIDs."
   }
 }
 

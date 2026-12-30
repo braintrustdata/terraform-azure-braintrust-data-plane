@@ -52,3 +52,8 @@ terraform.rc
 
 # Local cloud-test evidence is not part of the public preview.
 /.local-validation/
+
+# Private values and exports from the regional bootstrap example.
+/examples/byoc-bootstrap/backend.tf
+/examples/byoc-bootstrap/backend.hcl
+/examples/byoc-bootstrap/bootstrap-outputs.json

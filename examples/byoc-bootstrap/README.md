@@ -5,9 +5,20 @@ groups. Effective human access to workloads remains under review. See the
 [module contract](../../modules/byoc-bootstrap/README.md) and
 [access model and preview limits](../../managed-byoc-v2/README.md).
 
-Run bootstrap as the customer administrator before any Deployment operation.
-Configure the exact AWS outbound federation issuer and source role that
-Braintrust supplies. Braintrust enables federation in its source account.
+## Deployment only
+
+Use this example at the agreed Git revision. Run Terraform from
+`examples/byoc-bootstrap` with the repository layout intact so the local
+module source resolves. Use the customer administrator's credentials.
+Deployment can be installed without directory integration, engineer groups
+or a new Entra application registration.
+
+1. Confirm the target Entra tenant, subscription, region and workload groups.
+   Review the [standing permissions](../../managed-byoc-v2/permissions.md#deployment-assignment-map).
+2. Prepare [administrator state](#bootstrap-state-prerequisite) and review
+   the [regional inputs](#regional-inputs) privately.
+3. [Plan, apply and register](#plan-apply-and-register) the two Deployment
+   outputs. Keep human permissions disabled for this installation.
 
 ## Bootstrap state prerequisite
 
@@ -27,37 +38,42 @@ The bootstrap backend must remain separate from the data-plane state containers
 this module creates and outside Deployment's administration and access. See the
 [bootstrap state requirements](../../modules/byoc-bootstrap/README.md#bootstrap-state).
 
-## Configuration and apply
+For a new Azure Blob backend, copy the templates below. Replace the
+placeholders in `backend.hcl` with the existing administrator storage
+location and a fresh key for this bootstrap. Authenticate with Entra and
+confirm the administrator can access and lock blobs there. For subsequent
+updates, reuse the same backend and key. A different backend requires its
+own configuration.
 
-```hcl
-subscription_id            = "<subscription-guid>"
-binding_name               = "customer-eastus2"
-location                   = "eastus2"
-aws_token_issuer           = "https://<issuer>.tokens.sts.global.api.aws"
-aws_deployment_role_arn    = "arn:aws:iam::<account>:role/<source-role>"
-state_storage_account_name = "<globallyuniquename>"
-workload_resource_groups = {
-  default = {}
-  staging = { name = "customer-bt-staging", create = false }
-}
+```sh
+cp backend.tf.example backend.tf
+cp backend.hcl.example backend.hcl
 ```
 
-The regional bootstrap installs all [Deployment permissions](../../managed-byoc-v2/permissions.md#deployment-assignment-map)
-and safeguards together. Human permissions are disabled by default. To install
-the human role definitions without binding engineers, use an empty Observer map.
+## Regional inputs
 
-```hcl
-enable_human_permissions = true
-observer_groups         = {}
-```
+Use the supplied regional variable file or copy
+[`terraform.tfvars.example`](terraform.tfvars.example) to `terraform.tfvars`.
+Review the values before use. Keep the completed file and backend settings
+private. Supply credentials through the administrator's authenticated session.
 
-For managed support, [supply the directory output](#directory-managed-support).
-The preview switch controls installation. Enrolled engineers use Observer
-without per-use approval. For standalone configuration, `observer_groups` binds
-existing customer Entra groups to both Observer roles in every enrolled
-group, including future clusters. See the
-[human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
-`human_access` exports definition and Observer assignment identifiers.
+| Input | What to verify |
+| --- | --- |
+| `tenant_id`, `subscription_id` | Set both explicitly for a new install. The example checks the provider against the selected subscription and any specified tenant. Older configurations may omit the tenant and retain provider selection. |
+| `binding_name`, `location` | Use the agreed stable name and Azure region for this bootstrap. |
+| `aws_token_issuer`, `aws_deployment_role_arn` | Braintrust supplies the exact issuer URL and full dedicated IAM role ARN for this region. Preserve case and path. The subject must be the IAM role ARN. The module sets the audience to `api://AzureADTokenExchange`. |
+| `state_storage_account_name` | Choose a globally available name for the new workload state account, separate from the administrator backend. |
+| `workload_resource_groups` | The template creates one group. Use stable keys. Only set `create = false` with an existing group name after reviewing all resources that Deployment would administer. |
+| `protected_principal_ids` | Supply customer-tenant service principal **object IDs** whose direct role assignments Deployment must leave alone. Use an empty set only when there are no additional principals to protect. |
+
+Review the full list with your directory administrator, including any retained
+integrations. Application client IDs cannot identify these principals. No
+directory lookup is performed. When `regional_support` is set, its three
+service principal IDs are combined with this list. To retain their protections
+when removing the support configuration, include those IDs explicitly before
+removal. Deployment itself is always excluded. These
+[conditions](../../managed-byoc-v2/permissions.md#assignment-conditions) limit
+direct changes and cannot prevent indirect access through workload identities.
 
 Provider registrations are an administrator prerequisite, not a subscription
 grant to Deployment. The main functional module uses Resources, Authorization,
@@ -68,24 +84,59 @@ administrator prerequisites, not new grants to Observer or Deployment.
 Additional optional features, such as Loop deployment scripts, require their
 own prerequisites.
 
-```bash
-# Configure your customer-managed remote backend in this root first.
-terraform init
+## Plan, apply and register
+
+For the Azure Blob example, initialize only after configuring the remote
+backend. Review the plan before applying it. Confirm the identity, federation
+claims, workload groups, storage destinations and scoped grants. A Deployment-only
+installation should contain no human role definitions or assignments.
+
+```sh
+terraform init -backend-config=backend.hcl -lockfile=readonly
+terraform validate
 terraform plan -out=bootstrap.tfplan
-terraform apply bootstrap.tfplan
-terraform output -json > bootstrap-outputs.json
 ```
 
-Keep the output file in a trusted location; it configures the Deployment
-identity and approved scopes even though it contains no secrets. Set up each
-plane's backend from `workloads.<plane>.state_backend` when preparing its
-separately qualified deployment configuration. Bootstrap permissions alone do
-not provide a complete data-plane installation. See the
-[Deployment guide](../../managed-byoc-v2/deployment.md#preview-package-and-execution).
-Bootstrap updates add groups and their state and operation-record destinations.
-Review the retirement plan before removing a group or transferring ownership.
+Apply the reviewed plan. Verify the resulting assignment conditions in each
+enrolled group against the complete list of protected IDs for both writes
+and deletes. The new Deployment principal ID may only be known after apply.
+
+```sh
+terraform apply bootstrap.tfplan
+```
+
+Export only the two registration outputs. This example uses Bash and
+`jq` and preserves the Terraform JSON output envelopes.
+
+```bash
+set -eo pipefail
+umask 077
+terraform output -json | jq -e '
+  if .deployment_identity.value and (.workloads.value | length > 0)
+  then {deployment_identity, workloads}
+  else error("Missing Deployment registration outputs") end
+' > bootstrap-outputs.json
+```
+
+Compare the tenant, subscription, issuer, subject, audience, workload scopes
+and storage destinations with the approved configuration. Share the reviewed
+file through the agreed authenticated channel. Keep administrator state,
+plans and credentials private. Registration describes configured access.
+Verify effective access separately before deployment.
+
+Each plane uses `workloads.<plane>.state_backend` for its own infrastructure
+state. Use a separate key for application state. See the
+[Deployment guide](../../managed-byoc-v2/deployment.md#preview-package-and-execution)
+for preview limits. Review the retirement plan before removing an enrollment.
 
 ## Directory-managed support
+
+This is a separate preview path. The current example assigns both Observer
+roles at workload group scope, including future clusters. Keep Observer
+unassigned if the AKS prerequisites cannot be maintained throughout those
+groups. To install only the human definitions, set `enable_human_permissions`
+to `true` with empty `observer_groups` and omit `regional_support`. See the
+[human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
 
 For the [directory integration](../../modules/byoc-directory-integration/README.md)
 pass the full `regional_support` output in place of `observer_groups`.

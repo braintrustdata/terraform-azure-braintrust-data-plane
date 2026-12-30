@@ -35,6 +35,10 @@ For the operating model and shared responsibilities, see
 
 ## From review to deployment
 
+For Deployment alone, follow the [regional installation steps](../examples/byoc-bootstrap/README.md#deployment-only).
+Skip the directory and Diagnostics steps. You can protect existing service
+principals without granting engineer access.
+
 1. **Select the scope.** Choose the subscription, region and workload resource
    groups. Confirm service registrations, quotas and network access. Prepare
    customer-managed remote state outside Deployment's access, with separate
@@ -49,8 +53,8 @@ For the operating model and shared responsibilities, see
    protected identity, federation trust, storage and scoped grants, and create
    or enroll the workload groups. One bootstrap supports multiple data planes
    in a subscription and region. Each additional region needs its own bootstrap.
-4. **Register and deploy.** Share the reviewed identity, scope and storage
-   identifiers with Braintrust. Keep bootstrap state and installer credentials private.
+4. **Register and deploy.** Share the reviewed `deployment_identity` and
+   `workloads` outputs with Braintrust. Keep bootstrap state and installer credentials private.
    Braintrust uses Deployment to apply the agreed Terraform and Helm releases.
 5. **Bind Diagnostics after deployment.** The customer reapplies the regional
    bootstrap with [approved resources and application namespaces](../examples/byoc-bootstrap/README.md#directory-managed-support).
@@ -228,3 +232,4 @@ end-to-end support access and credential lifetimes still require qualification.
 | 2026-12-11 | Added a Terraform option to install human role definitions and standing Observer assignments. | Human capabilities and scopes, AKS prerequisites, log-workspace limits, and the remaining human-access and activation qualification. |
 | 2026-12-18 | Added the [Entra support access design](directory-integration.md), diagrams and Terraform examples. | Guest sign-in and enrollment, standing Observer access, [Diagnostics activation and removal](diagnostics.md), optional customer approval and regional targets. |
 | 2026-12-18 | Made the full [Deployment permission set](permissions.md#deployment-assignment-map) standard in the regional bootstrap. | Standing workload permissions, indirect IAM authority and restrictions on direct role assignments to the directory integration service principals. |
+| 2026-12-30 | Updated the [regional bootstrap](../examples/byoc-bootstrap/README.md#deployment-only) for Deployment without human access. | Verify the tenant, dedicated federation trust, separate administrator backend and protected service principal IDs. Share only the two Deployment registration outputs. |

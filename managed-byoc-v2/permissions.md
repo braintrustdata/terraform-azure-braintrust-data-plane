@@ -75,9 +75,10 @@ applies to Deployment's runtime assignment-management grant. It restricts direct
 assignment creation/update and deletion to service-principal recipients and
 excludes the following recipients and roles.
 
-- Deployment itself and any additional protected principals. When configured
-  with `regional_support`, the regional example automatically excludes the
-  assignment, interactive and callback service principals.
+- Deployment itself and the customer-supplied `protected_principal_ids`, even
+  when human access is disabled. The [regional example](../examples/byoc-bootstrap/README.md#regional-inputs)
+  adds the assignment, interactive and callback service principals when
+  `regional_support` is present.
 - Owner, User Access Administrator, and Role Based Access Control Administrator.
 - This bootstrap's custom role-authoring, assignment-management, and record-writer
   roles, plus all five human roles when the human package is enabled.

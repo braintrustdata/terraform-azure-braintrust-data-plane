@@ -1,3 +1,17 @@
+variable "tenant_id" {
+  description = "Customer Entra tenant ID. Set it explicitly for new installations. Omit to retain the existing provider tenant selection."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.tenant_id == null ? true : (
+      can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", var.tenant_id)) &&
+      var.tenant_id != "00000000-0000-0000-0000-000000000000"
+    )
+    error_message = "Supply a nonzero Entra tenant GUID."
+  }
+}
+
 variable "subscription_id" {
   description = "Customer subscription ID. Authenticate as its bootstrap administrator."
   type        = string
@@ -33,6 +47,12 @@ variable "workload_resource_groups" {
   description = "Approved workload groups, keyed by stable data-plane ID."
   type        = map(object({ name = optional(string), create = optional(bool, true) }))
   default     = { default = {} }
+}
+
+variable "protected_principal_ids" {
+  description = "Customer directory service principal object IDs to exclude from direct Deployment role assignment changes, independent of human access."
+  type        = set(string)
+  default     = []
 }
 
 variable "enable_human_permissions" {
