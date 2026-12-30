@@ -17,10 +17,10 @@ jobs:
         chart:
           - name: main
             flags: ""
-            ref: 7c0909b9408558943b15fa5c7ece1681ae7d9461
+            ref: b839bbaa83e57b3de3847bfbe77f152acca4f0fc
           - name: azure-loop-144
             flags: "--azure-loop"
-            ref: c482588f0fec6c2b7057b507b017c62f20b22a88
+            ref: 03885d764d1480b26d6901b0ff7b3d4cab09dcc6
     env:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"

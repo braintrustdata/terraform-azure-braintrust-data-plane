@@ -7,8 +7,9 @@ the handoff, including inputs still owned by that application stage.
 ## Audit
 
 Reviewed module v2 after #50, Helm main at `7c0909b`, Azure Loop Helm #144 at
-`c482588` and Redis #48 at `4806182`. Chart revisions in CI are pinned to make the
-offline contract checks reproducible.
+`c482588` and Redis #48 at `4806182`. For the license handoff, CI now renders Helm
+main at `b839bba` and Azure Loop #144 at `03885d7`. These checks cover both
+the default and customer-supplied license names.
 
 | Requirement | Existing interface | Addition or application responsibility |
 | --- | --- | --- |
