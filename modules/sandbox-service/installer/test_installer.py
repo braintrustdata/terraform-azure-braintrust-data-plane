@@ -25,6 +25,9 @@ class FakeSecrets:
         value = self.values.get(name)
         return None if value in (None, installer.PLACEHOLDER) else value
 
+    def read_versioned(self, name):
+        return self.read(name), f"https://app.vault.azure.net/secrets/{name}/v1"
+
     def write(self, name, value):
         self.writes.append(name)
         self.values[name] = value
@@ -239,6 +242,7 @@ class InstallReadinessTest(unittest.TestCase):
             raise AssertionError("Worker readiness must have a bounded timeout")
 
     def helm(self, *args):
+        self.rendered_values = json.loads(Path(args[args.index("--values") + 1]).read_text())
         self.now += 39  # Almost the entire Helm timeout.
         return self.helm_result
 
@@ -253,7 +257,7 @@ class InstallReadinessTest(unittest.TestCase):
             Kube=mock.Mock(return_value=self.kube),
             helm_binary=mock.Mock(return_value="helm"),
             tls_bundles=mock.Mock(return_value=bundles),
-            read_license=mock.Mock(return_value="synthetic-license"),
+            read_license=mock.Mock(return_value=("synthetic-license", "https://app.vault.azure.net/secrets/license/v1")),
             kube_upsert=mock.Mock(), download=mock.Mock(return_value=b"chart"),
             helm=mock.Mock(side_effect=self.helm),
         ), mock.patch.object(installer.time, "monotonic", side_effect=lambda: self.now), \
@@ -264,6 +268,27 @@ class InstallReadinessTest(unittest.TestCase):
         result = self.run_installer()
         self.assertEqual(result["release"], installer.RELEASE_NAME)
         self.assertEqual(self.now, 49)
+        rendered = json.dumps(self.rendered_values)
+        self.assertNotIn("synthetic-license", rendered)
+        self.assertNotIn("license-key", rendered)
+        bundles = {kind: {"cert": kind + "-cert"} for kind in ("server", "client")}
+        tls = installer.tls_revision(bundles)
+        self.assertEqual(result["tls_revision"], tls)
+        self.assertEqual(self.rendered_values["tlsRevision"], installer.worker_revision(tls, "https://app.vault.azure.net/secrets/license/v1"))
+
+    def test_missing_license_stops_before_mutating_pki_or_cluster_secrets(self):
+        with mock.patch.object(installer, "cluster_access", return_value=("https://sandbox", "ca.pem")), \
+                mock.patch.object(installer, "Kube"), \
+                mock.patch.object(installer, "helm_binary", return_value="helm"), \
+                mock.patch.object(installer, "read_license", side_effect=RuntimeError("license secret has no value")), \
+                mock.patch.object(installer, "tls_bundles") as tls, \
+                mock.patch.object(installer, "kube_upsert") as upsert, \
+                mock.patch.object(installer, "helm") as helm:
+            with self.assertRaisesRegex(RuntimeError, "license secret has no value"):
+                installer.run("apply", self.config, secrets=FakeSecrets(), token_source=lambda: "token")
+            tls.assert_not_called()
+            upsert.assert_not_called()
+            helm.assert_not_called()
 
     def test_unready_workers_exhaust_their_own_timeout(self):
         self.ready_at = None
@@ -347,7 +372,26 @@ class LicenseTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "license secret has no value"):
                 installer.read_license(config)
             vaults["app"].write("license", "valid")
-            self.assertEqual(installer.read_license(config), "valid")
+            self.assertEqual(installer.read_license(config), ("valid", "https://app.vault.azure.net/secrets/license/v1"))
+
+    def test_empty_and_placeholder_license_fail_before_install(self):
+        config = {"license_vault_name": "app", "license_key_secret_name": "license"}
+        for value in (None, "", "   ", installer.PLACEHOLDER):
+            with self.subTest(value=value), mock.patch.object(installer, "Secrets", return_value=FakeSecrets({"license": value})):
+                with self.assertRaisesRegex(RuntimeError, "license secret has no value"):
+                    installer.read_license(config)
+
+    def test_missing_version_metadata_is_rejected(self):
+        with mock.patch.object(installer, "Secrets") as secrets:
+            secrets.return_value.read_versioned.return_value = ("synthetic-license", None)
+            with self.assertRaisesRegex(RuntimeError, "no version ID"):
+                installer.read_license({"license_vault_name": "app", "license_key_secret_name": "license"})
+
+    def test_worker_revision_changes_for_license_version_and_keeps_tls_revision(self):
+        first = installer.worker_revision("tls", "https://app.vault.azure.net/secrets/license/v1")
+        self.assertEqual(first, installer.worker_revision("tls", "https://app.vault.azure.net/secrets/license/v1"))
+        self.assertNotEqual(first, installer.worker_revision("tls", "https://app.vault.azure.net/secrets/license/v2"))
+        self.assertNotEqual(first, installer.worker_revision("new-tls", "https://app.vault.azure.net/secrets/license/v1"))
 
 
 class ClusterAccessTest(unittest.TestCase):

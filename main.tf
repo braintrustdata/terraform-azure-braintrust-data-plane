@@ -168,14 +168,22 @@ resource "random_password" "function_secret" {
   special = true
 }
 
+locals {
+  brainstore_license_key_secret_name = coalesce(var.existing_brainstore_license_key_secret_name, "brainstore-license-key")
+  brainstore_license_key_secret_id = var.existing_brainstore_license_key_secret_name != null ? (
+    "${local.key_vault_id}/secrets/${var.existing_brainstore_license_key_secret_name}"
+  ) : azurerm_key_vault_secret.brainstore_license_key[0].resource_versionless_id
+}
+
 resource "azurerm_key_vault_secret" "brainstore_license_key" {
+  count = var.existing_brainstore_license_key_secret_name == null ? 1 : 0
+
   name         = "brainstore-license-key"
   value        = var.brainstore_license_key
   key_vault_id = local.key_vault_id
   tags         = local.tags
-  # This is required because some customers can't support including secrets in CI
-  # This lets them use "" and then later manually enter the secret directly into the key vault
-  # If this ever needs to change it can be done by tainting the resource
+  # Preserve later customer rotations. Empty-then-populate is supported only
+  # with Loop disabled. Existing customer secrets use the reference path above.
   lifecycle {
     ignore_changes = [
       value
@@ -282,7 +290,8 @@ module "sandbox_service" {
   checkpoint_delete_lock = var.sandbox_checkpoint_delete_lock
 
   key_vault_id                     = local.key_vault_id
-  brainstore_license_key_secret_id = azurerm_key_vault_secret.brainstore_license_key.resource_versionless_id
+  brainstore_license_key_secret_id = local.brainstore_license_key_secret_id
+  license_key_revision             = var.brainstore_license_key_revision
   loop_runtime_principal_id        = local.sandbox_loop_runtime_principal_id
   operator_principal_ids           = var.sandbox_service_operator_principal_ids
   api_authorized_ip_ranges         = var.sandbox_service_api_authorized_ip_ranges

@@ -135,6 +135,13 @@ variable "key_vault_id" {
   description = "Application Key Vault holding the deployment license and checkpoint encryption key."
 }
 
+variable "license_key_revision" {
+  type        = string
+  default     = ""
+  nullable    = false
+  description = "Non-secret rotation marker. Change it after updating the license to rerun the installer. Workers roll when the resolved Key Vault version changes."
+}
+
 variable "brainstore_license_key_secret_id" {
   type        = string
   description = "Versionless Key Vault secret ID of the deployment license. Read by the installer at runtime for worker telemetry."

@@ -63,10 +63,11 @@ locals {
     }
   }
   installer_revision = substr(sha256(jsonencode({
-    mode   = local.installer_mode
-    config = local.installer_config
-    script = sha256(local.installer_source)
-    image  = local.installer_versions.image
+    mode             = local.installer_mode
+    config           = local.installer_config
+    script           = sha256(local.installer_source)
+    image            = local.installer_versions.image
+    license_revision = var.license_key_revision
   })), 0, 20)
   # Stable until the installer configuration changes or the run is replaced for a retry.
   execution_token = substr(sha256(terraform_data.installer_run.id), 0, 8)

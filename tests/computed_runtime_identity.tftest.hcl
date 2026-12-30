@@ -248,3 +248,20 @@ run "application_handoff_without_loop" {
     error_message = "Opting out must omit both the sandbox and the Loop Helm overlay."
   }
 }
+
+run "application_handoff_external_license" {
+  command = apply
+  module { source = "./tests/fixtures/computed-runtime-identity" }
+  variables {
+    key_vault_id                                = "/subscriptions/00000000-0000-0000-0000-000000000002/resourceGroups/demo/providers/Microsoft.KeyVault/vaults/customer-app"
+    existing_brainstore_license_key_secret_name = "customer-license"
+  }
+  assert {
+    condition = (
+      output.application_contract.vault.name == "customer-app" &&
+      output.application_contract.vault.secret_names.brainstore_license_key == "customer-license" &&
+      module.braintrust.brainstore_license.customer_managed
+    )
+    error_message = "Customer-owned license references must reach CSI without carrying a license value."
+  }
+}

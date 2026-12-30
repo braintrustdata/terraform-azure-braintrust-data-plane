@@ -322,7 +322,7 @@ output "application_key_vault" {
     name = reverse(split("/", local.key_vault_id))[0]
     secret_names = {
       function_key               = azurerm_key_vault_secret.function_secret.name
-      brainstore_license_key     = azurerm_key_vault_secret.brainstore_license_key.name
+      brainstore_license_key     = local.brainstore_license_key_secret_name
       postgres_connection_string = module.database.postgres_connection_string_secret_name
       redis_connection_string    = module.redis.redis_connection_string_secret_name
       storage_connection_string  = module.storage.connection_string_secret_name
@@ -343,5 +343,16 @@ output "aks_gateway_api" {
       ip_address           = azurerm_public_ip.gateway[0].ip_address
       allowed_source_cidrs = sort(local.gateway_public_frontend.allowed_source_cidrs)
     }
+  }
+}
+
+output "brainstore_license" {
+  description = "Non-secret license binding for onboarding and rotation. The referenced secret is shared by Brainstore and the Loop worker installer."
+  value = {
+    key_vault_id       = local.key_vault_id
+    secret_name        = local.brainstore_license_key_secret_name
+    secret_resource_id = local.brainstore_license_key_secret_id
+    revision           = var.brainstore_license_key_revision
+    customer_managed   = var.existing_brainstore_license_key_secret_name != null
   }
 }

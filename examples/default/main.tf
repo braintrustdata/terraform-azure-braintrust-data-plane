@@ -1,3 +1,18 @@
+locals {
+  # Keep this stable after deployment. It prefixes resources and the DNS link.
+  deployment_name = "braintrust"
+}
+
+# Both clusters use this new VNet. An existing vault skips the module's KMS
+# resources, so the example owns the link to the supplied Key Vault DNS zone.
+# Omit this resource if your network team already manages the VNet link.
+resource "azurerm_private_dns_zone_virtual_network_link" "existing_vault" {
+  count               = var.key_vault_id != null && var.sandbox_vault_private_dns_zone_id != null ? 1 : 0
+  name                = "${local.deployment_name}-kv-pdzvnetlink"
+  private_dns_zone_id = var.sandbox_vault_private_dns_zone_id
+  virtual_network_id  = module.braintrust.main_vnet_id
+}
+
 module "braintrust" {
   # Use the module from this checkout. When copying the example, pin the Git source as described in the README.
   source = "../.."
@@ -10,9 +25,7 @@ module "braintrust" {
 
   ### Examples below are set to production-sized defaults. Feel free to change them to your needs.
 
-  # This is primarily used for tagging and naming resources in your Azure account.
-  # Do not change this after deployment. Most resources can not be renamed without destroying them.
-  deployment_name = "braintrust"
+  deployment_name = local.deployment_name
 
   # Azure region to deploy resources to
   location = "eastus2"
@@ -24,7 +37,13 @@ module "braintrust" {
   braintrust_org_name = ""
 
   # You can get this License Key from the Braintrust UI in Settings > Data Plane > Brainstore License Key.
-  brainstore_license_key = var.brainstore_license_key
+  brainstore_license_key                      = var.brainstore_license_key
+  key_vault_id                                = var.key_vault_id
+  existing_brainstore_license_key_secret_name = var.existing_brainstore_license_key_secret_name
+  brainstore_license_key_revision             = var.brainstore_license_key_revision
+  # Pass the zone through the link so the private PKI endpoint and installer
+  # wait for DNS. With a pre-linked VNet, pass the zone ID directly instead.
+  sandbox_vault_private_dns_zone_id = one(azurerm_private_dns_zone_virtual_network_link.existing_vault[*].private_dns_zone_id)
   # Opt in only when the Terraform caller lacks application vault data access.
   # grant_terraform_key_vault_administrator = true
   # terraform_key_vault_administrator_principal_id = "<pinned-deployment-principal-object-id>"

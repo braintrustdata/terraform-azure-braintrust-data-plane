@@ -80,6 +80,10 @@ resource "azurerm_key_vault_secret" "postgres_password" {
 }
 
 resource "azurerm_key_vault_secret" "postgres_connection_string" {
+  # Publish the application connection reference after the static configuration
+  # and provider-managed restarts complete.
+  depends_on = [azurerm_postgresql_flexible_server_configuration.pg_cron_db]
+
   name         = "postgres-connection-string"
   value        = "postgres://${local.pg_user}:${azurerm_key_vault_secret.postgres_password.value}@${azurerm_postgresql_flexible_server.main.fqdn}:5432/${local.pg_db_name}?sslmode=require"
   key_vault_id = var.key_vault_id
@@ -111,7 +115,9 @@ resource "azurerm_key_vault_key" "postgres_cmk" {
 # Private endpoint and security-group association changes can make PostgreSQL busy.
 # Apply settings after both, and reset them before changing either during teardown.
 resource "azurerm_postgresql_flexible_server_configuration" "extensions" {
-  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
+  # Allow extensions before preloading them. With the provider restart feature
+  # enabled, pg_cron is running before cron.database_name is configured below.
+  depends_on = [azurerm_postgresql_flexible_server_configuration.allow_extensions]
 
   name      = "shared_preload_libraries"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -127,7 +133,7 @@ resource "azurerm_postgresql_flexible_server_configuration" "allow_extensions" {
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "pg_cron_db" {
-  depends_on = [azurerm_private_endpoint_application_security_group_association.main_db_endpoint]
+  depends_on = [azurerm_postgresql_flexible_server_configuration.extensions]
 
   name      = "cron.database_name"
   server_id = azurerm_postgresql_flexible_server.main.id

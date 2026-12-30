@@ -32,6 +32,11 @@ module change; choose the bump from that change's effect on module compatibility
 The `v2` landing branch collects changes for the planned **2.0.0 module release**.
 It is separate from the BYOC V2 identity design preview.
 
+## License and PostgreSQL upgrades
+
+- Review the [license migration](licensing.md#existing-deployments) before changing secret ownership. The first Loop upgrade rolls workers once.
+- The [example provider](../examples/default/provider.tf) now restarts PostgreSQL on static changes. Check for [pending restarts](../README.md#31-postgresql-initialization) before migrations.
+
 ## AzureRM 5 compatibility changes
 
 - Private DNS VNet links reference `private_dns_zone_id` instead of the removed

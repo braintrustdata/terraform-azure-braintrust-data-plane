@@ -366,3 +366,10 @@ runtime follows the workers. The overlay overrides the Helm chart's
 `loopRuntime.image.tag`, so a chart upgrade alone does not move Loop Runtime.
 Keep `sandbox_service_version_tag` on the same release as the chart's API and
 Brainstore images, and update it with each chart upgrade.
+
+## License rotation
+
+The installer reads the Brainstore license from the application vault before
+installing workers. After rotation, update `license_key_revision` on this child
+or `brainstore_license_key_revision` on the parent. Follow the
+[rotation steps](../../docs/licensing.md#rotation) to refresh both workers and application pods.
