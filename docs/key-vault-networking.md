@@ -7,6 +7,14 @@ managed separately. Non-default networking inputs with `key_vault_id` are reject
 The sandbox PKI vault remains private, with its TLS material managed by the
 in-cluster installer.
 
+When using an existing application vault with Loop, supply the ARM ID of the
+`privatelink.vaultcore.azure.net` zone in `sandbox_vault_private_dns_zone_id`.
+Both AKS clusters share one VNet. The [default example](../examples/default/main.tf)
+links the zone to the new VNet before the installer accesses the private PKI
+vault. If the network owner already manages the link, pass the linked zone ID
+directly and omit the example link. Ensure both clusters can reach the
+application vault, including its DNS record if it uses Private Link.
+
 For an executor with stable public IPv4 egress, allow that address explicitly:
 
 ```hcl

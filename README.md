@@ -66,7 +66,7 @@ its infrastructure. See [Sandbox Service setup and removal](modules/sandbox-serv
 * `terraform.tf` should be modified to use the remote backend that your company uses. Typically this is an Azure Blob Storage.
 * `main.tf` should be modified to match your environment and needs. It is preconfigured for a production-sized deployment.
   * Optional: If you want to deploy into an existing resource group, set `existing_resource_group_name`. When set, the module will not create a resource group.
-* Choose the [license source](docs/licensing.md). Managed BYOC should pass a customer-populated secret in an existing application vault through `key_vault_id` and `existing_brainstore_license_key_secret_name`. Standalone deployments can still set the sensitive `brainstore_license_key` input. Loop needs a real license before the infrastructure installer runs. The same key is used by Brainstore and worker telemetry.
+* Choose a [license source](docs/licensing.md). Brainstore and Loop worker telemetry use the same license. Populate it before installing Loop.
 * Set `enable_front_door` in `main.tf` to false. Front Door will be enabled later below.
 * For a caller-managed Loop Runtime identity, set `create_loop_runtime_identity = false` and supply both `sandbox_loop_runtime_principal_id` and `sandbox_loop_runtime_client_id`. This also supports identities created in the same Terraform apply. Configure their federation and blob permissions separately. Omitting the switch retains automatic selection for existing configurations with plan-known IDs.
 * The Terraform caller needs key and secret access to the application Key Vault before the first apply. Subscription Owner alone does not grant data access. Supply access separately or set `grant_terraform_key_vault_administrator = true` together with `terraform_key_vault_administrator_principal_id` to grant a pinned deployment principal Key Vault Administrator on a module-created application vault. Keep that object ID identical across CI and developer applies. Leave the grant off for existing access or a caller-provided vault. Preview users who already enabled the grant must set the principal ID currently recorded in state to preserve it. Each Terraform runner still needs its own data access, directly or through a group.
@@ -83,18 +83,14 @@ Deployment takes approximately **15-20 minutes**.
 
 ### 3.1. PostgreSQL initialization
 
-The example enables AzureRM's `restart_server_on_configuration_value_change`
-feature. Terraform configures the extension allowlist, preloads `pg_cron`, then
-sets its database. The provider waits for static-setting restarts before the
-application connection secret is published. No separate restart command is
-required for a fresh deployment using this provider configuration.
+Set `restart_server_on_configuration_value_change = true` in the
+[root AzureRM provider](examples/default/provider.tf) so AzureRM restarts
+PostgreSQL when static settings change. Allow for downtime during updates.
 
-A child module cannot set the caller's provider features. Configure your root
-as shown in [the example](examples/default/provider.tf). Review static-setting
-changes for downtime. An earlier deployment with a pending restart needs
-operator recovery even when the next Terraform plan is empty. See
-[PostgreSQL initialization](docs/postgresql-initialization.md) for recovery and
-remaining live qualification.
+Before running migrations, verify that `pg_cron` is loaded, `cron.database_name`
+is `braintrust` and no restart is pending. If an older deployment still needs
+a restart, schedule one and verify the settings again. Changing the provider
+flag alone will not clear a pending restart on a no-op apply.
 
 ### 4. Connect to your AKS cluster
 
@@ -111,10 +107,8 @@ kubectl get nodes
 ### 5. Configure Helm Values
 Review the Helm [README.md](https://github.com/braintrustdata/helm/tree/main/braintrust) and [`values.yaml`](https://github.com/braintrustdata/helm/blob/main/braintrust/values.yaml). Create your own `helm-values.yaml` file with your own overrides as needed.
 
-Use `terraform output -json application_key_vault` from the example to configure
-CSI. Map `secret_names.brainstore_license_key` to `BRAINSTORE_LICENSE_KEY`,
-including when the supplied secret has a custom name. See the
-[application interface](docs/application-interface.md) for the other mappings.
+Use the [application interface](docs/application-interface.md#mapping-to-helm)
+to map the example's `application_key_vault` output to Helm.
 
 Use the Terraform outputs to populate the Helm chart's Azure object storage configuration. Run `terraform output helm_object_storage_values` to get the values:
 

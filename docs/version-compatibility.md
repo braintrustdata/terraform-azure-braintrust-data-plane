@@ -32,22 +32,10 @@ module change; choose the bump from that change's effect on module compatibility
 The `v2` landing branch collects changes for the planned **2.0.0 module release**.
 It is separate from the BYOC V2 identity design preview.
 
-## License and PostgreSQL corrections on v2
+## License and PostgreSQL upgrades
 
-The customer-owned license reference is optional. Existing inline-license
-resource addresses migrate through a `moved` block. An empty inline license
-fails validation when installing Loop. Existing installations can still drain
-with an empty input. Deployments with Loop disabled retain the option to
-populate the secret later.
-Switching an existing secret's ownership requires the explicit state handoff in
-[licensing](licensing.md).
-
-The default root example now enables AzureRM-managed static-setting restarts.
-Consumers configure this in their own provider. Static changes can cause more
-than one restart and should be reviewed for downtime. The module orders the
-`pg_cron` prerequisites before publishing the connection secret. See
-[PostgreSQL initialization](postgresql-initialization.md) for older pending
-settings and remaining live qualification.
+- Review the [license migration](licensing.md#existing-deployments) before changing secret ownership. The first Loop upgrade rolls workers once.
+- The [example provider](../examples/default/provider.tf) now restarts PostgreSQL on static changes. Check for [pending restarts](../README.md#31-postgresql-initialization) before migrations.
 
 ## AzureRM 5 compatibility changes
 

@@ -367,20 +367,9 @@ runtime follows the workers. The overlay overrides the Helm chart's
 Keep `sandbox_service_version_tag` on the same release as the chart's API and
 Brainstore images, and update it with each chart upgrade.
 
-## License source and rotation
+## License rotation
 
-The installer reads the same Brainstore license used by application CSI from the
-application vault before changing PKI or installing the worker chart. A missing,
-empty or placeholder value fails the Job. The installer has read access only on
-that secret; it does not write licenses. License values stay out of Terraform
-state and Helm values on the customer-owned path.
-
-After changing the license in Key Vault, change `brainstore_license_key_revision`
-on the parent module (or `license_key_revision` on this child) and apply. The
-installer copies the latest value to `sandbox-telemetry` and includes the resolved
-Key Vault version ID with TLS in the chart's worker revision. The existing worker
-controller drains and replaces OnDelete workers. An unchanged version does not
-cause a new worker revision after adoption. The first upgrade from the earlier
-TLS-only revision triggers one controlled worker rollout. There is no background
-license watcher. Refresh the
-application consumers separately, as described in [licensing](../../docs/licensing.md).
+The installer reads the Brainstore license from the application vault before
+installing workers. After rotation, update `license_key_revision` on this child
+or `brainstore_license_key_revision` on the parent. Follow the
+[rotation steps](../../docs/licensing.md#rotation) to refresh both workers and application pods.
