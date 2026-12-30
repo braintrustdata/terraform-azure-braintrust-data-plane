@@ -8,8 +8,9 @@ provider "azurerm" {
       resource_providers = true
     }
     postgresql_flexible_server {
-      # Don't restart when static server parameters change
-      restart_server_on_configuration_value_change = false
+      # Apply static settings (including pg_cron) before Helm database initialization.
+      # AzureRM waits for each restart; changing static settings can interrupt traffic.
+      restart_server_on_configuration_value_change = true
     }
   }
   # Register the module's service namespaces explicitly; AzureRM 5 defaults to none.

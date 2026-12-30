@@ -4,6 +4,7 @@ output "postgres_database_id" {
 }
 
 output "postgres_database_fqdn" {
+  depends_on  = [azurerm_postgresql_flexible_server_configuration.pg_cron_db]
   value       = azurerm_postgresql_flexible_server.main.fqdn
   description = "FQDN of the PostgreSQL database"
 }
