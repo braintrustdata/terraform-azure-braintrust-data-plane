@@ -64,6 +64,11 @@ revision or explicitly replace the installer-run resource and refresh applicatio
 consumers. A rotation racing an installation should be serialized by the caller.
 See the [bootstrap contract](bootstrap-contract.md) for managed orchestration.
 
+The first upgrade from a TLS-only worker revision changes that revision once,
+even if the license is unchanged. Allow a controlled worker drain and replacement
+when adopting this module version. Later reruns with the same TLS and license
+version keep the revision stable.
+
 ## Existing-state migration
 
 The module-managed secret moves automatically from

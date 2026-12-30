@@ -380,5 +380,7 @@ on the parent module (or `license_key_revision` on this child) and apply. The
 installer copies the latest value to `sandbox-telemetry` and includes the resolved
 Key Vault version ID with TLS in the chart's worker revision. The existing worker
 controller drains and replaces OnDelete workers. An unchanged version does not
-cause a new worker revision. There is no background license watcher. Refresh the
+cause a new worker revision after adoption. The first upgrade from the earlier
+TLS-only revision triggers one controlled worker rollout. There is no background
+license watcher. Refresh the
 application consumers separately, as described in [licensing](../../docs/licensing.md).

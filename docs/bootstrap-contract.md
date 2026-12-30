@@ -8,8 +8,9 @@ federation, state store, protected bootstrap group or human support permissions.
 ## Before infrastructure apply
 
 The customer setup creates or selects an RBAC-enabled application vault in the
-enrolled workload scope and populates its license secret. Keep protected
-bootstrap credentials in their own scope. Use a dedicated application vault inside the approved workload scope.
+enrolled workload scope and populates its license secret. Keep the application
+vault dedicated to that deployment and protected bootstrap credentials in their
+own scope.
 
 Customer setup supplies this non-secret per-deployment binding alongside the
 existing workload enrollment.
@@ -29,8 +30,8 @@ The sandbox module creates its own link to that zone. The application-VNet link
 must be ready before deploying Loop Runtime through Helm.
 
 The infrastructure module leaves an existing application vault's networking
-unchanged. Review that networking in the consuming root. Standard
-AWS-hosted executors need authenticated access to the application vault's public
+unchanged. Review that networking in the consuming root. Standard AWS-hosted
+executors need authenticated access to the application vault's public
 HTTPS endpoint for other Terraform-managed secrets and keys. Optional firewall
 allowlists must admit the executor. Supplying an existing license does not
 remove that dependency. Workloads can use private access. The Loop PKI vault
@@ -50,7 +51,8 @@ passing them into Terraform. Do not accept an arbitrary caller-supplied vault
 or replace a verified license binding silently. Keep license values out of
 registration, Terraform variables on the customer-owned path, workflow history,
 plan artifacts, evidence and logs. Terraform does not look up the external value.
-Installation fails on a missing, disabled or unreadable secret. Do not perform an import as a routine onboarding step.
+Installation fails on a missing, disabled or unreadable secret. Do not perform an
+import as a routine onboarding step.
 
 ## Ownership and rotation
 
