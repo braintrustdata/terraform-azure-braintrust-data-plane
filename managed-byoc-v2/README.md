@@ -9,9 +9,10 @@ resources support engineers may troubleshoot.
 [activation sequence](diagnostics.md#activation-and-closure) and
 [permission map](permissions.md#human-profiles) alongside Deployment.
 Engineers request temporary access directly in Microsoft Entra Privileged
-Identity Management (PIM). The regional Deployment example can be reviewed
-independently. **Do not install human support from this branch.** The
-directory Terraform illustrates an earlier design.
+Identity Management (PIM). The [directory Terraform example](../examples/byoc-directory-integration/README.md)
+covers Enroll, Observer and Diagnostics. Customers can review and provision
+Deployment independently. The support workflow still requires Braintrust
+applications and live incident checks. Production integration remains under review.
 
 **Prerequisites.** Use a dedicated Azure subscription for managed BYOC.
 Managed support requires Microsoft Entra ID Governance or Entra Suite and
@@ -31,7 +32,7 @@ For the operating model and shared responsibilities, see
 | Azure scopes and runtime IAM safeguards | [Workload IAM guide](dynamic-runtime-iam.md) |
 | Customer directory setup, licensing and delegated authority | [Directory integration](directory-integration.md) |
 | Temporary human operations | [Diagnostics guide](diagnostics.md) |
-| Terraform configuration and customer handoffs | [Regional example](../examples/byoc-bootstrap/README.md) · [Directory design](directory-integration.md#customer-setup) |
+| Terraform configuration and customer handoffs | [Regional example](../examples/byoc-bootstrap/README.md) · [Directory example](../examples/byoc-directory-integration/README.md) |
 
 ## From review to deployment
 
@@ -46,6 +47,8 @@ principals without granting engineer access.
 2. **Configure support access once per participating Entra directory.**
    The identity team reviews [directory permissions](directory-integration.md#directory-permissions),
    verifies sign-in-only enrollment and links the incident checks in Entra.
+   After [registration, integration and delegation](../modules/byoc-directory-integration/README.md#installation-sequence),
+   the team passes `regional_support` to each subscription administrator.
    The regional administrator verifies the support group and application
    identities before granting access.
 3. **Bootstrap before deployment.** The subscription administrator applies the
@@ -237,4 +240,5 @@ end-to-end support access and credential lifetimes still require qualification.
 | 2026-12-18 | Made the full [Deployment permission set](permissions.md#deployment-assignment-map) standard in the regional bootstrap. | Standing workload permissions, indirect IAM authority and restrictions on direct role assignments to the directory integration service principals. |
 | 2026-12-30 | Updated the [regional bootstrap](../examples/byoc-bootstrap/README.md#deployment-only) for Deployment without human access. | Verify the tenant, dedicated federation trust, separate administrator backend and protected service principal IDs. Share only the two Deployment registration outputs. |
 | 2026-12-30 | Restricted Observer Kubernetes grants to explicitly selected AKS clusters. | Review the [cluster checks](permissions.md#permission-choices-and-limits) and [remove earlier group-wide Kubernetes grants](../examples/byoc-bootstrap/README.md#upgrade-an-earlier-observer-installation) before selecting clusters. |
-| 2026-12-30 | Clarified [first-use verification](directory-integration.md#enrollment-and-removal) and [native PIM activation](diagnostics.md#activation-and-closure). | Review the three separate packages, sign-in permissions and customer approval. The directory Terraform still represents the earlier two-package design. |
+| 2026-12-30 | Clarified [first-use verification](directory-integration.md#enrollment-and-removal) and [native PIM activation](diagnostics.md#activation-and-closure). | Review the three separate packages, sign-in permissions and customer approval. The directory example at that revision used the earlier two-package design. |
+| 2026-12-30 | Updated the [directory Terraform](../modules/byoc-directory-integration/README.md) and [regional handoff](../examples/byoc-bootstrap/README.md#directory-managed-support) for Enroll, Observer and Diagnostics. | Review [installer permissions](../examples/byoc-directory-integration/README.md#installer-permissions), sign-in consent, PIM eligibility and [migration from earlier previews](../modules/byoc-directory-integration/README.md#existing-installations). |

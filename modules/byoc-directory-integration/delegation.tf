@@ -1,34 +1,46 @@
-# The application objects are owned by Braintrust. Instantiate only the reviewed
-# pair locally. Refuse adoption and check the publisher tenant before any grant.
+# Enrollment is sign-in only. The assignment manager receives its catalog role
+# only after the Member policy and all package grants pass independent readback.
 resource "azuread_service_principal" "braintrust" {
-  for_each = local.delegating ? {
-    assignments = var.braintrust.assignments_client_id
-    activation  = var.braintrust.activation_client_id
-  } : {}
+  for_each = merge(
+    { enrollment = var.braintrust.enrollment_client_id },
+    local.delegating ? { assignments = var.braintrust.assignments_client_id } : {}
+  )
   client_id                    = each.value
   owners                       = var.owner_object_ids
-  app_role_assignment_required = each.key == "activation"
+  app_role_assignment_required = each.key == "enrollment"
+  tags                         = each.key == "enrollment" ? ["WindowsAzureActiveDirectoryIntegratedApp"] : []
   use_existing                 = false
 
   lifecycle {
     prevent_destroy = true
-    precondition {
-      condition     = local.live_gate_matches
-      error_message = "Current member policy must confirm the linked gate, two-hour duration, MFA, ticket, justification and customer approval mode before delegation."
-    }
     postcondition {
       condition     = self.application_tenant_id == var.braintrust.tenant_id
       error_message = "Unexpected application publisher tenant."
     }
+    postcondition {
+      condition = each.key != "enrollment" || try(
+        self.account_enabled && self.app_role_assignment_required &&
+        length([for role in self.app_roles : role if
+          role.id == var.braintrust.enrollment_role_id && role.value == "Enroll" && role.enabled &&
+          toset(role.allowed_member_types) == toset(["User"])
+        ]) == 1,
+        false
+      )
+      error_message = "The enrollment application must expose the reviewed Enroll role."
+    }
   }
 }
 
-# Assignment to the app allows sign-in. It does not grant delegated Graph consent.
-resource "azuread_app_role_assignment" "interactive" {
-  count               = local.delegating ? 1 : 0
-  principal_object_id = azuread_group.support["observer"].object_id
-  resource_object_id  = azuread_service_principal.braintrust["activation"].object_id
-  app_role_id         = local.zero
+data "azuread_service_principal" "graph" {
+  client_id = "00000003-0000-0000-c000-000000000000"
+}
+
+# App-specific sign-in consent. No scheduling, group or directory Graph scope.
+# Assignment remains required and is delivered only by the temporary package.
+resource "azuread_service_principal_delegated_permission_grant" "enrollment_signin" {
+  service_principal_object_id          = azuread_service_principal.braintrust["enrollment"].object_id
+  resource_service_principal_object_id = data.azuread_service_principal.graph.object_id
+  claim_values                         = ["openid", "profile"]
   lifecycle { prevent_destroy = true }
 }
 
@@ -36,16 +48,21 @@ resource "azuread_access_package_catalog_role_assignment" "package_assignment_ma
   count               = local.delegating ? 1 : 0
   catalog_id          = azuread_access_package_catalog.support.id
   principal_object_id = azuread_service_principal.braintrust["assignments"].object_id
-  # Microsoft built-in Access package assignment manager.
-  role_id = "e2182095-804a-4656-ae11-64734e9b7ae5"
+  role_id             = "e2182095-804a-4656-ae11-64734e9b7ae5"
   lifecycle {
     prevent_destroy = true
+    precondition {
+      condition     = local.live_gate_matches
+      error_message = "Verify both the Member policy and the required incident checks before catalog delegation."
+    }
   }
-  # The role references only the catalog and principal, yet can immediately
-  # assign every package. Finish both policies and check delivery scopes first.
+  # This role can assign every package in the catalog immediately. Its own
+  # arguments cannot express completion of those package security prerequisites.
   depends_on = [
     data.msgraph_resource.assignment_policy_readback,
     azuread_access_package_resource_package_association.observer,
     data.msgraph_resource.diagnostics_package_roles,
+    data.msgraph_resource.onboarding_readback,
+    azuread_service_principal_delegated_permission_grant.enrollment_signin,
   ]
 }

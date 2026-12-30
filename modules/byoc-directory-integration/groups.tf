@@ -19,9 +19,10 @@ resource "azuread_group_role_management_policy" "diagnostics" {
   group_id = azuread_group.support["diagnostics"].object_id
   role_id  = "member"
 
+  # The expiring Diagnostics package governs this eligibility. PIM activation
+  # remains separate and always requires the checks below.
   eligible_assignment_rules {
-    expiration_required = true
-    expire_after        = "P90D"
+    expiration_required = false
   }
   # This limit applies to customer administrators. Engineer activation is capped separately.
   active_assignment_rules {

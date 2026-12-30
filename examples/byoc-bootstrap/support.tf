@@ -2,15 +2,18 @@
 # One activation covers every target bound to this group, across regions.
 variable "regional_support" {
   description = "Complete regional_support output from the directory installation. Includes the tenant, group and service principal object IDs."
-  type = object({
-    tenant_id                = string
-    observer_group_id        = string
-    diagnostics_group_id     = string
-    assignments_principal_id = string
-    activation_principal_id  = string
-    callback_principal_id    = string
-  })
+  # Preserve all keys during conversion. A typed object would silently drop
+  # a legacy activation principal supplied alongside the enrollment principal.
+  type    = map(string)
   default = null
+
+  validation {
+    condition = var.regional_support == null ? true : toset(keys(var.regional_support)) == toset([
+      "tenant_id", "observer_group_id", "diagnostics_group_id",
+      "assignments_principal_id", "enrollment_principal_id", "callback_principal_id",
+    ])
+    error_message = "Use the complete current regional_support output. Review older applications separately and preserve retained principal IDs in protected_principal_ids."
+  }
 
   validation {
     condition = var.regional_support == null ? true : try(

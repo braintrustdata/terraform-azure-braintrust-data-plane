@@ -14,7 +14,7 @@ data "azurerm_client_config" "bootstrap" {
 locals {
   support_principal_ids = var.regional_support == null ? [] : [
     var.regional_support.assignments_principal_id,
-    var.regional_support.activation_principal_id,
+    var.regional_support.enrollment_principal_id,
     var.regional_support.callback_principal_id,
   ]
 }

@@ -77,9 +77,10 @@ excludes the following recipients and roles.
 
 - Deployment itself and the customer-supplied `protected_principal_ids`, even
   when human access is disabled. The [regional example](../examples/byoc-bootstrap/README.md#regional-inputs)
-  adds the three service principals from the earlier `regional_support`
-  format when present. Keep every retained principal in the explicit list,
-  including the sign-in application used by the current design.
+  adds the assignment, enrollment and callback service principals from
+  [`regional_support`](../modules/byoc-directory-integration/README.md#outputs-and-maintenance).
+  Keep retained principals in the explicit list when changing or removing
+  support, including any earlier scheduling application still present.
 - Owner, User Access Administrator, and Role Based Access Control Administrator.
 - This bootstrap's custom role-authoring, assignment-management, and record-writer
   roles, plus all five human roles when the human package is enabled.

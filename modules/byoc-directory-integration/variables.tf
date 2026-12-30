@@ -20,6 +20,32 @@ variable "owner_object_ids" {
   }
 }
 
+variable "existing_connected_organization_id" {
+  description = "Optional customer-owned proposed connected organization for this exact publisher tenant. Read and verify it without adopting or changing it."
+  type        = string
+  default     = null
+  validation {
+    condition = var.existing_connected_organization_id == null ? true : (
+      can(regex(local.guid, var.existing_connected_organization_id)) &&
+      var.existing_connected_organization_id != local.zero
+    )
+    error_message = "Supply an existing proposed connected organization ID as a nonzero lowercase GUID, or leave null for a new publisher connection."
+  }
+}
+
+variable "existing_enrollment_role_scope_id" {
+  description = "Recovery only. Exact existing Enroll resourceRoleScope ID after independently reconciling an uncertain create. The module verifies the full package grant before delegation."
+  type        = string
+  default     = null
+  validation {
+    condition = var.existing_enrollment_role_scope_id == null ? true : (
+      can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", var.existing_enrollment_role_scope_id)) &&
+      !contains(split("_", var.existing_enrollment_role_scope_id), local.zero)
+    )
+    error_message = "Use the exact reconciled role-and-scope ID returned by Graph, or null for a new association."
+  }
+}
+
 variable "phase" {
   description = "Advance from register to integrate after linking PIM, then delegate after independent review."
   type        = string
@@ -31,27 +57,28 @@ variable "phase" {
 }
 
 variable "braintrust" {
-  description = "Publisher tenant, application client IDs and HTTPS callback hostname independently verified with Braintrust."
+  description = "Publisher tenant, separate assignment and enrollment applications, Enroll role and HTTPS callback hostname verified with Braintrust."
   type = object({
     tenant_id             = string
     assignments_client_id = string
-    activation_client_id  = string
+    enrollment_client_id  = string
+    enrollment_role_id    = string
     callback_host         = string
   })
   nullable = false
   validation {
     condition = try(
-      alltrue([for id in [var.braintrust.tenant_id, var.braintrust.assignments_client_id, var.braintrust.activation_client_id] :
+      alltrue([for id in [var.braintrust.tenant_id, var.braintrust.assignments_client_id, var.braintrust.enrollment_client_id, var.braintrust.enrollment_role_id] :
         can(regex(local.guid, id)) && id != local.zero
       ]) &&
       length(distinct([
         var.customer_tenant_id, var.braintrust.tenant_id,
-        var.braintrust.assignments_client_id, var.braintrust.activation_client_id
+        var.braintrust.assignments_client_id, var.braintrust.enrollment_client_id
       ])) == 4 &&
       length(var.braintrust.callback_host) <= 253 &&
       can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$", var.braintrust.callback_host)),
     false)
-    error_message = "Supply distinct nonzero GUIDs and a verified lowercase DNS hostname without scheme, path, port or query."
+    error_message = "Supply distinct tenant/application GUIDs, a nonzero Enroll role GUID and a verified lowercase DNS hostname without scheme, path, port or query."
   }
 }
 

@@ -3,7 +3,8 @@ locals {
 }
 
 resource "msgraph_resource" "braintrust_organization" {
-  url = "${local.entitlement}/connectedOrganizations"
+  count = var.existing_connected_organization_id == null ? 1 : 0
+  url   = "${local.entitlement}/connectedOrganizations"
   body = {
     displayName = "Braintrust BYOC"
     description = "Only explicitly scoped packages. Never include in all configured organizations."
@@ -25,6 +26,31 @@ resource "msgraph_resource" "braintrust_organization" {
       error_message = "Organization must be proposed with exactly the Braintrust tenant as its identity source."
     }
   }
+}
+
+data "msgraph_resource" "existing_braintrust_organization" {
+  count                  = var.existing_connected_organization_id == null ? 0 : 1
+  url                    = "${local.entitlement}/connectedOrganizations/${var.existing_connected_organization_id}"
+  response_export_values = { id = "id", state = "state", sources = "identitySources" }
+  lifecycle {
+    postcondition {
+      condition = try(
+        self.output.id == var.existing_connected_organization_id &&
+        self.output.state == "proposed" &&
+        length(self.output.sources) == 1 &&
+        one(self.output.sources)["@odata.type"] == "#microsoft.graph.azureActiveDirectoryTenant" &&
+        one(self.output.sources).tenantId == var.braintrust.tenant_id,
+        false
+      )
+      error_message = "Existing connected organization must be proposed with exactly the reviewed publisher tenant as its source. It remains independently owned."
+    }
+  }
+}
+
+locals {
+  connected_organization_id = var.existing_connected_organization_id == null ? (
+    msgraph_resource.braintrust_organization[0].output.id
+  ) : data.msgraph_resource.existing_braintrust_organization[0].output.id
 }
 
 resource "azuread_access_package_catalog" "support" {
@@ -90,7 +116,7 @@ resource "msgraph_resource" "assignment_policy" {
     allowedTargetScope = "specificConnectedOrganizationUsers"
     specificAllowedTargets = [{
       "@odata.type"           = "#microsoft.graph.connectedOrganizationMembers"
-      connectedOrganizationId = msgraph_resource.braintrust_organization.output.id
+      connectedOrganizationId = local.connected_organization_id
     }]
     expiration        = { type = "afterDuration", duration = "P90D" }
     requestorSettings = local.administrator_requests_only
@@ -126,7 +152,7 @@ data "msgraph_resource" "assignment_policy_readback" {
         self.output.package_id == azuread_access_package.support[each.key].id &&
         self.output.expiration.type == "afterDuration" && self.output.expiration.duration == "P90D" &&
         self.output.scope == "specificConnectedOrganizationUsers" &&
-        one(self.output.targets).connectedOrganizationId == msgraph_resource.braintrust_organization.output.id &&
+        one(self.output.targets).connectedOrganizationId == local.connected_organization_id &&
         alltrue([for field, expected in local.administrator_requests_only :
           self.output.requestors[field] == expected
         ]),

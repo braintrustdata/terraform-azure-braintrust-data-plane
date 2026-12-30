@@ -8,9 +8,11 @@ chooses which resources the support groups can reach. Braintrust manages
 engineer enrollment and hosts the incident checks that Entra calls during
 Diagnostics activation. Customers do not need to host a service.
 
-**Implementation status.** The [directory example](../examples/byoc-directory-integration/README.md)
-and its module show an earlier two-package design. Do not use them to
-install this flow. Deployment works independently of support enrollment.
+The [directory example](../examples/byoc-directory-integration/README.md)
+uses one customer-owned Terraform state for all three installation phases.
+It configures the access packages, groups and incident checks. It does not
+enroll engineers or operate the Braintrust callback service. Deployment
+works independently of support enrollment.
 
 ## Trust and scope
 
@@ -60,14 +62,16 @@ Review the combined scope before sharing a group across environments.
    [approval mode](diagnostics.md#authorization). Verify the publisher tenant,
    application IDs and callback hostname. Review existing partner connections
    and enterprise applications with their owners before creating new ones.
-2. **Directory administrator.** Review the permissions below. Register the
+2. **Directory administrator.** Review the [installer permissions](../examples/byoc-directory-integration/README.md#installer-permissions). Register the
    catalog, groups and incident checks in a dedicated customer-controlled
    state. Link the checks to the Diagnostics Member policy in Entra. Verify
    the effective policy, sign-in consent and all three package grants before
    delegating catalog assignment management. Automated link verification
    relies on [Microsoft Graph beta](https://learn.microsoft.com/en-us/graph/api/resources/unifiedrolemanagementpolicycustomextensionrule?view=graph-rest-beta),
    a production readiness limit.
-3. **Subscription administrator.** Verify the tenant, both group IDs and
+3. **Subscription administrator.** Review the directory's `regional_support`
+   output with the [regional inputs](../examples/byoc-bootstrap/README.md#directory-managed-support).
+   Verify the tenant, both group IDs and
    the local object IDs of the assignment, enrollment and callback service
    principals. Keep the principals [protected from direct assignment changes](permissions.md#assignment-conditions)
    even when suspending human access.
@@ -157,7 +161,9 @@ Review [licensing for administrators and approvers](https://learn.microsoft.com/
 external collaboration and audit retention. The integration leaves billing and
 tenant-wide sign-in policy under customer control.
 
-**Validation scope.** Assisted tests covered linked sign-in, package delivery
-and individual PIM activation. Administrators checked membership and
-eligibility separately. Independent installation, automated recovery and
-end-to-end production operation remain under review.
+**Validation scope.** An assisted installation in an existing directory
+covered partner reuse, recovery of an interrupted Enroll association,
+customer approval configuration and catalog delegation. Separate tests
+covered linked sign-in, package delivery and individual PIM activation.
+An independent fresh installation, unattended recovery and end-to-end
+production operation remain under review.

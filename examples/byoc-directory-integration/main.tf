@@ -1,11 +1,13 @@
 module "directory" {
   source = "../../modules/byoc-directory-integration"
 
-  customer_tenant_id = var.customer_tenant_id
-  owner_object_ids   = var.owner_object_ids
-  phase              = var.phase
-  braintrust         = var.braintrust
-  activation         = var.activation
+  existing_connected_organization_id = var.existing_connected_organization_id
+  existing_enrollment_role_scope_id  = var.existing_enrollment_role_scope_id
+  customer_tenant_id                 = var.customer_tenant_id
+  owner_object_ids                   = var.owner_object_ids
+  phase                              = var.phase
+  braintrust                         = var.braintrust
+  activation                         = var.activation
 }
 
 output "registration" {

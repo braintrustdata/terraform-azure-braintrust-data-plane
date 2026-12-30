@@ -28,10 +28,33 @@ locals {
 
   # Customer approval must use exactly one stage with the designated group.
   approval_stage = try(one(local.approval.approvalStages), null)
-  approver_group = try(one(local.approval_stage.primaryApprovers).groupId, null)
+  # This PIM policy endpoint returns id/isBackup subject-set fields.
+  # Entitlement-management groupMembers examples use a different contract.
+  primary_approver = try(one(local.approval_stage.primaryApprovers), null)
+  approver_group = try(
+    local.primary_approver["@odata.type"] == "#microsoft.graph.groupMembers" &&
+    local.primary_approver.isBackup == false ? local.primary_approver.id : null,
+    null
+  )
+  # Require the supported single-stage configuration. Unknown escalation
+  # fields need an operator readback before this gate can accept them.
+  approval_stage_supported = try(
+    local.approval_stage.isEscalationEnabled == false &&
+    length(local.approval_stage.escalationApprovers) == 0,
+    false
+  )
   approval_matches = try(
     local.approval.isApprovalRequired == local.customer_approval &&
-    (!local.customer_approval || local.approver_group == var.activation.approver_group_id),
+    (!local.customer_approval || (
+      length(local.approval.approvalStages) == 1 &&
+      local.approval_stage_supported &&
+      local.approver_group == var.activation.approver_group_id
+    )),
+    false
+  )
+
+  eligibility_matches = try(
+    local.member_rules["Expiration_Admin_Eligibility"].isExpirationRequired == false,
     false
   )
 
@@ -39,7 +62,7 @@ locals {
   maximum_duration = try(local.member_rules["Expiration_EndUser_Assignment"].maximumDuration, null)
   live_gate_matches = try(
     local.active_links == local.expected_links &&
-    local.approval_matches &&
+    local.approval_matches && local.eligibility_matches &&
     local.maximum_duration == "PT2H" &&
     alltrue([for rule in local.required_rules : contains(local.enabled_rules, rule)]),
     false

@@ -94,7 +94,8 @@ observer_groups         = {} # Definitions only; no human access assigned.
 ```
 
 The [regional example](../../examples/byoc-bootstrap/README.md#directory-managed-support)
-illustrates the earlier directory input format. Use it for scope review only.
+accepts the [directory output](../byoc-directory-integration/README.md#outputs-and-maintenance)
+and combines its three service principal IDs with `protected_principal_ids`.
 Direct callers supply the Observer group object IDs under stable labels and
 the integration's service principal object IDs in `protected_principal_ids`.
 

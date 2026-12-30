@@ -139,12 +139,10 @@ For definitions alone, leave `observer_groups` empty and omit `regional_support`
 and `observer_aks_clusters`. See the
 [human input contract](../../modules/byoc-bootstrap/README.md#human-permissions-preview).
 
-The example below shows the earlier directory output format for review.
-The `activation_principal_id` field refers to the historical interactive
-application. The [current enrollment design](../../managed-byoc-v2/directory-integration.md)
-uses a separate sign-in application. Do not substitute IDs or apply this
-sample as a current directory installation. Protect all retained service
-principals through `protected_principal_ids`.
+After the directory administrator completes [delegation](../byoc-directory-integration/README.md#review-the-installation),
+use the full `regional_support` value from that installation. Leave
+`observer_groups` empty. Check the tenant and both groups with the directory
+administrator. Keep the same reviewed directory and regional revision together.
 
 The three principal IDs are customer directory **service principal object IDs**.
 The bootstrap excludes them from Deployment's direct role assignment changes.
@@ -158,12 +156,25 @@ regional_support = {
   observer_group_id        = "<observer-group-guid>"
   diagnostics_group_id     = "<diagnostics-group-guid>"
   assignments_principal_id = "<assignment-service-principal-object-guid>"
-  activation_principal_id  = "<interactive-service-principal-object-guid>"
+  enrollment_principal_id  = "<enrollment-service-principal-object-guid>"
   callback_principal_id    = "<callback-service-principal-object-guid>"
 }
 observer_aks_clusters = {}
 diagnostics_targets   = {}
 ```
+
+**Earlier installations.** This input requires exactly the six keys above.
+The old `activation_principal_id` represented a different application.
+Do not rename its value or combine the old and new outputs. Follow the
+[directory migration guidance](../../modules/byoc-directory-integration/README.md#existing-installations)
+and retain any previous service principal exclusions explicitly.
+
+**Suspending regional access.** Preserve all three IDs and any other retained
+principals in `protected_principal_ids` before clearing `regional_support`.
+Remove Diagnostics and Observer cluster targets and leave `observer_groups`
+empty. Keep the human definitions enabled while removing grants. Check both
+write and delete exclusions and verify effective access across all regions
+that share the groups. Review active sessions separately.
 
 ### Grant access after deployment
 
