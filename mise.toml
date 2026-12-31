@@ -36,6 +36,7 @@ set -euo pipefail
 terraform init -backend=false -input=false
 terraform test
 python3 tests/check_postgresql_graph.py
+python3 tests/check_front_door_graph.py
 terraform -chdir=modules/k8s init -backend=false -input=false
 terraform -chdir=modules/k8s test
 

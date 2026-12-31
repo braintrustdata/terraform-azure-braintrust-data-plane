@@ -152,6 +152,12 @@ module "front_door" {
   load_balancer_frontend_ip_config_id = var.front_door_load_balancer_frontend_ip_config_id
   private_link_service_subnet_id      = local.private_link_service_subnet_id
   custom_tags                         = var.custom_tags
+
+  # The Private Link Service attaches to the AKS internal load balancer, which
+  # the module receives only as an ID. Azure refuses to delete a load balancer
+  # with a Private Link Service, so a destroy must remove Front Door and the
+  # Private Link Service before the cluster. The module has no data sources.
+  depends_on = [module.k8s]
 }
 
 # Used for encrypting function env secrets. Function environment secrets can be specified
